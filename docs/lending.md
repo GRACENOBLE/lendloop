@@ -131,7 +131,7 @@ The interfaces (`PublicTool`, `CategoryCounts`, `ToolSummary`, `ToolDetail`, `My
 - Category and search: `useToolFilters` (`features/lending/hooks/`) keeps both in the URL, `?category=` (nuqs `parseAsStringLiteral(CATEGORIES)`; unknown values parse to `null` = all) and `?q=` (trimmed; blank removes it), and returns `args` for `tools.listPublic` / `tools.list`. `ToolSearch` only writes `?q=` on submit, not per keystroke. Used by `PublicToolFeed`, `ToolBoard` and `ToolSearch`. See [url-state.md](url-state.md).
 - `ToolGrid` sets its columns with container queries (`@container`, `@lg:` / `@2xl:` / `@4xl:`), so it fits beside the dashboard sidebar and the category list alike.
 - `ToolDetailView` shows `BorrowForm`, or a note when the tool is the caller's own (`isMine`) or the caller already has a pending request (`myPendingRequest`).
-- `ToolCard` links every card to `/tools/<id>`, including on the public feed. It has no border or card surface: the photo sits in a rounded square tile (`ToolImage` with `aspect-square`), and the name, category, availability badge (when given) and any `children` sit under it.
+- `ToolCard` links every card to `/tools/<id>`, including on the public feed. It has no border or card surface: the photo sits in a rounded square tile (`ToolImage` with `aspect-square`), and the name, category, availability badge (when given) and any `children` sit under it. `showCategory={false}` drops the category line; `PublicToolFeed` uses it, since its category list sits beside the grid.
 - `AppSidebar` `navItems`: Board (`/tools`), My listings, My requests, Incoming requests, Dashboard, Settings.
 
 ### Invalid tool ids
