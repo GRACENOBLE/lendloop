@@ -196,8 +196,9 @@ Use the [Conventional Commits](https://www.conventionalcommits.org/) format. The
 
 | Scope     | Use for                                                   |
 |-----------|-----------------------------------------------------------|
-| `web`     | Anything under `web/`, including Convex functions         |
-| `repo`    | Root-level files: scripts, CI, docs, agent config         |
+| `web`     | Next.js app: `app/`, `components/`, `features/`, `lib/`, `server/`, … |
+| `convex`  | Convex backend: `convex/`                                 |
+| `repo`    | Tooling, CI, docs, config, scripts, agent config          |
 
 Write the description in lowercase imperative mood ("add", not "added"), with no trailing period.
 
@@ -206,7 +207,7 @@ Commit each logical change on its own as you finish it. Don't batch unrelated ch
 Examples:
 
 ```
-feat(web): add loan request mutation
+feat(convex): add loan request mutation
 fix(web): correct layout shift on small viewports
 chore(repo): run Convex alongside Next.js in dev
 docs(repo): add environment variable table to README

@@ -168,5 +168,5 @@ See [`docs/testing.md`](docs/testing.md) for full setup details and conventions.
 - No new feature without tests — every Convex function, component, hook and utility ships with tests
 - One logical change per PR
 - PR title: concise description of what changed, not implementation details
-- Commit messages: `type(scope): description`, scope always required — e.g. `feat(web): add loan request mutation`. Types: `feat`, `fix`, `docs`, `refactor`, `test`, `chore`. Scopes: `web` (anything under `web/`, including Convex), `repo` (root-level files). See CONTRIBUTING.md
+- Commit messages: `type(scope): description`, scope always required — e.g. `feat(convex): add loan request mutation`. Types: `feat`, `fix`, `docs`, `refactor`, `test`, `chore`. Scopes: `web` (Next.js app: `app/`, `components/`, `features/`, `lib/`, `server/`, …), `convex` (`convex/`), `repo` (tooling, CI, docs, config). See CONTRIBUTING.md
 - Commit each logical change separately as you go; don't batch unrelated changes

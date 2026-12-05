@@ -91,7 +91,7 @@ AGENTS.md                   # Next.js + project rules — read before writing co
 - See `docs/testing.md` and `docs/convex.md#testing`.
 
 ## Commits
-- Format: `type(scope): description`, scope required. Types: `feat`, `fix`, `docs`, `refactor`, `test`, `chore`. Scopes: `web` (anything under `web/`, Convex included), `repo` (root files: scripts, CI, docs, agent config).
+- Format: `type(scope): description`, scope required. Types: `feat`, `fix`, `docs`, `refactor`, `test`, `chore`. Scopes: `web` (Next.js app code), `convex` (`convex/`), `repo` (tooling, CI, docs, config). A change spanning web and convex for one feature takes the scope where most of it lives.
 - One logical change per commit, committed as soon as it's done. Don't batch unrelated changes.
 
 ## Hard rules (hooks enforce some of these)
