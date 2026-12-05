@@ -103,7 +103,12 @@ features/lending/
 
 See [lending.md](lending.md) for what each view does.
 
-`Logo` (`components/common/Logo.tsx`) is a named export: a `next/link` to `/` with an optional `className`.
+`Logo` (`components/common/Logo.tsx`) is a named export: a `next/link` to `/` showing the mark and the "LendLoop" wordmark, with optional `tone` and `className`. `LogoMark` is the mark alone: an inline SVG, `aria-hidden`, sized with a height class (2:1).
+
+- `tone="default"`: the navy mark (`#131927`) as exported, for light surfaces, and light in dark mode. `AppSidebar` uses it.
+- `tone="inverted"`: a `primary-foreground` mark for the black header and hero. `Header` uses it.
+
+The mark is two fill paths (the arms) and a cut path drawn over them in the surface color (`stroke-background` or `stroke-primary`), which separates the fingers and wrists. To place it on another surface, add a tone whose cut color matches that surface.
 
 Route files (`page.tsx`, `layout.tsx`, `loading.tsx`, `error.tsx`) live in `app/` only.
 
