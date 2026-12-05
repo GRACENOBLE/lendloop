@@ -12,7 +12,6 @@ The `docs` agent reads this index first to locate the right file.
 | Component conventions | [components.md](components.md) | `app/` (all component files) |
 | Testing patterns | [testing.md](testing.md) | `vitest.config.ts`, `vitest.setup.ts`, `__tests__/page.test.tsx` |
 | Observability (Sentry error tracking) | [observability.md](observability.md) | `sentry.client.config.ts`, `sentry.server.config.ts`, `sentry.edge.config.ts`, `next.config.ts`, `.env.example` |
-| WebSocket hook (useWebSocket, reconnect, auth) | [websocket.md](websocket.md) | `lib/useWebSocket.ts`, `lib/useWebSocket.test.ts` |
 | Firebase Cloud Messaging — permission, token, service worker, useFCM hook | [fcm.md](fcm.md) | `lib/fcm.ts`, `lib/useFCM.ts`, `convex/notifications.ts`, `public/firebase-messaging-sw.js` |
 | File storage (Convex) — upload URL, uploadToConvex, useUpload hook | [storage.md](storage.md) | `convex/files.ts`, `lib/storage.ts`, `lib/useUpload.ts` |
 | Authentication (NextAuth v5) — providers, session, proxy, forms, hooks | [auth.md](auth.md) | `auth.ts`, `proxy.ts`, `features/auth/` |
