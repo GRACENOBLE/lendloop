@@ -5,10 +5,11 @@ import { useState } from 'react'
 import { ConvexError } from 'convex/values'
 import type { Id } from '@/convex/_generated/dataModel'
 import type { UploadState } from '@/lib/useUpload'
-import { toolId } from './fixtures'
+import { drillDetail, toolId } from './fixtures'
 
 const mocks = vi.hoisted(() => ({
   create: vi.fn(),
+  update: vi.fn(),
   push: vi.fn(),
   uploadImpl: vi.fn(),
   toast: { success: vi.fn(), error: vi.fn() },
@@ -17,8 +18,10 @@ vi.mock('convex/react', async () => {
   const { getFunctionName } = await import('convex/server')
   return {
     useMutation: (ref: Parameters<typeof getFunctionName>[0]) => {
-      if (getFunctionName(ref) !== 'tools:create') throw new Error('unexpected mutation')
-      return mocks.create
+      const name = getFunctionName(ref)
+      if (name === 'tools:create') return mocks.create
+      if (name === 'tools:update') return mocks.update
+      throw new Error(`unexpected mutation ${name}`)
     },
   }
 })
@@ -59,6 +62,7 @@ beforeAll(() => {
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.create.mockResolvedValue(toolId(7))
+  mocks.update.mockResolvedValue(null)
 })
 
 async function choose(user: UserEvent, field: RegExp, option: string) {
@@ -190,6 +194,78 @@ describe('ListingForm', () => {
     await fillRequired(user)
     await user.click(screen.getByRole('button', { name: /list tool/i }))
     await waitFor(() => expect(mocks.toast.error).toHaveBeenCalledWith('Image not found'))
+    expect(mocks.push).not.toHaveBeenCalled()
+  })
+})
+
+describe('ListingForm, editing', () => {
+  const mine = { ...drillDetail, isMine: true, canRemove: true }
+
+  it('starts from the listing, with its photo', () => {
+    render(<ListingForm tool={mine} />)
+    expect(screen.getByLabelText(/^name/i)).toHaveValue('Cordless drill')
+    expect(screen.getByLabelText(/description/i)).toHaveValue(drillDetail.description)
+    expect(screen.getByRole('combobox', { name: /category/i })).toHaveTextContent('Power tools')
+    expect(screen.getByRole('combobox', { name: /condition/i })).toHaveTextContent('Good')
+    expect(screen.getByRole('img', { name: /current photo/i })).toHaveAttribute('src', drillDetail.imageUrl)
+    expect(screen.getByRole('link', { name: /cancel/i })).toHaveAttribute('href', `/tools/${drillDetail._id}`)
+  })
+
+  it('saves the changes, keeping the photo, and returns to the tool', async () => {
+    const user = userEvent.setup()
+    render(<ListingForm tool={mine} />)
+    await user.clear(screen.getByLabelText(/^name/i))
+    await user.type(screen.getByLabelText(/^name/i), 'Hammer drill ')
+    await user.click(screen.getByRole('button', { name: /save changes/i }))
+
+    await waitFor(() =>
+      expect(mocks.update).toHaveBeenCalledWith({
+        toolId: drillDetail._id,
+        name: 'Hammer drill',
+        category: 'power_tools',
+        condition: 'good',
+        description: drillDetail.description,
+      }),
+    )
+    expect(mocks.create).not.toHaveBeenCalled()
+    expect(mocks.toast.success).toHaveBeenCalledWith('Saved Hammer drill.')
+    expect(mocks.push).toHaveBeenCalledWith(`/tools/${drillDetail._id}`)
+  })
+
+  it('removes the current photo', async () => {
+    const user = userEvent.setup()
+    render(<ListingForm tool={mine} />)
+    await user.click(screen.getByRole('button', { name: /remove photo/i }))
+    expect(screen.queryByRole('img', { name: /current photo/i })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /save changes/i }))
+    await waitFor(() => expect(mocks.update).toHaveBeenCalledWith(expect.objectContaining({ imageId: null })))
+  })
+
+  it('replaces the photo with a new upload', async () => {
+    const user = userEvent.setup()
+    mocks.uploadImpl.mockResolvedValue('kg2new')
+    render(<ListingForm tool={mine} />)
+    await user.click(screen.getByRole('button', { name: /remove photo/i }))
+    await user.upload(screen.getByLabelText(/photo/i), photo)
+    await screen.findByRole('img', { name: /photo preview/i })
+    await user.click(screen.getByRole('button', { name: /save changes/i }))
+    await waitFor(() => expect(mocks.update).toHaveBeenCalledWith(expect.objectContaining({ imageId: 'kg2new' })))
+  })
+
+  it('sends no imageId for a listing that never had a photo', async () => {
+    const user = userEvent.setup()
+    render(<ListingForm tool={{ ...mine, imageUrl: null }} />)
+    await user.click(screen.getByRole('button', { name: /save changes/i }))
+    await waitFor(() => expect(mocks.update).toHaveBeenCalled())
+    expect(mocks.update.mock.calls[0][0]).not.toHaveProperty('imageId')
+  })
+
+  it('shows the server’s reason when saving fails', async () => {
+    const user = userEvent.setup()
+    mocks.update.mockRejectedValue(new ConvexError({ code: 'forbidden', message: 'only the owner can edit this listing' }))
+    render(<ListingForm tool={mine} />)
+    await user.click(screen.getByRole('button', { name: /save changes/i }))
+    await waitFor(() => expect(mocks.toast.error).toHaveBeenCalledWith('Only the owner can edit this listing'))
     expect(mocks.push).not.toHaveBeenCalled()
   })
 })

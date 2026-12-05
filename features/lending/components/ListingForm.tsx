@@ -25,6 +25,8 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { api } from '@/convex/_generated/api'
+import type { Id } from '@/convex/_generated/dataModel'
+import type { ToolDetail } from '@/convex/tools'
 import { useUpload } from '@/lib/useUpload'
 import { cn } from '@/lib/utils'
 import { errorMessage } from '../errors'
@@ -32,7 +34,7 @@ import { CATEGORIES, CATEGORY_LABELS, CONDITIONS, CONDITION_LABELS } from '../la
 import { photoProblem } from '../photo'
 import { ToolImage } from './ToolImage'
 
-// Same limits as tools.create on the server.
+// Same limits as tools.create and tools.update on the server.
 const NAME_MAX = 80
 const DESCRIPTION_MAX = 280
 
@@ -54,11 +56,18 @@ const listingSchema = z.object({
 type ListingInput = z.input<typeof listingSchema>
 type ListingValues = z.output<typeof listingSchema>
 
-/** Lists a tool owned by the caller, with an optional photo uploaded on selection. */
-export function ListingForm() {
+/**
+ * Lists a tool owned by the caller, or with `tool`, edits that listing (the caller's own;
+ * `tools.update` refuses anyone else). The photo uploads as soon as it is chosen; when
+ * editing, the current photo stays unless it is removed or replaced.
+ */
+export function ListingForm({ tool }: { tool?: ToolDetail }) {
   const router = useRouter()
   const create = useMutation(api.tools.create)
+  const update = useMutation(api.tools.update)
   const photo = useUpload()
+  // The listing's photo while it is kept; null once removed or replaced, and when creating.
+  const [currentPhoto, setCurrentPhoto] = useState(tool?.imageUrl ?? null)
   const [hasPhoto, setHasPhoto] = useState(false)
   const [photoError, setPhotoError] = useState<string | null>(null)
   const photoInputId = useId()
@@ -66,7 +75,9 @@ export function ListingForm() {
 
   const form = useForm<ListingInput, unknown, ListingValues>({
     resolver: zodResolver(listingSchema),
-    defaultValues: { name: '', description: '', category: undefined, condition: undefined },
+    defaultValues: tool
+      ? { name: tool.name, description: tool.description, category: tool.category, condition: tool.condition }
+      : { name: '', description: '', category: undefined, condition: undefined },
   })
   const description = useWatch({ control: form.control, name: 'description' }) ?? ''
   const category = useWatch({ control: form.control, name: 'category' })
@@ -83,6 +94,7 @@ export function ListingForm() {
     const problem = photoProblem(file)
     setPhotoError(problem)
     if (problem) return
+    setCurrentPhoto(null)
     setHasPhoto(true)
     void photo.upload(file)
   }
@@ -92,13 +104,29 @@ export function ListingForm() {
     setPhotoError(null)
   }
 
+  const newPhotoId = photoReady ? photo.storageId : null
+
   async function onSubmit(values: ListingValues) {
+    if (!tool) {
+      try {
+        await create({ ...values, ...(newPhotoId ? { imageId: newPhotoId } : {}) })
+        toast.success(`${values.name} is on the board.`)
+        router.push('/listings')
+      } catch (err) {
+        toast.error(errorMessage(err, "Couldn't list your tool. Please try again."))
+      }
+      return
+    }
+    // A new upload replaces the photo; null removes one the listing had; otherwise keep it.
+    let imageId: Id<'_storage'> | null | undefined
+    if (newPhotoId) imageId = newPhotoId
+    else if (tool.imageUrl && !currentPhoto) imageId = null
     try {
-      await create({ ...values, ...(photoReady && photo.storageId ? { imageId: photo.storageId } : {}) })
-      toast.success(`${values.name} is on the board.`)
-      router.push('/listings')
+      await update({ toolId: tool._id, ...values, ...(imageId !== undefined ? { imageId } : {}) })
+      toast.success(`Saved ${values.name}.`)
+      router.push(`/tools/${tool._id}`)
     } catch (err) {
-      toast.error(errorMessage(err, "Couldn't list your tool. Please try again."))
+      toast.error(errorMessage(err, "Couldn't save your changes. Please try again."))
     }
   }
 
@@ -206,7 +234,26 @@ export function ListingForm() {
           <Label htmlFor={photoInputId}>
             Photo <span className="font-normal text-muted-foreground">(optional)</span>
           </Label>
-          {hasPhoto && (photo.isUploading || photoReady) ? (
+          {currentPhoto ? (
+            <div className="relative w-full max-w-sm">
+              <ToolImage
+                src={currentPhoto}
+                category={category ?? 'other'}
+                alt="Current photo"
+                className="rounded-xl border"
+              />
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                onClick={() => setCurrentPhoto(null)}
+                className="absolute top-2 right-2 shadow-sm"
+              >
+                <Icon icon={Cancel01Icon} />
+                Remove photo
+              </Button>
+            </div>
+          ) : hasPhoto && (photo.isUploading || photoReady) ? (
             <div className="relative w-full max-w-sm">
               {photoReady && photo.publicUrl ? (
                 <ToolImage
@@ -264,10 +311,10 @@ export function ListingForm() {
 
         <div className="flex gap-3 border-t pt-6">
           <Button type="submit" disabled={isSubmitting || photo.isUploading}>
-            {isSubmitting ? 'Listing…' : 'List tool'}
+            {tool ? (isSubmitting ? 'Saving…' : 'Save changes') : isSubmitting ? 'Listing…' : 'List tool'}
           </Button>
           <Button asChild variant="ghost">
-            <Link href="/listings">Cancel</Link>
+            <Link href={tool ? `/tools/${tool._id}` : '/listings'}>Cancel</Link>
           </Button>
         </div>
       </form>
