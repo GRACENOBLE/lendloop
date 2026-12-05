@@ -1,7 +1,9 @@
-import type { Infer } from 'convex/values'
-import type { Id } from './_generated/dataModel'
-import { internalMutation } from './_generated/server'
+import { v, type Infer } from 'convex/values'
+import { internal } from './_generated/api'
+import type { Doc, Id } from './_generated/dataModel'
+import { internalAction, internalMutation, internalQuery, type QueryCtx } from './_generated/server'
 import type { toolCategory, toolCondition } from './schema'
+import { SEED_IMAGES } from './seedImages'
 
 type SeedResult = { skipped: true } | { skipped: false; users: number; tools: number; loans: number }
 
@@ -13,7 +15,7 @@ const SEED_USERS: Record<SeedUserKey, { clerkUserId: string; name: string }> = {
   chen: { clerkUserId: 'seed_chen', name: 'Chen Wei' },
 }
 
-const SEED_TOOLS: {
+export const SEED_TOOLS: readonly {
   owner: SeedUserKey
   name: string
   category: Infer<typeof toolCategory>
@@ -113,7 +115,8 @@ function isoDay(now: number, offset: number) {
 
 /**
  * Fills the dev database with neighbors, tools and a couple of loans.
- * Run with `npx convex run seed:seed`. Safe to re-run: does nothing if already seeded.
+ * Run with `npx convex run seed:seed`, then `npx convex run seed:seedPhotos` for photos.
+ * Safe to re-run: does nothing if already seeded.
  */
 export const seed = internalMutation({
   args: {},
@@ -162,5 +165,113 @@ export const seed = internalMutation({
     })
 
     return { skipped: false, users: Object.keys(users).length, tools: tools.size, loans: 2 }
+  },
+})
+
+// ---------------------------------------------------------------------------
+// Photos for the seeded tools (dev only): `npx convex run seed:seedPhotos`
+// ---------------------------------------------------------------------------
+
+/** Wikimedia asks automated clients to identify themselves; requests without a UA are refused. */
+const SEED_PHOTO_USER_AGENT = 'LendLoopSeed/1.0 (dev seed images)'
+
+const SEED_CLERK_USER_IDS = new Set(Object.values(SEED_USERS).map((user) => user.clerkUserId))
+
+interface SeedToolNeedingPhoto {
+  toolId: Id<'tools'>
+  name: string
+}
+
+interface SeedPhotosResult {
+  attached: number
+  /** Tools `setToolImage` refused because they got a photo (or were deleted) mid-run. */
+  skipped: number
+  /** Names of tools whose photo could not be downloaded or stored. */
+  failed: string[]
+}
+
+async function isSeedUser(ctx: QueryCtx, userId: Id<'users'>) {
+  const user = await ctx.db.get('users', userId)
+  return user !== null && SEED_CLERK_USER_IDS.has(user.clerkUserId)
+}
+
+/** Seed users' tools that have no photo yet and have one in SEED_IMAGES. Never real users' tools. */
+export const toolsNeedingPhotos = internalQuery({
+  args: {},
+  handler: async (ctx): Promise<SeedToolNeedingPhoto[]> => {
+    const result: SeedToolNeedingPhoto[] = []
+    for (const clerkUserId of SEED_CLERK_USER_IDS) {
+      const user = await ctx.db
+        .query('users')
+        .withIndex('by_clerk_user_id', (q) => q.eq('clerkUserId', clerkUserId))
+        .unique()
+      if (!user) continue
+      const tools: Doc<'tools'>[] = await ctx.db
+        .query('tools')
+        .withIndex('by_owner', (q) => q.eq('ownerId', user._id))
+        .collect()
+      for (const tool of tools) {
+        if (tool.imageId === undefined && SEED_IMAGES.some((image) => image.tool === tool.name)) {
+          result.push({ toolId: tool._id, name: tool.name })
+        }
+      }
+    }
+    return result
+  },
+})
+
+/**
+ * Attaches a stored photo to a seed tool that still has none. Otherwise (tool gone, already has a
+ * photo, or not a seed user's tool) deletes the stored file so it isn't orphaned, and returns false.
+ */
+export const setToolImage = internalMutation({
+  args: { toolId: v.id('tools'), storageId: v.id('_storage') },
+  handler: async (ctx, { toolId, storageId }): Promise<boolean> => {
+    const tool = await ctx.db.get('tools', toolId)
+    if (!tool || tool.imageId !== undefined || !(await isSeedUser(ctx, tool.ownerId))) {
+      await ctx.storage.delete(storageId)
+      return false
+    }
+    await ctx.db.patch('tools', toolId, { imageId: storageId })
+    return true
+  },
+})
+
+async function downloadImage(url: string): Promise<Blob> {
+  const res = await fetch(url, { headers: { 'User-Agent': SEED_PHOTO_USER_AGENT } })
+  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  const contentType = res.headers.get('content-type') ?? ''
+  if (!contentType.startsWith('image/')) throw new Error(`not an image (${contentType || 'no content-type'})`)
+  return res.blob()
+}
+
+/**
+ * Downloads a photo from Wikimedia Commons (SEED_IMAGES) into Convex storage for each seeded tool
+ * without one. Dev only; run after `seed:seed` with `npx convex run seed:seedPhotos`.
+ * Idempotent: tools that already have a photo are not fetched again. One failure doesn't stop the rest.
+ */
+export const seedPhotos = internalAction({
+  args: {},
+  handler: async (ctx): Promise<SeedPhotosResult> => {
+    const tools = await ctx.runQuery(internal.seed.toolsNeedingPhotos, {})
+    const result: SeedPhotosResult = { attached: 0, skipped: 0, failed: [] }
+
+    for (const { toolId, name } of tools) {
+      const image = SEED_IMAGES.find((candidate) => candidate.tool === name)
+      if (!image) continue // toolsNeedingPhotos only returns tools with an image
+      let storageId: Id<'_storage'> | undefined
+      try {
+        storageId = await ctx.storage.store(await downloadImage(image.url))
+        const attached = await ctx.runMutation(internal.seed.setToolImage, { toolId, storageId })
+        if (attached) result.attached++
+        else result.skipped++
+      } catch (err) {
+        console.warn(`seedPhotos: ${name}: ${err instanceof Error ? err.message : String(err)}`)
+        result.failed.push(name)
+        // Stored but not attached (setToolImage threw): don't leave the file behind.
+        if (storageId) await ctx.storage.delete(storageId).catch(() => undefined)
+      }
+    }
+    return result
   },
 })
