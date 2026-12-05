@@ -32,16 +32,44 @@ export interface MyListing extends ToolSummary {
   pendingRequestCount: number
 }
 
+export interface CategoryCounts {
+  total: number
+  byCategory: Record<ToolCategory, number>
+}
+
 const PUBLIC_LIMIT = 60
 const LIST_LIMIT = 100
 // listPublic hides tools on loan, so it reads a wider (still bounded) window to fill a page.
 const PUBLIC_SCAN_LIMIT = 300
+// publicCategoryCounts counts within the newest COUNT_SCAN_LIMIT tools.
+const COUNT_SCAN_LIMIT = 500
+const SEARCH_MAX = 100
 
 const NAME_MAX = 80
 const DESCRIPTION_MAX = 280
 
-/** Newest tools first, optionally in one category, reading at most `limit` documents. */
-function newestTools(ctx: QueryCtx, category: ToolCategory | undefined, limit: number) {
+interface ToolFilter {
+  category?: ToolCategory
+  search?: string
+}
+
+const toolFilterArgs = { category: v.optional(toolCategory), search: v.optional(v.string()) }
+
+/**
+ * Tools matching the filter, reading at most `limit` documents. With a search term, best
+ * name matches come first; without one (or with a blank one), newest first.
+ */
+function findTools(ctx: QueryCtx, { category, search }: ToolFilter, limit: number) {
+  const term = search?.trim().slice(0, SEARCH_MAX)
+  if (term) {
+    return ctx.db
+      .query('tools')
+      .withSearchIndex('search_name', (q) => {
+        const matching = q.search('name', term)
+        return category ? matching.eq('category', category) : matching
+      })
+      .take(limit)
+  }
   const q = category
     ? ctx.db.query('tools').withIndex('by_category', (q) => q.eq('category', category))
     : ctx.db.query('tools')
@@ -67,10 +95,10 @@ async function summarize(
 
 /** Available tools for the signed-out landing page. No auth; never exposes owner details. */
 export const listPublic = query({
-  args: { category: v.optional(toolCategory) },
-  handler: async (ctx, { category }): Promise<PublicTool[]> => {
+  args: toolFilterArgs,
+  handler: async (ctx, filter): Promise<PublicTool[]> => {
     const result: PublicTool[] = []
-    for (const tool of await newestTools(ctx, category, PUBLIC_SCAN_LIMIT)) {
+    for (const tool of await findTools(ctx, filter, PUBLIC_SCAN_LIMIT)) {
       if (result.length >= PUBLIC_LIMIT) break
       if ((await toolAvailability(ctx, tool._id)) !== 'available') continue
       result.push({
@@ -84,14 +112,40 @@ export const listPublic = query({
   },
 })
 
+/**
+ * How many tools are available in each category, for the landing page's category list.
+ * No auth; counts only. Counts within the newest COUNT_SCAN_LIMIT tools.
+ */
+export const publicCategoryCounts = query({
+  args: {},
+  handler: async (ctx): Promise<CategoryCounts> => {
+    const byCategory: Record<ToolCategory, number> = {
+      power_tools: 0,
+      hand_tools: 0,
+      garden: 0,
+      kitchen: 0,
+      camping: 0,
+      cleaning: 0,
+      other: 0,
+    }
+    let total = 0
+    for (const tool of await ctx.db.query('tools').order('desc').take(COUNT_SCAN_LIMIT)) {
+      if ((await toolAvailability(ctx, tool._id)) !== 'available') continue
+      byCategory[tool.category] += 1
+      total += 1
+    }
+    return { total, byCategory }
+  },
+})
+
 /** The board for signed-in neighbors: every tool, newest first, with availability. */
 export const list = query({
-  args: { category: v.optional(toolCategory) },
-  handler: async (ctx, { category }): Promise<ToolSummary[]> => {
+  args: toolFilterArgs,
+  handler: async (ctx, filter): Promise<ToolSummary[]> => {
     const identity = await ctx.auth.getUserIdentity()
     if (!identity) return []
     const me = await getCurrentUser(ctx)
-    const tools = await newestTools(ctx, category, LIST_LIMIT)
+    const tools = await findTools(ctx, filter, LIST_LIMIT)
     return Promise.all(tools.map((tool) => summarize(ctx, tool, me?._id)))
   },
 })

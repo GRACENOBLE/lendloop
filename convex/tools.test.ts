@@ -158,6 +158,64 @@ describe('tools.listPublic', () => {
     expect(tools).toHaveLength(60)
     expect(tools[0].name).toBe('Tool 64')
   })
+
+  it('searches tool names', async () => {
+    const { t, asAlice } = setup()
+    await asAlice.mutation(api.tools.create, drill)
+    await asAlice.mutation(api.tools.create, rake)
+    const found = await t.query(api.tools.listPublic, { search: 'drill' })
+    expect(found.map((x) => x.name)).toEqual(['Cordless drill'])
+    expect(Object.keys(found[0]).sort()).toEqual(['_id', 'category', 'imageUrl', 'name'])
+    expect(await t.query(api.tools.listPublic, { search: 'tent' })).toEqual([])
+  })
+
+  it('combines search with a category', async () => {
+    const { t, asAlice } = setup()
+    await asAlice.mutation(api.tools.create, drill)
+    await asAlice.mutation(api.tools.create, { ...rake, name: 'Drill bit rake' })
+    const found = await t.query(api.tools.listPublic, { search: 'drill', category: 'garden' })
+    expect(found.map((x) => x.name)).toEqual(['Drill bit rake'])
+  })
+
+  it('leaves tools on loan out of search results', async () => {
+    const s = setup()
+    const drillId = await s.asAlice.mutation(api.tools.create, drill)
+    await lendDrill(s, drillId)
+    expect(await s.t.query(api.tools.listPublic, { search: 'drill' })).toEqual([])
+  })
+
+  it('treats a blank search as no search', async () => {
+    const { t, asAlice } = setup()
+    await asAlice.mutation(api.tools.create, drill)
+    await asAlice.mutation(api.tools.create, rake)
+    expect((await t.query(api.tools.listPublic, { search: '   ' })).map((x) => x.name)).toEqual([
+      'Leaf rake',
+      'Cordless drill',
+    ])
+  })
+})
+
+describe('tools.publicCategoryCounts', () => {
+  it('counts available tools per category, signed out', async () => {
+    const s = setup()
+    const drillId = await s.asAlice.mutation(api.tools.create, drill)
+    await s.asAlice.mutation(api.tools.create, { ...drill, name: 'Jigsaw' })
+    await s.asAlice.mutation(api.tools.create, rake)
+    await lendDrill(s, drillId)
+
+    expect(await s.t.query(api.tools.publicCategoryCounts, {})).toEqual({
+      total: 2,
+      byCategory: {
+        power_tools: 1,
+        hand_tools: 0,
+        garden: 1,
+        kitchen: 0,
+        camping: 0,
+        cleaning: 0,
+        other: 0,
+      },
+    })
+  })
 })
 
 describe('tools.list', () => {
@@ -208,6 +266,16 @@ describe('tools.list', () => {
     expect((await asAlice.query(api.tools.list, { category: 'power_tools' })).map((x) => x.name)).toEqual([
       'Cordless drill',
     ])
+  })
+
+  it('searches tool names, on loan or not', async () => {
+    const s = setup()
+    const drillId = await s.asAlice.mutation(api.tools.create, drill)
+    await s.asAlice.mutation(api.tools.create, rake)
+    await lendDrill(s, drillId)
+    const found = await s.asBob.query(api.tools.list, { search: 'drill' })
+    expect(found.map((x) => [x.name, x.availability])).toEqual([['Cordless drill', 'on_loan']])
+    expect(await s.asBob.query(api.tools.list, { search: 'drill', category: 'garden' })).toEqual([])
   })
 })
 

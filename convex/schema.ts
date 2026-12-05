@@ -53,7 +53,8 @@ export default defineSchema({
     imageId: v.optional(v.id('_storage')),
   })
     .index('by_owner', ['ownerId'])
-    .index('by_category', ['category']),
+    .index('by_category', ['category'])
+    .searchIndex('search_name', { searchField: 'name', filterFields: ['category'] }),
 
   // A borrow request; it becomes a loan once the owner approves it.
   loans: defineTable({
