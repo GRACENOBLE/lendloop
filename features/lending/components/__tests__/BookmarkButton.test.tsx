@@ -50,6 +50,12 @@ const renderButton = () =>
   render(<BookmarkButton toolId={drillId} toolName="Cordless drill" />, { wrapper: TooltipProvider })
 
 describe('BookmarkButton', () => {
+  it("is as tall as a badge (h-5), with the icon filling it and no padding, and a wider tap area", () => {
+    renderButton()
+    expect(button()).toHaveClass('size-5', 'p-0', 'after:-inset-2')
+    expect(button().querySelector('svg')).toHaveClass('size-full')
+  })
+
   it('is named after the tool and not pressed when the tool is not bookmarked', () => {
     renderButton()
     expect(button()).toHaveAttribute('aria-pressed', 'false')

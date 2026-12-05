@@ -42,7 +42,7 @@ export function ToolDetailView({ toolId }: { toolId: Id<'tools'> }) {
             iconClassName="size-16"
           />
           {!tool.isMine && (
-            <BookmarkButton toolId={tool._id} toolName={tool.name} className="absolute top-3 right-3 size-10" />
+            <BookmarkButton toolId={tool._id} toolName={tool.name} className="absolute top-3 right-3 size-7" />
           )}
         </div>
         <div className="space-y-6">

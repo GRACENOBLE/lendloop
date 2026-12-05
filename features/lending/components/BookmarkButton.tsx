@@ -66,15 +66,18 @@ export function BookmarkButton({ toolId, toolName, className }: BookmarkButtonPr
           disabled={isLoading}
           onClick={() => void toggle()}
           className={cn(
-            'group/bookmark flex size-8 items-center justify-center rounded-md text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-60',
+            // No box around the icon: the button is the icon's own size (a badge's height,
+            // h-5) with no padding, so it lines up with the tags beside it. The invisible
+            // ::after widens what a finger can hit.
+            'group/bookmark relative flex size-5 shrink-0 items-center justify-center rounded-sm p-0 text-foreground outline-none after:absolute after:-inset-2 focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-60',
             className,
           )}
         >
-          {/* No background behind it: the bookmark itself is filled, muted when not saved and
-              solid once saved, inside its dark outline. */}
+          {/* The bookmark itself is filled, muted when not saved and solid once saved,
+              inside its dark outline. */}
           <Icon
             icon={Bookmark01Icon}
-            className="size-6 transition-transform group-hover/bookmark:scale-110 [&_path]:fill-muted group-aria-pressed/bookmark:[&_path]:fill-current"
+            className="size-full transition-transform group-hover/bookmark:scale-110 [&_path]:fill-muted group-aria-pressed/bookmark:[&_path]:fill-current"
           />
         </button>
       </TooltipTrigger>
