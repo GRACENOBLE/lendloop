@@ -34,9 +34,9 @@ export function ToolGridSkeleton({ count = 8, dense = false }: { count?: number;
     <div data-testid="tool-grid-skeleton" aria-busy="true" aria-label="Loading tools">
       <ToolGrid dense={dense}>
         {Array.from({ length: count }, (_, i) => (
-          <div key={i} className="overflow-hidden rounded-xl border bg-card">
-            <Skeleton className="aspect-[4/3] rounded-none" />
-            <div className="space-y-2 p-3 sm:p-4">
+          <div key={i} className="flex flex-col gap-2.5">
+            <Skeleton className="aspect-square rounded-xl" />
+            <div className="space-y-2 px-0.5">
               <Skeleton className="h-4 w-2/3" />
               <Skeleton className="h-3 w-1/3" />
             </div>

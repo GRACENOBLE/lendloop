@@ -14,35 +14,34 @@ interface ToolCardProps {
   children?: ReactNode
 }
 
-/** A tool in a grid; the whole card links to the tool's page. */
+/**
+ * A tool in a grid: the photo in a rounded tile, with the name, category and availability
+ * under it and no card around them. The whole thing links to the tool's page.
+ */
 export function ToolCard({ tool, availability, isMine = false, children }: ToolCardProps) {
   return (
     <Link
       href={`/tools/${tool._id}`}
-      className="group flex flex-col overflow-hidden rounded-xl border bg-card text-card-foreground transition-shadow outline-none hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/50"
+      className="group flex flex-col gap-2.5 rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
     >
-      <div className="relative">
+      <div className="relative overflow-hidden rounded-xl bg-muted">
         <ToolImage
           src={tool.imageUrl}
           category={tool.category}
           alt={tool.name}
-          className="transition-transform duration-300 group-hover:scale-[1.02]"
+          className="aspect-square transition-transform duration-300 group-hover:scale-[1.03]"
         />
         {isMine && (
-          <Badge variant="secondary" className="absolute top-3 left-3 shadow-sm">
+          <Badge variant="secondary" className="absolute top-2.5 left-2.5">
             Yours
           </Badge>
         )}
       </div>
-      <div className="flex flex-1 flex-col gap-3 p-3 sm:p-4">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0 space-y-0.5">
-            <p className="truncate font-medium">{tool.name}</p>
-            <p className="text-sm text-muted-foreground">{CATEGORY_LABELS[tool.category]}</p>
-          </div>
-          {availability && <AvailabilityBadge availability={availability} className="mt-0.5" />}
-        </div>
-        {children}
+      <div className="flex flex-1 flex-col gap-0.5 px-0.5">
+        <p className="truncate text-sm font-medium sm:text-base">{tool.name}</p>
+        <p className="text-xs text-muted-foreground sm:text-sm">{CATEGORY_LABELS[tool.category]}</p>
+        {availability && <AvailabilityBadge availability={availability} className="mt-1.5" />}
+        {children && <div className="mt-1.5 flex flex-1 flex-col">{children}</div>}
       </div>
     </Link>
   )
