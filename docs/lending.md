@@ -161,7 +161,7 @@ On `/`, signed-out visitors sign in from the header's "Sign in" link (`/login`, 
 
 Signed-in users bookmark tools to find them again on `/bookmarks`. `bookmarks.add({ toolId })` and `bookmarks.remove({ toolId })` require sign-in (`unauthorized` otherwise). Both are idempotent: adding twice keeps one bookmark, and removing a missing one does nothing. `add` throws `not_found` for a deleted tool. `users.deleteMe` deletes the user's bookmarks.
 
-`BookmarkButton` (`features/lending/components/`) is a round toggle, `aria-label="Bookmark <name>"` and `aria-pressed` while bookmarked (the icon fills in). It reads `bookmarks.myBookmarkIds` (skipped when signed out) and updates that query optimistically on click.
+`BookmarkButton` (`features/lending/components/`) is a toggle with `aria-label="Bookmark <name>"`, and `aria-pressed` while bookmarked. It has no background: the bookmark icon has a dark outline and is filled with `muted`, or solid once bookmarked. A tooltip (`components/ui/tooltip.tsx`) names the action: "Bookmark", or "Remove bookmark" once bookmarked. It reads `bookmarks.myBookmarkIds` (skipped when signed out) and updates that query optimistically on click.
 
 A signed-out visitor who clicks it:
 1. goes to `signInToBookmarkUrl(toolId, origin)` (`features/lending/bookmarks.ts`): `/login?redirect_url=<origin>/tools/<id>?bookmark=1`;

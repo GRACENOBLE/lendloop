@@ -84,10 +84,7 @@ export default defineConfig({
 })
 ```
 
-`vitest.setup.ts`:
-```ts
-import '@testing-library/jest-dom'
-```
+`vitest.setup.ts` imports `@testing-library/jest-dom` and stubs `ResizeObserver`, which jsdom lacks and Radix's popper (tooltips, popovers, selects) calls when its content opens. Components with a tooltip render inside `TooltipProvider` in tests (`render(ui, { wrapper: TooltipProvider })`), as they do in the app.
 
 `next/image` and `next/link` resolve to `__mocks__/next/`, which render plain `<img>` and `<a>` elements.
 

@@ -46,7 +46,7 @@ App Router only. No Pages Router. Never create files in a `pages/` directory.
 - Sets up fonts (Google Sans + Geist Mono via `next/font/google`), global CSS, `<html>` and `<body>`.
 - Font CSS variables: `--font-sans` (Google Sans), `--font-geist-mono` (Geist Mono) — used in `globals.css` via `@theme inline`.
 - `<html>` carries font variable classes and `h-full antialiased`; `<body>` has `min-h-full flex flex-col`.
-- Children are wrapped in a `<Providers>` component.
+- Children are wrapped in a `<Providers>` component (`app/providers.tsx`): nuqs, Convex, tRPC, `SmoothScroll`, Radix's `TooltipProvider` (needed by every `Tooltip`), and the toaster.
 
 ## Nested routes
 Add route segments as directories under `app/`:
