@@ -1,13 +1,13 @@
 Run the full test suite and report results.
 
-## Backend unit + integration tests
+## Unit, component and Convex function tests
 ```bash
-cd backend && make test
+cd web && pnpm test
 ```
 
-## Backend integration tests only (requires Docker running)
+## End-to-end tests (Playwright)
 ```bash
-cd backend && make itest
+cd web && pnpm test:e2e
 ```
 
 Show full output for any failing test, including the test name, file, line number, and error message.

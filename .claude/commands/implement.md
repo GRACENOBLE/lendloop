@@ -1,7 +1,7 @@
 Implement a feature following the Documentation-First workflow. This ensures every implementation is grounded in existing patterns and leaves the docs in a better state than it found them.
 
 ## Required from user before starting
-- Feature description (what it does, which layer — backend / web / both)
+- Feature description (what it does, and whether it needs Convex schema or function changes)
 - Any constraints or decisions already made
 
 ---
@@ -9,7 +9,7 @@ Implement a feature following the Documentation-First workflow. This ensures eve
 ## Step 1 — Documentation check
 Delegate to the `docs` agent:
 
-> "Check existing documentation relevant to [feature]. Read _index.md for both apps,
+> "Check existing documentation relevant to [feature]. Read web/docs/_index.md,
 > find the relevant topic docs, compare them against their source files, and report:
 > which docs are current, which are stale, and what's missing."
 
@@ -31,7 +31,7 @@ Do not implement against stale documentation. Update docs first.
 ---
 
 ## Step 3 — Implement
-Delegate to the appropriate agent (`backend`, `web`, or both).
+Delegate to the `web` agent. Write failing tests first: `convex-test` for Convex functions, Vitest for UI and hooks. Schema changes go in `web/convex/schema.ts`.
 
 Pass the relevant doc content as context so the agent implements to the correct patterns — not from training data.
 
@@ -53,3 +53,5 @@ Report:
 - What was implemented
 - Which docs were updated or created
 - Output of `/project:check`
+
+Commit each logical change as it is finished (`type(scope): description`; see CONTRIBUTING.md).

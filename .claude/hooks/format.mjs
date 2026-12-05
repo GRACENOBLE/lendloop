@@ -1,6 +1,6 @@
 /**
  * PostToolUse hook — auto-format after Edit, Write, or MultiEdit.
- * Runs gofmt on Go files, Prettier on TS/JS/CSS files.
+ * Runs Prettier on TS/JS/CSS files.
  * Exit 0 always — format failures are non-blocking.
  */
 import { execSync } from 'node:child_process';
@@ -21,9 +21,7 @@ const abs = resolve(filePath);
 const ext = extname(abs);
 
 try {
-  if (ext === '.go') {
-    execSync(`gofmt -w "${abs}"`, { stdio: 'pipe' });
-  } else if (['.ts', '.tsx', '.js', '.jsx', '.css'].includes(ext)) {
+  if (['.ts', '.tsx', '.js', '.jsx', '.css'].includes(ext)) {
     const prettier = join(projectDir, 'frontend', 'node_modules', '.bin', 'prettier');
     if (existsSync(prettier)) {
       execSync(`"${prettier}" --write "${abs}"`, { stdio: 'pipe' });

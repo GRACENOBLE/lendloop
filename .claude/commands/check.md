@@ -1,24 +1,11 @@
-Run a full quality gate across backend, web, and mobile. Report pass/fail for each step. Stop on the first critical failure.
+Run the full quality gate for the web app and its Convex backend. Report pass/fail for each step. Stop on the first critical failure.
 
-## Backend
-```bash
-cd backend && go vet ./...
-cd backend && make test
-```
-
-## Web
 ```bash
 cd web && pnpm lint
+cd web && pnpm test          # components, hooks, utilities and Convex functions
 cd web && pnpm build
+cd web && npx tsc --noEmit -p convex   # typecheck Convex functions as Convex does
 ```
-
-## Mobile
-```bash
-cd mobile && ./gradlew lint
-cd mobile && ./gradlew test
-```
-
-Note: `./gradlew connectedAndroidTest` (instrumented tests) is excluded from the standard gate because it requires a running emulator or device. Run it explicitly when testing Android UI or integration behavior.
 
 Show all output for failing steps. For each failure, identify the root cause and suggest a fix — but do not apply fixes without confirmation.
 
@@ -26,9 +13,7 @@ End with a summary table:
 
 | Check | Status |
 |---|---|
-| go vet | ✓ / ✗ |
-| backend tests | ✓ / ✗ |
 | pnpm lint | ✓ / ✗ |
+| pnpm test | ✓ / ✗ |
 | pnpm build | ✓ / ✗ |
-| mobile lint | ✓ / ✗ |
-| mobile unit tests | ✓ / ✗ |
+| Convex typecheck | ✓ / ✗ |
