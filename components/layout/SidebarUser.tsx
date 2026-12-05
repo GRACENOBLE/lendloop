@@ -23,14 +23,12 @@ export function initialsOf(name: string | null | undefined, email: string | null
 
 /**
  * The signed-in user as the sidebar's last row, styled like the nav rows above it: a
- * SidebarMenuButton with the same hover chip, the avatar where their icons sit and the
- * name where their labels start. It opens a menu with the name and email, Clerk's
+ * SidebarMenuButton with the same hover chip, the avatar first and then the name. It
+ * opens a menu with the name and email, Clerk's
  * profile (Manage account) and Sign out. On the icon rail only the avatar shows.
  *
- * The avatar is 20px, a touch larger than the 16px icons, so the row trims its left
- * padding and gap by 2px each (pl-1.5, gap-1.5): the avatar's center lines up with the
- * icons' and the name with their labels. On the rail the same 6px padding frames it in
- * the 32px square.
+ * The avatar is the row's full height (32px), with no padding around it: flush with the
+ * row's left edge, the name 8px after it. On the rail it fills the 32px square.
  */
 export function SidebarUser() {
   const { isLoaded, isSignedIn, user } = useUser()
@@ -46,10 +44,10 @@ export function SidebarUser() {
       <SidebarMenuItem>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <SidebarMenuButton className="gap-1.5 pl-1.5 hover:bg-background/60 data-open:bg-background data-open:hover:bg-background group-data-[collapsible=icon]:p-1.5!">
-              <Avatar aria-hidden="true" className="size-5">
+            <SidebarMenuButton className="p-0 pr-2 hover:bg-background/60 data-open:bg-background data-open:hover:bg-background group-data-[collapsible=icon]:p-0!">
+              <Avatar aria-hidden="true" className="size-8">
                 <AvatarImage src={user.imageUrl} alt="" />
-                <AvatarFallback className="text-[0.625rem]">{initialsOf(user.fullName, email)}</AvatarFallback>
+                <AvatarFallback className="text-xs">{initialsOf(user.fullName, email)}</AvatarFallback>
               </Avatar>
               <span>{name}</span>
             </SidebarMenuButton>
