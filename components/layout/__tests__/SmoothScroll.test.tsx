@@ -108,4 +108,9 @@ describe('AppScroll', () => {
     await act(async () => document.body.setAttribute('data-scroll-locked', '1'))
     await waitFor(() => expect(lenis.stop).toHaveBeenCalled())
   })
+
+  it("keeps its scroll position while paused: hidden, not Lenis's clip, which shows the top", () => {
+    render(<AppScroll>page</AppScroll>)
+    expect(document.querySelector('[data-app-scroll]')).toHaveClass('[&.lenis-stopped]:overflow-hidden!')
+  })
 })

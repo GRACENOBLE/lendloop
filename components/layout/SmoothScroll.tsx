@@ -95,13 +95,18 @@ export function SmoothScroll({ children }: { children: ReactNode }) {
  * nothing to drive; this is a Lenis instance of its own on the area, with the same height
  * sync and dialog pause. Lenis marks the wheel events a nested instance uses, so the root
  * leaves them alone.
+ *
+ * Paused, Lenis sets `overflow: clip` on its element (lenis.css, `.lenis-stopped`). That
+ * stops the area being a scroll container, so while a menu or dialog is open it shows
+ * its top, and jumps back on close. `overflow: hidden` blocks scrolling just the same but
+ * keeps the position; it needs `!` because lenis.css is unlayered and beats Tailwind.
  */
 export function AppScroll({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <ReactLenis
       options={{ lerp: 0.1, allowNestedScroll: true }}
       data-app-scroll=""
-      className={cn('min-h-0 overflow-y-auto overscroll-contain', className)}
+      className={cn('min-h-0 overflow-y-auto overscroll-contain [&.lenis-stopped]:overflow-hidden!', className)}
     >
       <LenisHeightSync />
       <LenisScrollLockSync />
