@@ -14,29 +14,64 @@ function setup(searchParams = '') {
 describe('useToolFilters', () => {
   it('has no filters by default', () => {
     const { result } = setup()
-    expect(result.current).toMatchObject({ category: null, search: '', args: {} })
+    expect(result.current).toMatchObject({ categories: [], category: null, filterCount: 0, search: '', args: {} })
   })
 
   it('reads ?category= and ?q= from the URL', () => {
     const { result } = setup('?category=garden&q=%20rake%20')
     expect(result.current).toMatchObject({
+      categories: ['garden'],
       category: 'garden',
+      filterCount: 1,
       search: 'rake',
-      args: { category: 'garden', search: 'rake' },
+      args: { categories: ['garden'], search: 'rake' },
     })
   })
 
-  it('ignores an unknown category', () => {
-    const { result } = setup('?category=boats')
-    expect(result.current.category).toBeNull()
-    expect(result.current.args).toEqual({})
+  it('reads several categories, comma-separated, and counts them as filters', () => {
+    const { result } = setup('?category=garden,kitchen')
+    expect(result.current).toMatchObject({
+      categories: ['garden', 'kitchen'],
+      // The home page's list picks one category, so with several it shows none picked.
+      category: null,
+      filterCount: 2,
+      args: { categories: ['garden', 'kitchen'] },
+    })
   })
 
-  it('writes the category to the URL', async () => {
-    const { result, onUrlUpdate } = setup()
-    await act(() => result.current.setCategory('kitchen'))
-    expect(result.current.args).toEqual({ category: 'kitchen' })
-    expect(onUrlUpdate).toHaveBeenLastCalledWith(expect.objectContaining({ queryString: '?category=kitchen' }))
+  it('ignores unknown categories', () => {
+    expect(setup('?category=boats').result.current).toMatchObject({ categories: [], args: {} })
+    expect(setup('?category=boats,garden').result.current.categories).toEqual(['garden'])
+  })
+
+  it('picks a single category for the home page list, or clears it', async () => {
+    const { result, onUrlUpdate } = setup('?category=garden,kitchen')
+    await act(() => result.current.setCategory('camping'))
+    expect(result.current.args).toEqual({ categories: ['camping'] })
+    expect(onUrlUpdate).toHaveBeenLastCalledWith(expect.objectContaining({ queryString: '?category=camping' }))
+
+    await act(() => result.current.setCategory(null))
+    expect(result.current.args).toEqual({})
+    expect(onUrlUpdate).toHaveBeenLastCalledWith(expect.objectContaining({ queryString: '' }))
+  })
+
+  it('toggles categories in and out, in the order of the category list', async () => {
+    const { result, onUrlUpdate } = setup('?category=kitchen')
+    await act(() => result.current.toggleCategory('garden'))
+    expect(result.current.categories).toEqual(['garden', 'kitchen'])
+    expect(onUrlUpdate).toHaveBeenLastCalledWith(expect.objectContaining({ queryString: '?category=garden,kitchen' }))
+
+    await act(() => result.current.toggleCategory('kitchen'))
+    await act(() => result.current.toggleCategory('garden'))
+    expect(result.current.categories).toEqual([])
+    expect(onUrlUpdate).toHaveBeenLastCalledWith(expect.objectContaining({ queryString: '' }))
+  })
+
+  it('clears every category and keeps the search', async () => {
+    const { result, onUrlUpdate } = setup('?category=garden,kitchen&q=rake')
+    await act(() => result.current.clearCategories())
+    expect(result.current.args).toEqual({ search: 'rake' })
+    expect(onUrlUpdate).toHaveBeenLastCalledWith(expect.objectContaining({ queryString: '?q=rake' }))
   })
 
   it('writes a trimmed search to the URL and drops a blank one', async () => {

@@ -49,18 +49,15 @@ const NAME_MAX = 80
 const DESCRIPTION_MAX = 280
 
 interface ToolFilter {
-  category?: ToolCategory
+  /** Any of these categories; none (or an empty list) means every category. */
+  categories?: ToolCategory[]
   search?: string
 }
 
-const toolFilterArgs = { category: v.optional(toolCategory), search: v.optional(v.string()) }
+const toolFilterArgs = { categories: v.optional(v.array(toolCategory)), search: v.optional(v.string()) }
 
-/**
- * Tools matching the filter, reading at most `limit` documents. With a search term, best
- * name matches come first; without one (or with a blank one), newest first.
- */
-function findTools(ctx: QueryCtx, { category, search }: ToolFilter, limit: number) {
-  const term = search?.trim().slice(0, SEARCH_MAX)
+/** Tools in one category (or any, when undefined), reading at most `limit` documents. */
+function findInCategory(ctx: QueryCtx, category: ToolCategory | undefined, term: string, limit: number) {
   if (term) {
     return ctx.db
       .query('tools')
@@ -74,6 +71,32 @@ function findTools(ctx: QueryCtx, { category, search }: ToolFilter, limit: numbe
     ? ctx.db.query('tools').withIndex('by_category', (q) => q.eq('category', category))
     : ctx.db.query('tools')
   return q.order('desc').take(limit)
+}
+
+/**
+ * Tools matching the filter, at most `limit` of them. With a search term, best name
+ * matches come first; without one (or with a blank one), newest first. Several categories
+ * read through the index once each (there are only a handful) and merge: newest first,
+ * or with a search, taking each category's next-best match in turn, since search scores
+ * can't be compared across queries.
+ */
+async function findTools(ctx: QueryCtx, { categories, search }: ToolFilter, limit: number) {
+  const term = search?.trim().slice(0, SEARCH_MAX) ?? ''
+  const wanted = [...new Set(categories ?? [])]
+  if (wanted.length <= 1) return findInCategory(ctx, wanted[0], term, limit)
+
+  const perCategory = await Promise.all(wanted.map((category) => findInCategory(ctx, category, term, limit)))
+  if (!term) {
+    return perCategory
+      .flat()
+      .sort((a, b) => b._creationTime - a._creationTime)
+      .slice(0, limit)
+  }
+  const merged: Doc<'tools'>[] = []
+  for (let rank = 0; merged.length < limit && perCategory.some((tools) => rank < tools.length); rank++) {
+    for (const tools of perCategory) if (rank < tools.length && merged.length < limit) merged.push(tools[rank])
+  }
+  return merged
 }
 
 /** A tool as the signed-in views show it. Also used by `bookmarks.myBookmarks`. */

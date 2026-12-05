@@ -57,11 +57,17 @@ describe('ToolBoard', () => {
     expect(within(rakeCard).getByText('Yours')).toBeInTheDocument()
   })
 
-  it('reads the category from the URL', () => {
+  it('has no category list or search box of its own (both are in the top bar)', () => {
+    mocks.query.mockReturnValue([drillSummary])
+    render(<ToolBoard />, { wrapper: withNuqsTestingAdapter() })
+    expect(screen.queryByRole('group', { name: 'Categories' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
+  })
+
+  it('reads several categories from the URL', () => {
     mocks.query.mockReturnValue([])
-    render(<ToolBoard />, { wrapper: withNuqsTestingAdapter({ searchParams: '?category=garden' }) })
-    expect(mocks.query).toHaveBeenLastCalledWith('tools:list', { category: 'garden' })
-    expect(screen.getByRole('button', { name: /^garden/i })).toHaveAttribute('aria-pressed', 'true')
+    render(<ToolBoard />, { wrapper: withNuqsTestingAdapter({ searchParams: '?category=garden,kitchen' }) })
+    expect(mocks.query).toHaveBeenLastCalledWith('tools:list', { categories: ['garden', 'kitchen'] })
   })
 
   it('ignores an unknown category in the URL', () => {
@@ -70,26 +76,23 @@ describe('ToolBoard', () => {
     expect(mocks.query).toHaveBeenLastCalledWith('tools:list', {})
   })
 
-  it('writes the chosen category to the URL', async () => {
+  it('searches with ?q= alongside the categories', () => {
+    mocks.query.mockReturnValue([])
+    render(<ToolBoard />, { wrapper: withNuqsTestingAdapter({ searchParams: '?category=garden&q=rake' }) })
+    expect(mocks.query).toHaveBeenLastCalledWith('tools:list', { categories: ['garden'], search: 'rake' })
+  })
+
+  it('says when the picked categories have no tools and can clear them', async () => {
     const user = userEvent.setup()
     const onUrlUpdate = vi.fn<(event: UrlUpdateEvent) => void>()
     mocks.query.mockReturnValue([])
-    render(<ToolBoard />, { wrapper: withNuqsTestingAdapter({ onUrlUpdate }) })
+    render(<ToolBoard />, {
+      wrapper: withNuqsTestingAdapter({ searchParams: '?category=garden,kitchen', onUrlUpdate }),
+    })
+    expect(screen.getByText('No garden or kitchen tools yet.')).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: /^kitchen/i }))
-    expect(onUrlUpdate).toHaveBeenLastCalledWith(expect.objectContaining({ queryString: '?category=kitchen' }))
-    expect(mocks.query).toHaveBeenLastCalledWith('tools:list', { category: 'kitchen' })
-
-    await user.click(screen.getByRole('button', { name: /^all tools/i }))
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }))
     expect(onUrlUpdate).toHaveBeenLastCalledWith(expect.objectContaining({ queryString: '' }))
-  })
-
-  it('searches with ?q= alongside the category', () => {
-    mocks.query.mockReturnValue([])
-    render(<ToolBoard />, { wrapper: withNuqsTestingAdapter({ searchParams: '?category=garden&q=rake' }) })
-    expect(mocks.query).toHaveBeenLastCalledWith('tools:list', { category: 'garden', search: 'rake' })
-    // The search box itself is in the top bar (HeaderToolSearch).
-    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
   })
 
   it('says when nothing matches the search and can clear it', async () => {

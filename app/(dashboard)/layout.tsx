@@ -20,16 +20,16 @@ export default async function DashboardLayout({ children }: { children: React.Re
       {/* Collapsed, the inset variant adds a left margin that widens the grey strip past
           the icon rail and pushes the icons off center; drop it so the strip is the rail. */}
       <SidebarInset className="flex min-h-0 min-w-0 flex-col overflow-hidden bg-background md:peer-data-[variant=inset]:rounded-2xl md:peer-data-[variant=inset]:shadow-none md:peer-data-[variant=inset]:peer-data-[state=collapsed]:ml-0">
-        <header className="flex h-14 shrink-0 items-center justify-between gap-3 bg-background px-4 md:rounded-t-2xl">
-          <div className="flex min-w-0 flex-1 items-center gap-2">
-            {/* Folds the sidebar to its icon rail on desktop, opens it as a sheet on phones. */}
-            <SidebarTrigger className="-ml-1 shrink-0" />
-            {/* Searches the board from any page. It reads ?q=, so it needs Suspense. */}
-            <Suspense fallback={<div className="h-9 w-full max-w-md rounded-lg bg-muted" />}>
-              <HeaderToolSearch className="max-w-md" />
-            </Suspense>
-          </div>
-          <Button asChild size="sm" className="shrink-0">
+        {/* Three columns: the toggle, the search and filter centered in the middle (on
+            phones it takes the room left over), and "List a tool" at the end. */}
+        <header className="grid h-14 shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 bg-background px-4 md:grid-cols-[1fr_minmax(0,36rem)_1fr] md:rounded-t-2xl">
+          {/* Folds the sidebar to its icon rail on desktop, opens it as a sheet on phones. */}
+          <SidebarTrigger className="-ml-1 justify-self-start" />
+          {/* Searches and filters the board from any page. It reads the URL, so it needs Suspense. */}
+          <Suspense fallback={<div className="h-9 w-full rounded-lg bg-muted" />}>
+            <HeaderToolSearch />
+          </Suspense>
+          <Button asChild size="sm" className="justify-self-end">
             <Link href="/listings/new">List a tool</Link>
           </Button>
         </header>

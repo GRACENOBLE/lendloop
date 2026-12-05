@@ -26,15 +26,15 @@ describe('useSignedInQuery', () => {
   it('skips the query until Convex has the Clerk token', () => {
     mocks.auth = { isLoading: true, isAuthenticated: false }
     mocks.query.mockReturnValue(undefined)
-    const { result } = renderHook(() => useSignedInQuery(api.tools.list, { category: 'garden' }))
+    const { result } = renderHook(() => useSignedInQuery(api.tools.list, { categories: ['garden'] }))
     expect(mocks.query).toHaveBeenCalledWith('tools:list', 'skip')
     expect(result.current).toBeUndefined()
   })
 
   it('runs the query once auth has settled', () => {
     mocks.query.mockReturnValue([])
-    const { result } = renderHook(() => useSignedInQuery(api.tools.list, { category: 'garden' }))
-    expect(mocks.query).toHaveBeenCalledWith('tools:list', { category: 'garden' })
+    const { result } = renderHook(() => useSignedInQuery(api.tools.list, { categories: ['garden'] }))
+    expect(mocks.query).toHaveBeenCalledWith('tools:list', { categories: ['garden'] })
     expect(result.current).toEqual([])
   })
 

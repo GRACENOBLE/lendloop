@@ -143,9 +143,25 @@ describe('tools.listPublic', () => {
     const { t, asAlice } = setup()
     await asAlice.mutation(api.tools.create, drill)
     await asAlice.mutation(api.tools.create, rake)
-    const garden = await t.query(api.tools.listPublic, { category: 'garden' })
+    const garden = await t.query(api.tools.listPublic, { categories: ['garden'] })
     expect(garden.map((x) => x.name)).toEqual(['Leaf rake'])
-    expect(await t.query(api.tools.listPublic, { category: 'kitchen' })).toEqual([])
+    expect(await t.query(api.tools.listPublic, { categories: ['kitchen'] })).toEqual([])
+  })
+
+  it('filters by several categories at once, newest first', async () => {
+    const { t, asAlice } = setup()
+    await asAlice.mutation(api.tools.create, drill)
+    await asAlice.mutation(api.tools.create, rake)
+    await asAlice.mutation(api.tools.create, { ...rake, name: 'Camp stove', category: 'camping' })
+    const found = await t.query(api.tools.listPublic, { categories: ['power_tools', 'camping'] })
+    expect(found.map((x) => x.name)).toEqual(['Camp stove', 'Cordless drill'])
+  })
+
+  it('treats no categories as all of them', async () => {
+    const { t, asAlice } = setup()
+    await asAlice.mutation(api.tools.create, drill)
+    await asAlice.mutation(api.tools.create, rake)
+    expect(await t.query(api.tools.listPublic, { categories: [] })).toHaveLength(2)
   })
 
   it('returns at most 60 tools', async () => {
@@ -173,8 +189,17 @@ describe('tools.listPublic', () => {
     const { t, asAlice } = setup()
     await asAlice.mutation(api.tools.create, drill)
     await asAlice.mutation(api.tools.create, { ...rake, name: 'Drill bit rake' })
-    const found = await t.query(api.tools.listPublic, { search: 'drill', category: 'garden' })
+    const found = await t.query(api.tools.listPublic, { search: 'drill', categories: ['garden'] })
     expect(found.map((x) => x.name)).toEqual(['Drill bit rake'])
+  })
+
+  it('combines search with several categories', async () => {
+    const { t, asAlice } = setup()
+    await asAlice.mutation(api.tools.create, drill)
+    await asAlice.mutation(api.tools.create, { ...rake, name: 'Drill bit rake' })
+    await asAlice.mutation(api.tools.create, { ...rake, name: 'Drill press stand', category: 'kitchen' })
+    const found = await t.query(api.tools.listPublic, { search: 'drill', categories: ['garden', 'power_tools'] })
+    expect(found.map((x) => x.name).sort()).toEqual(['Cordless drill', 'Drill bit rake'])
   })
 
   it('leaves tools on loan out of search results', async () => {
@@ -263,9 +288,18 @@ describe('tools.list', () => {
     const { asAlice } = setup()
     await asAlice.mutation(api.tools.create, drill)
     await asAlice.mutation(api.tools.create, rake)
-    expect((await asAlice.query(api.tools.list, { category: 'power_tools' })).map((x) => x.name)).toEqual([
+    expect((await asAlice.query(api.tools.list, { categories: ['power_tools'] })).map((x) => x.name)).toEqual([
       'Cordless drill',
     ])
+  })
+
+  it('filters by several categories at once, ignoring repeats', async () => {
+    const { asAlice } = setup()
+    await asAlice.mutation(api.tools.create, drill)
+    await asAlice.mutation(api.tools.create, rake)
+    await asAlice.mutation(api.tools.create, { ...rake, name: 'Camp stove', category: 'camping' })
+    const found = await asAlice.query(api.tools.list, { categories: ['garden', 'power_tools', 'garden'] })
+    expect(found.map((x) => x.name)).toEqual(['Leaf rake', 'Cordless drill'])
   })
 
   it('searches tool names, on loan or not', async () => {
@@ -275,7 +309,7 @@ describe('tools.list', () => {
     await lendDrill(s, drillId)
     const found = await s.asBob.query(api.tools.list, { search: 'drill' })
     expect(found.map((x) => [x.name, x.availability])).toEqual([['Cordless drill', 'on_loan']])
-    expect(await s.asBob.query(api.tools.list, { search: 'drill', category: 'garden' })).toEqual([])
+    expect(await s.asBob.query(api.tools.list, { search: 'drill', categories: ['garden'] })).toEqual([])
   })
 })
 

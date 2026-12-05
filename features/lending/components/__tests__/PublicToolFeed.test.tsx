@@ -114,7 +114,7 @@ describe('PublicToolFeed', () => {
     const { onUrlUpdate } = setup()
 
     await user.click(screen.getByRole('button', { name: /^garden/i }))
-    expect(lastListArgs()).toEqual({ category: 'garden' })
+    expect(lastListArgs()).toEqual({ categories: ['garden'] })
     expect(onUrlUpdate).toHaveBeenLastCalledWith(expect.objectContaining({ queryString: '?category=garden' }))
     expect(screen.getByRole('heading', { level: 2, name: 'Garden' })).toBeInTheDocument()
 
@@ -132,11 +132,11 @@ describe('PublicToolFeed', () => {
     const user = userEvent.setup()
     serve([drill])
     const { onUrlUpdate } = setup('?q=drill&category=power_tools')
-    expect(lastListArgs()).toEqual({ category: 'power_tools', search: 'drill' })
+    expect(lastListArgs()).toEqual({ categories: ['power_tools'], search: 'drill' })
     expect(screen.getByRole('heading', { level: 2, name: 'Results for “drill”' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /clear search/i }))
-    expect(lastListArgs()).toEqual({ category: 'power_tools' })
+    expect(lastListArgs()).toEqual({ categories: ['power_tools'] })
     expect(onUrlUpdate).toHaveBeenLastCalledWith(expect.objectContaining({ queryString: '?category=power_tools' }))
   })
 

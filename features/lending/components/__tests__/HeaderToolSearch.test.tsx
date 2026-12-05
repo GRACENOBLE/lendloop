@@ -54,3 +54,39 @@ describe('HeaderToolSearch', () => {
     expect(nav.push).toHaveBeenCalledWith('/tools')
   })
 })
+
+describe('HeaderToolSearch, category filter', () => {
+  it('sits beside the search, with a badge counting the categories on the board', () => {
+    setup('?category=garden,kitchen')
+    expect(screen.getByRole('button', { name: 'Filter by category, 2 selected' })).toBeInTheDocument()
+  })
+
+  it('ticks categories on the board in place, keeping the search', async () => {
+    const user = userEvent.setup()
+    const { onUrlUpdate } = setup('?q=rake&category=garden')
+    await user.click(screen.getByRole('button', { name: /filter by category/i }))
+    await user.click(screen.getByRole('menuitemcheckbox', { name: 'Kitchen' }))
+    expect(onUrlUpdate).toHaveBeenLastCalledWith(
+      expect.objectContaining({ queryString: '?q=rake&category=garden,kitchen' }),
+    )
+    expect(nav.push).not.toHaveBeenCalled()
+  })
+
+  it('clears the categories on the board', async () => {
+    const user = userEvent.setup()
+    const { onUrlUpdate } = setup('?category=garden,kitchen')
+    await user.click(screen.getByRole('button', { name: /filter by category/i }))
+    await user.click(screen.getByRole('menuitem', { name: 'Clear filters' }))
+    expect(onUrlUpdate).toHaveBeenLastCalledWith(expect.objectContaining({ queryString: '' }))
+  })
+
+  it('opens the board filtered to a ticked category from any other page', async () => {
+    const user = userEvent.setup()
+    nav.pathname = '/requests'
+    const { onUrlUpdate } = setup()
+    await user.click(screen.getByRole('button', { name: /filter by category/i }))
+    await user.click(screen.getByRole('menuitemcheckbox', { name: 'Garden' }))
+    expect(nav.push).toHaveBeenCalledWith('/tools?category=garden')
+    expect(onUrlUpdate).not.toHaveBeenCalled()
+  })
+})
