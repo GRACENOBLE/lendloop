@@ -28,6 +28,10 @@ vi.mock('convex/react', async () => {
   }
 })
 vi.mock('sonner', () => ({ toast: mocks.toast }))
+vi.mock('../ListingActions', () => ({
+  ListingActions: ({ tool }: { tool: { isMine: boolean; canRemove: boolean } }) =>
+    tool.isMine || tool.canRemove ? <div data-testid="listing-actions" /> : null,
+}))
 vi.mock('../BookmarkButton', () => ({
   BookmarkButton: ({ toolName }: { toolName: string }) => <button type="button">Bookmark {toolName}</button>,
 }))
@@ -81,6 +85,30 @@ describe('ToolDetailView', () => {
     expect(screen.getByText('Two batteries, charger included.')).toBeInTheDocument()
     expect(screen.getByText('Lent by Alice Neighbor')).toBeInTheDocument()
     expect(screen.getByText('Available')).toBeInTheDocument()
+  })
+
+  it('shows no badge for a lender who isn’t trusted', () => {
+    mocks.query.mockReturnValue(drillDetail)
+    renderView()
+    expect(screen.queryByText('Trusted Lender')).not.toBeInTheDocument()
+  })
+
+  it('shows the Trusted Lender badge beside the owner', () => {
+    mocks.query.mockReturnValue({ ...drillDetail, ownerTrusted: true })
+    renderView()
+    expect(screen.getByText('Trusted Lender')).toBeInTheDocument()
+  })
+
+  it('offers the listing actions to the owner and admins only', () => {
+    mocks.query.mockReturnValue(drillDetail)
+    renderView()
+    expect(screen.queryByTestId('listing-actions')).not.toBeInTheDocument()
+  })
+
+  it('offers the listing actions when the caller may remove it', () => {
+    mocks.query.mockReturnValue({ ...drillDetail, canRemove: true })
+    renderView()
+    expect(screen.getByTestId('listing-actions')).toBeInTheDocument()
   })
 
   it('tells the owner it is their listing instead of offering the form', () => {

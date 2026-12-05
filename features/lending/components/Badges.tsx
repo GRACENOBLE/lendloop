@@ -1,3 +1,5 @@
+import { CheckmarkBadge01Icon } from '@hugeicons/core-free-icons'
+import { Icon } from '@/components/common/Icon'
 import { Badge } from '@/components/ui/badge'
 import type { LoanStatus } from '@/convex/loans'
 import { cn } from '@/lib/utils'
@@ -33,4 +35,14 @@ const STATUS_VARIANTS = {
 
 export function LoanStatusBadge({ status }: { status: LoanStatus }) {
   return <Badge variant={STATUS_VARIANTS[status]}>{LOAN_STATUS_LABELS[status]}</Badge>
+}
+
+/** A lender an admin vouched for (`users.setTrustedLender`). */
+export function TrustedLenderBadge({ className }: { className?: string }) {
+  return (
+    <Badge variant="outline" className={cn('gap-1 text-[0.6875rem] leading-none', className)}>
+      <Icon icon={CheckmarkBadge01Icon} className="text-success" />
+      Trusted Lender
+    </Badge>
+  )
 }

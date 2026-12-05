@@ -11,15 +11,17 @@ import type { Id } from '@/convex/_generated/dataModel'
 import type { ToolDetail } from '@/convex/tools'
 import { formatDateRange } from '../dates'
 import { CATEGORY_LABELS, CONDITION_LABELS } from '../labels'
-import { AvailabilityBadge } from './Badges'
+import { AvailabilityBadge, TrustedLenderBadge } from './Badges'
 import { BookmarkButton } from './BookmarkButton'
 import { BorrowForm } from './BorrowForm'
+import { ListingActions } from './ListingActions'
 import { ToolImage } from './ToolImage'
 import { ToolNotFound } from './ToolNotFound'
 
 /**
  * One tool, with the borrow form, the caller's pending request, or an owner note, and a
  * bookmark button on other people's tools. `?bookmark=1` bookmarks it after sign-in.
+ * Its owner can edit or remove it, and an admin remove it (`ListingActions`).
  */
 export function ToolDetailView({ toolId }: { toolId: Id<'tools'> }) {
   const tool = useSignedInQuery(api.tools.get, { toolId })
@@ -49,7 +51,10 @@ export function ToolDetailView({ toolId }: { toolId: Id<'tools'> }) {
           <div className="space-y-3">
             <AvailabilityBadge availability={tool.availability} />
             <h1 className="text-3xl font-semibold tracking-tight">{tool.name}</h1>
-            <p className="text-muted-foreground">Lent by {tool.ownerName}</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-muted-foreground">Lent by {tool.ownerName}</p>
+              {tool.ownerTrusted && <TrustedLenderBadge />}
+            </div>
           </div>
           <dl className="grid grid-cols-2 gap-4 rounded-xl bg-muted/50 p-4 text-sm">
             <div className="space-y-0.5">
@@ -63,6 +68,7 @@ export function ToolDetailView({ toolId }: { toolId: Id<'tools'> }) {
           </dl>
           <p className="leading-relaxed whitespace-pre-line">{tool.description}</p>
           <BorrowSection tool={tool} />
+          <ListingActions tool={tool} />
         </div>
       </div>
     </div>
