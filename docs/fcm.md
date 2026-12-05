@@ -14,6 +14,8 @@ sources:
 
 Enables browser push notifications via the Firebase JS SDK. Works in foreground (tab open) and background (tab closed, via service worker).
 
+Firebase is used only for push. Sign-in is Clerk (see [auth.md](auth.md)); the FCM token is tied to the Convex user that Clerk authenticates.
+
 ## Environment variables
 
 Add these to `.env.local` (never commit real values):

@@ -1,19 +1,20 @@
 ---
 topic: routing
-last_verified: 2026-06-25
+last_verified: 2026-12-05
 sources:
   - app/layout.tsx
   - app/page.tsx
   - app/not-found.tsx
   - app/error.tsx
   - app/global-error.tsx
-  - app/(auth)/login/page.tsx
-  - app/(auth)/register/page.tsx
+  - app/(auth)/login/[[...login]]/page.tsx
+  - app/(auth)/register/[[...register]]/page.tsx
+  - proxy.ts
   - app/(dashboard)/layout.tsx
   - app/(dashboard)/dashboard/page.tsx
   - app/(dashboard)/dashboard/ProfileCard.tsx
   - app/(dashboard)/settings/page.tsx
-  - lib/user-profile.ts
+  - app/(dashboard)/dashboard/profileFromClerkUser.ts
   - next.config.ts
 ---
 
@@ -55,16 +56,16 @@ Use `(groupName)/` to group routes without affecting the URL. The project curren
 ```text
 app/
   (auth)/
-    login/page.tsx      → /login    (Server Component; LoginForm + GoogleSignInButton)
-    register/page.tsx   → /register (Server Component; RegisterForm + GoogleSignInButton)
+    login/[[...login]]/page.tsx        → /login/*    (Clerk <SignIn>)
+    register/[[...register]]/page.tsx  → /register/* (Clerk <SignUp>)
   (dashboard)/
     layout.tsx          → shared layout: SidebarProvider + AppSidebar + SidebarInset;
                           reads sidebar_state cookie to set default open state
-    dashboard/page.tsx  → /dashboard (auth-guarded; redirects to /login if no session)
-    settings/page.tsx   → /settings  (auth-guarded; redirects to /login if no session)
+    dashboard/page.tsx  → /dashboard (protected; redirects to /login when signed out)
+    settings/page.tsx   → /settings  (protected; redirects to /login when signed out)
 ```
 
-Both `(dashboard)` pages call `auth()` from `@/auth` and redirect to `/login` on a missing session.
+`proxy.ts` protects `/dashboard` and `/settings` with Clerk's `auth.protect()`. Both pages also call `currentUser()` from `@clerk/nextjs/server` and redirect to `/login` when it is null. The sign-in and sign-up routes are optional catch-alls so Clerk can use sub-paths for its steps. See [auth.md](auth.md).
 
 ## Dynamic segments
 ```

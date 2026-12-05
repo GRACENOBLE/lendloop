@@ -6,6 +6,7 @@ sources:
   - lib/convex/ConvexClientProvider.tsx
   - app/providers.tsx
   - app/(dashboard)/dashboard/page.tsx
+  - app/(dashboard)/dashboard/profileFromClerkUser.ts
   - app/(dashboard)/dashboard/LiveProfileCard.tsx
   - app/(dashboard)/dashboard/ProfileCard.tsx
   - lib/trpc/server.ts
@@ -19,7 +20,7 @@ sources:
 | Data | Source | How |
 |---|---|---|
 | App data (users, loans, files…) | Convex | `useQuery` / `useMutation` from `convex/react` in Client Components |
-| Who is signed in (server side) | NextAuth session | `await auth()` in Server Components, route handlers and Server Actions |
+| Who is signed in (server side) | Clerk | `await auth()` / `await currentUser()` from `@clerk/nextjs/server` in Server Components, route handlers and Server Actions |
 | Server-only work needing the session or secrets | tRPC | `createServerCaller()` or `trpc.*` hooks; see [trpc.md](trpc.md) |
 
 Convex queries are **reactive**: when the data changes, every component using it re-renders. There is no need to refetch, poll or revalidate.
@@ -58,10 +59,9 @@ Every `useQuery` that reads the changed documents updates automatically after th
 
 ## Server Components
 
-Server Components can't call Convex as the user: the NextAuth session keeps the decoded Firebase claims, not the ID token. So:
-
-- Render what the session already knows on the server, and let a small Client Component swap in live Convex data. `app/(dashboard)/dashboard/page.tsx` does this: it builds a profile from `auth()` and passes it as `fallback` to `LiveProfileCard`, which shows `useQuery(api.users.me) ?? fallback`.
-- For public data that needs no user, `fetchQuery` from `convex/nextjs` works in Server Components.
+- Prefer rendering what Clerk already knows on the server and letting a small Client Component swap in live Convex data. `app/(dashboard)/dashboard/page.tsx` does this: it builds a profile from `currentUser()` with `profileFromClerkUser` and passes it as `fallback` to `LiveProfileCard`, which shows `useQuery(api.users.me) ?? fallback`.
+- To read Convex as the user on the server, get a Convex token from Clerk and pass it to `fetchQuery` from `convex/nextjs`: `const token = await (await auth()).getToken({ template: 'convex' })`, then `fetchQuery(api.users.me, {}, { token })`. The result is a one-off snapshot, not reactive.
+- For public data that needs no user, call `fetchQuery` without a token.
 
 Keep `"use client"` on the smallest component that needs it.
 

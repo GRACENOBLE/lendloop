@@ -9,15 +9,13 @@ sources:
   - lib/trpc/client.tsx
   - lib/trpc/server.ts
   - app/providers.tsx
-  - auth.ts
-  - app/api/auth/[...nextauth]/route.ts
 ---
 
 # tRPC
 
 tRPC v11 with React Query v5, wired into Next.js App Router.
 
-**App data lives in Convex** (`convex/`, used through `convex/react`). Use tRPC for server-only work that needs the NextAuth session or server secrets and doesn't belong in Convex.
+**App data lives in Convex** (`convex/`, used through `convex/react`). Use tRPC for server-only work that needs the signed-in user or server secrets and doesn't belong in Convex.
 
 ## Package setup
 
@@ -34,21 +32,21 @@ tRPC v11 with React Query v5, wired into Next.js App Router.
 ```ts
 export interface TRPCContext {
   req: NextRequest
-  session: Session | null
+  userId: string | null
 }
 
 export async function createTRPCContext({ req }: { req: NextRequest }): Promise<TRPCContext>
 ```
 
-`createTRPCContext` calls `auth()` from NextAuth (`@/auth`) to resolve the current session, then returns `{ req, session }`.
+`createTRPCContext` calls `auth()` from `@clerk/nextjs/server` and returns `{ req, userId }`, where `userId` is the Clerk user id or `null` when signed out.
 
 ### Procedure types
 
 **`publicProcedure`** — alias for `t.procedure`. No auth check.
 
 **`protectedProcedure`** — middleware runs before the handler:
-- Checks `ctx.session?.user`.
-- Throws `TRPCError({ code: 'UNAUTHORIZED' })` if `session` is `null` or `session.user` is absent.
+- Throws `TRPCError({ code: 'UNAUTHORIZED' })` when `ctx.userId` is `null`.
+- Otherwise passes `ctx.userId` on as a `string`.
 
 **`createCallerFactory`** — exported from `t.createCallerFactory`; used by `lib/trpc/server.ts` to build server-side callers.
 
@@ -69,8 +67,9 @@ export type AppRouter = typeof appRouter
 ### `auth` router (`server/routers/auth.ts`)
 
 Uses `protectedProcedure`.
-- `session` — query, returns `{ authenticated: true, user: ctx.session?.user ?? null }`.
-- `signOut` — mutation, returns `{ success: true }`.
+- `session` — query, returns `{ authenticated: true, userId }`.
+
+Sign-out is Clerk's job (`<UserButton />` or `useClerk().signOut()`), not a tRPC mutation.
 
 ## HTTP handler (`app/api/trpc/[trpc]/route.ts`)
 
@@ -130,42 +129,41 @@ import { createServerCaller } from '@/lib/trpc/server'
 
 export default async function AccountPage() {
   const caller = await createServerCaller()
-  const { user } = await caller.auth.session()
-  return <p>Signed in as {user?.email}</p>
+  const { userId } = await caller.auth.session()
+  return <p>Signed in as {userId}</p>
 }
 ```
 
 ## Provider wiring (`app/providers.tsx` + `app/layout.tsx`)
 
-`app/providers.tsx` is a thin `'use client'` wrapper. From outermost to innermost: `NuqsAdapter` (URL search-param state), `SessionProvider` (next-auth session), `ConvexClientProvider` (Convex client authenticated with Firebase), `TRPCProvider` (React Query + tRPC). A `Toaster` is rendered as a sibling inside `SessionProvider`:
+`app/providers.tsx` is a thin `'use client'` wrapper. From outermost to innermost: `NuqsAdapter` (URL search-param state), `ConvexClientProvider` (Convex client authenticated with Clerk), `TRPCProvider` (React Query + tRPC). A `Toaster` is rendered as a sibling inside `NuqsAdapter`:
 
 ```tsx
 'use client'
 import { TRPCProvider } from '@/lib/trpc/client'
 import { ConvexClientProvider } from '@/lib/convex/ConvexClientProvider'
-import { SessionProvider } from 'next-auth/react'
 import { NuqsAdapter } from 'nuqs/adapters/next/app'
 import { Toaster } from '@/components/ui/sonner'
 
 export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <NuqsAdapter>
-      <SessionProvider>
-        <ConvexClientProvider>
-          <TRPCProvider>{children}</TRPCProvider>
-        </ConvexClientProvider>
-        <Toaster richColors position="top-right" />
-      </SessionProvider>
+      <ConvexClientProvider>
+        <TRPCProvider>{children}</TRPCProvider>
+      </ConvexClientProvider>
+      <Toaster richColors position="top-right" />
     </NuqsAdapter>
   )
 }
 ```
 
-`app/layout.tsx` wraps `{children}` with `<Providers>` inside `<body>`:
+`app/layout.tsx` wraps `<Providers>` in `ClerkProvider` inside `<body>` (see [auth.md](auth.md#provider-applayouttsx)):
 
 ```tsx
 <body className="min-h-full flex flex-col">
-  <Providers>{children}</Providers>
+  <ClerkProvider signInUrl="/login" signUpUrl="/register" appearance={{ theme: shadcn }}>
+    <Providers>{children}</Providers>
+  </ClerkProvider>
 </body>
 ```
 
@@ -179,8 +177,8 @@ import { createServerCaller } from '@/lib/trpc/server'
 
 export default async function AccountPage() {
   const caller = await createServerCaller()
-  const { user } = await caller.auth.session()
-  return <p>{user?.name}</p>
+  const { userId } = await caller.auth.session()
+  return <p>{userId}</p>
 }
 ```
 
@@ -195,7 +193,7 @@ export function SessionBadge() {
 
   if (isLoading) return <p>Loading…</p>
   if (isError) return <p>Signed out</p>
-  return <p>{data.user?.email}</p>
+  return <p>{data.userId}</p>
 }
 ```
 
@@ -205,11 +203,11 @@ export function SessionBadge() {
 'use client'
 import { trpc } from '@/lib/trpc/client'
 
-export function SignOutButton() {
-  const signOut = trpc.auth.signOut.useMutation()
+export function SendReportButton() {
+  const send = trpc.reports.send.useMutation()
   return (
-    <button onClick={() => signOut.mutate()} disabled={signOut.isPending}>
-      Sign out
+    <button onClick={() => send.mutate()} disabled={send.isPending}>
+      Send report
     </button>
   )
 }
@@ -246,52 +244,30 @@ export const appRouter = router({
 
 Procedures are tested directly via `appRouter.createCaller(ctx)` — no HTTP server needed.
 
-`createTRPCContext` calls `auth()` from NextAuth, so **every test file that calls `createTRPCContext` must mock `@/auth`**:
+`createTRPCContext` calls Clerk's `auth()`, so **every test file that calls `createTRPCContext` must mock `@clerk/nextjs/server`**. Pattern from `server/routers/__tests__/auth.test.ts`:
 
 ```ts
-vi.mock('@/auth', () => ({
-  auth: vi.fn(),
-}))
-
-import { auth } from '@/auth'
-const mockAuth = vi.mocked(auth)
-```
-
-Pattern from `server/routers/__tests__/auth.test.ts`:
-
-```ts
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
+import type { NextRequest } from 'next/server'
 import { appRouter } from '../_app'
 import { createTRPCContext } from '../../trpc'
-import type { Session } from 'next-auth'
 
-vi.mock('@/auth', () => ({ auth: vi.fn() }))
+const mockAuth = vi.hoisted(() => vi.fn())
+vi.mock('@clerk/nextjs/server', () => ({ auth: mockAuth }))
 
-import { auth } from '@/auth'
-const mockAuth = vi.mocked(auth)
-
-const validSession: Session = {
-  user: { id: '123', email: 'test@example.com', name: 'Test User' },
-  expires: '2099-01-01T00:00:00.000Z',
+function makeContext(userId: string | null) {
+  mockAuth.mockResolvedValue({ userId })
+  return createTRPCContext({ req: new Request('http://localhost/api/trpc') as NextRequest })
 }
 
-function makeContext(session: Session | null = null) {
-  const req = new Request('http://localhost/api/trpc') as NextRequest
-  mockAuth.mockResolvedValue(session)
-  return createTRPCContext({ req })
-}
-
-it('throws UNAUTHORIZED when no session present', async () => {
-  const ctx = await makeContext(null)
-  const caller = appRouter.createCaller(ctx)
+it('throws UNAUTHORIZED when signed out', async () => {
+  const caller = appRouter.createCaller(await makeContext(null))
   await expect(caller.auth.session()).rejects.toMatchObject({ code: 'UNAUTHORIZED' })
 })
 
-it('allows access with valid session', async () => {
-  const ctx = await makeContext(validSession)
-  const caller = appRouter.createCaller(ctx)
-  const result = await caller.auth.session()
-  expect(result).toMatchObject({ authenticated: true, user: { email: 'test@example.com' } })
+it('returns the Clerk user id when signed in', async () => {
+  const caller = appRouter.createCaller(await makeContext('user_123'))
+  await expect(caller.auth.session()).resolves.toEqual({ authenticated: true, userId: 'user_123' })
 })
 ```
 

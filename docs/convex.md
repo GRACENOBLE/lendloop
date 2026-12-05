@@ -27,15 +27,15 @@ The first run asks you to log in and pick or create a project, then writes `CONV
 Deployment environment variables are set with the CLI, not `.env.local`:
 
 ```bash
-npx convex env set FIREBASE_PROJECT_ID <your-firebase-project-id>
+npx convex env set CLERK_JWT_ISSUER_DOMAIN https://<your-app>.clerk.accounts.dev
 ```
 
 ## Auth
 
-Users sign in with Firebase Auth (see [auth.md](auth.md)). `convex/auth.config.ts` registers Firebase as a `customJwt` provider, so Convex verifies Firebase ID tokens itself (issuer `https://securetoken.google.com/<project>`, Google's public keys).
+Users sign in with Clerk (see [auth.md](auth.md)). `convex/auth.config.ts` trusts tokens issued by the Clerk Frontend API in `CLERK_JWT_ISSUER_DOMAIN` with audience `convex`, so Convex verifies Clerk tokens itself. In the Clerk Dashboard, activate the Convex integration (or create a JWT template named `convex`). Until `CLERK_JWT_ISSUER_DOMAIN` is set on a deployment, pushing to it fails.
 
 On the client, `ConvexClientProvider` (`lib/convex/ConvexClientProvider.tsx`, mounted in `app/providers.tsx`):
-- hands Convex the current Firebase ID token through `useFirebaseAuthForConvex`, refreshing it when Convex asks;
+- wraps the app in `ConvexProviderWithClerk` with Clerk's `useAuth`, which hands Convex a fresh Clerk token whenever it asks;
 - calls `users.store` each time the user authenticates, so a `users` row exists for them.
 
 In functions, use the helpers in `convex/lib/auth.ts`:
@@ -46,13 +46,13 @@ In functions, use the helpers in `convex/lib/auth.ts`:
 | `getCurrentUser(ctx)` | The caller's `users` row, or `null` |
 | `upsertCurrentUser(ctx, name?)` | Create or refresh the caller's row from token claims; returns its id |
 
-The Firebase UID is `identity.subject`.
+The Clerk user id (`user_…`) is `identity.subject`.
 
 ## Schema (`convex/schema.ts`)
 
 | Table | Fields | Indexes |
 |---|---|---|
-| `users` | `firebaseUid`, `name`, `email?`, `photoUrl?` | `by_firebase_uid` |
+| `users` | `clerkUserId`, `name`, `email?`, `photoUrl?` | `by_clerk_user_id` |
 | `fcmTokens` | `userId`, `token`, `platform` (`android` \| `ios` \| `web`) | `by_token`, `by_user` |
 
 Change the schema by editing `schema.ts`. `convex dev` applies it on push and rejects changes that existing documents don't match.
@@ -97,6 +97,6 @@ it('returns the profile for a signed-in user', async () => {
 })
 ```
 
-- `t.withIdentity({...})` simulates a verified token; `subject` is the Firebase UID.
+- `t.withIdentity({...})` simulates a verified token; `subject` is the Clerk user id.
 - `t.run(ctx => ...)` reads or seeds the database directly.
 - Client code that uses `convex/react` is tested by mocking `useQuery` / `useMutation` with `vi.mock('convex/react', ...)`.
