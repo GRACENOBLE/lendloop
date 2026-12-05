@@ -46,7 +46,7 @@ function useFakeUpload(): UploadState {
 }
 vi.mock('@/lib/useUpload', () => ({ useUpload: () => useFakeUpload() }))
 
-import { NewListingForm } from '../NewListingForm'
+import { ListingForm } from '../ListingForm'
 
 beforeAll(() => {
   // Radix Select needs these pointer/scroll APIs, which jsdom lacks.
@@ -75,10 +75,10 @@ async function fillRequired(user: UserEvent) {
 
 const photo = new File(['img'], 'trimmer.jpg', { type: 'image/jpeg' })
 
-describe('NewListingForm', () => {
+describe('ListingForm', () => {
   it('explains what is missing', async () => {
     const user = userEvent.setup()
-    render(<NewListingForm />)
+    render(<ListingForm />)
     await user.click(screen.getByRole('button', { name: /list tool/i }))
 
     expect(await screen.findByText('Give your tool a name.')).toBeInTheDocument()
@@ -90,7 +90,7 @@ describe('NewListingForm', () => {
 
   it('counts description characters as you type', async () => {
     const user = userEvent.setup()
-    render(<NewListingForm />)
+    render(<ListingForm />)
     expect(screen.getByText('0/280')).toBeInTheDocument()
     await user.type(screen.getByLabelText(/description/i), 'Sharp')
     expect(screen.getByText('5/280')).toBeInTheDocument()
@@ -98,7 +98,7 @@ describe('NewListingForm', () => {
 
   it('rejects a description over 280 characters', async () => {
     const user = userEvent.setup()
-    render(<NewListingForm />)
+    render(<ListingForm />)
     fireEvent.change(screen.getByLabelText(/description/i), { target: { value: 'x'.repeat(281) } })
     expect(screen.getByText('281/280')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /list tool/i }))
@@ -107,7 +107,7 @@ describe('NewListingForm', () => {
 
   it('creates the listing without a photo and returns to my listings', async () => {
     const user = userEvent.setup()
-    render(<NewListingForm />)
+    render(<ListingForm />)
     await fillRequired(user)
     await user.click(screen.getByRole('button', { name: /list tool/i }))
 
@@ -126,7 +126,7 @@ describe('NewListingForm', () => {
   it('uploads a photo, previews it and sends its storage id', async () => {
     const user = userEvent.setup()
     mocks.uploadImpl.mockResolvedValue('kg2photo')
-    render(<NewListingForm />)
+    render(<ListingForm />)
 
     await user.upload(screen.getByLabelText(/photo/i), photo)
     expect(mocks.uploadImpl).toHaveBeenCalledWith(photo)
@@ -145,7 +145,7 @@ describe('NewListingForm', () => {
   it('drops the photo when it is removed', async () => {
     const user = userEvent.setup()
     mocks.uploadImpl.mockResolvedValue('kg2photo')
-    render(<NewListingForm />)
+    render(<ListingForm />)
     await user.upload(screen.getByLabelText(/photo/i), photo)
     await user.click(await screen.findByRole('button', { name: /remove photo/i }))
     expect(screen.queryByRole('img', { name: /photo preview/i })).not.toBeInTheDocument()
@@ -157,7 +157,7 @@ describe('NewListingForm', () => {
   })
 
   it('rejects files that are not images', () => {
-    render(<NewListingForm />)
+    render(<ListingForm />)
     const pdf = new File(['%PDF'], 'manual.pdf', { type: 'application/pdf' })
     fireEvent.change(screen.getByLabelText(/photo/i), { target: { files: [pdf] } })
     expect(screen.getByText(/choose an image file/i)).toBeInTheDocument()
@@ -165,7 +165,7 @@ describe('NewListingForm', () => {
   })
 
   it('rejects images over 5 MB', () => {
-    render(<NewListingForm />)
+    render(<ListingForm />)
     const big = new File(['img'], 'huge.jpg', { type: 'image/jpeg' })
     Object.defineProperty(big, 'size', { value: 5 * 1024 * 1024 + 1 })
     fireEvent.change(screen.getByLabelText(/photo/i), { target: { files: [big] } })
@@ -176,7 +176,7 @@ describe('NewListingForm', () => {
   it('reports a failed upload', async () => {
     const user = userEvent.setup()
     mocks.uploadImpl.mockRejectedValue(new Error('upload failed: 500'))
-    render(<NewListingForm />)
+    render(<ListingForm />)
     await user.upload(screen.getByLabelText(/photo/i), photo)
     expect(await screen.findByText(/couldn.t upload that photo/i)).toBeInTheDocument()
   })
@@ -186,7 +186,7 @@ describe('NewListingForm', () => {
     mocks.create.mockRejectedValue(
       new ConvexError({ code: 'invalid_argument', message: 'image not found' }),
     )
-    render(<NewListingForm />)
+    render(<ListingForm />)
     await fillRequired(user)
     await user.click(screen.getByRole('button', { name: /list tool/i }))
     await waitFor(() => expect(mocks.toast.error).toHaveBeenCalledWith('Image not found'))

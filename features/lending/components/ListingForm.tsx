@@ -55,7 +55,7 @@ type ListingInput = z.input<typeof listingSchema>
 type ListingValues = z.output<typeof listingSchema>
 
 /** Lists a tool owned by the caller, with an optional photo uploaded on selection. */
-export function NewListingForm() {
+export function ListingForm() {
   const router = useRouter()
   const create = useMutation(api.tools.create)
   const photo = useUpload()
