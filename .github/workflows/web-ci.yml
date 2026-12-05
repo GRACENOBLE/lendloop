@@ -8,6 +8,8 @@ on:
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  # Inlined at build time; the client only needs a well-formed URL in CI.
+  NEXT_PUBLIC_CONVEX_URL: https://placeholder.convex.cloud
 
 jobs:
   ci:
