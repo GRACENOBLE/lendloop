@@ -313,7 +313,7 @@ n8n runs self-hosted on Railway, separate from the web app and Convex. See [ADR 
 | `N8N_WEBHOOK_URL`, `N8N_EDITOR_BASE_URL` | `https://${{RAILWAY_PUBLIC_DOMAIN}}/` |
 | `N8N_PROXY_HOPS` | `1` (behind Railway's proxy) |
 | `GENERIC_TIMEZONE`, `TZ` | `Africa/Addis_Ababa` |
-| `RAILWAY_RUN_UID` | `0`, so the image's `node` user can write to the Railway volume |
+| `RAILWAY_RUN_UID` | `0`: runs n8n as **root** instead of the image's `node` user, because Railway mounts volumes owned by root and `node` can't write to them. A compromised n8n process therefore has root in its container. |
 
 ### Operations
 
@@ -321,12 +321,14 @@ Run these from a directory linked to the project (`railway link --project lendlo
 
 ```bash
 railway logs --service n8n                      # runtime logs
-railway service redeploy --service n8n --yes    # restart with current variables
+railway service redeploy --service n8n --yes    # redeploy the current deployment as-is
 railway variable list --service n8n             # inspect configuration
 railway connect Postgres                        # psql into n8n's database
 ```
 
-**Upgrading:** read n8n's release notes and breaking changes for the target version, back up the database, then change the service image tag (Railway → `n8n` → Settings → Source) and redeploy. Don't downgrade after an upgrade has run its migrations.
+**Changing configuration:** changes made in the Railway dashboard (image, variables, volumes) are staged, not live. Review the staged changes and click **Deploy** to apply them. `railway variable set` deploys straight away unless you pass `--skip-deploys`. `railway service redeploy` does not apply staged changes.
+
+**Upgrading:** read n8n's release notes and breaking changes for the target version, then back up the database. Change the service image tag (Railway → `n8n` → Settings → Source), then deploy the staged change. Confirm that `railway logs --service n8n` shows `Version: <new version>`. Don't downgrade after an upgrade has run its migrations.
 
 **Backups:** Railway Postgres → Backups (enable scheduled backups), plus a copy of `N8N_ENCRYPTION_KEY`. Workflows can also be exported from the editor or with `n8n export:workflow --all` over `railway ssh`.
 
