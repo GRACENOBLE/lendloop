@@ -1,98 +1,89 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { renderHook } from '@testing-library/react'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { renderHook, waitFor } from '@testing-library/react'
 
-const { mockRequestPermissionAndGetToken, mockOnForegroundMessage } = vi.hoisted(() => ({
-  mockRequestPermissionAndGetToken: vi.fn(),
-  mockOnForegroundMessage: vi.fn(() => vi.fn()),
+const mocks = vi.hoisted(() => ({
+  requestPermissionAndGetToken: vi.fn(),
+  onForegroundMessage: vi.fn(),
+  useConvexAuth: vi.fn(),
+  registerFcmToken: vi.fn(),
 }))
 
 vi.mock('@/lib/fcm', () => ({
-  requestPermissionAndGetToken: mockRequestPermissionAndGetToken,
-  onForegroundMessage: mockOnForegroundMessage,
+  requestPermissionAndGetToken: mocks.requestPermissionAndGetToken,
+  onForegroundMessage: mocks.onForegroundMessage,
+}))
+vi.mock('convex/react', () => ({
+  useConvexAuth: mocks.useConvexAuth,
+  useMutation: () => mocks.registerFcmToken,
 }))
 
 import { useFCM } from './useFCM'
 
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
+
 beforeEach(() => {
   vi.clearAllMocks()
-  mockOnForegroundMessage.mockReturnValue(vi.fn())
-})
-
-afterEach(() => {
-  vi.unstubAllGlobals()
+  mocks.onForegroundMessage.mockReturnValue(vi.fn())
+  mocks.useConvexAuth.mockReturnValue({ isAuthenticated: true, isLoading: false })
+  mocks.registerFcmToken.mockResolvedValue('token-id')
 })
 
 describe('useFCM', () => {
-  it('does not register when token is null', async () => {
-    mockRequestPermissionAndGetToken.mockResolvedValue(null)
-    const fetchSpy = vi.fn()
-    vi.stubGlobal('fetch', fetchSpy)
-
-    const { unmount } = renderHook(() => useFCM())
-    // Allow the promise microtask to settle
-    await Promise.resolve()
-
-    expect(fetchSpy).not.toHaveBeenCalled()
-    unmount()
+  it('waits for Convex sign-in before asking for permission', async () => {
+    mocks.useConvexAuth.mockReturnValue({ isAuthenticated: false, isLoading: false })
+    renderHook(() => useFCM())
+    await flush()
+    expect(mocks.requestPermissionAndGetToken).not.toHaveBeenCalled()
   })
 
-  it('registers token when permission granted', async () => {
-    mockRequestPermissionAndGetToken.mockResolvedValue('test-token')
-    const fetchSpy = vi.fn().mockResolvedValue({ ok: true })
-    vi.stubGlobal('fetch', fetchSpy)
+  it('does not register when there is no token', async () => {
+    mocks.requestPermissionAndGetToken.mockResolvedValue(null)
+    renderHook(() => useFCM())
+    await flush()
+    expect(mocks.registerFcmToken).not.toHaveBeenCalled()
+  })
 
-    const { unmount } = renderHook(() => useFCM())
-    await Promise.resolve()
-
-    expect(fetchSpy).toHaveBeenCalledWith(
-      '/api/v1/fcm/register',
-      expect.objectContaining({
-        method: 'POST',
-        body: JSON.stringify({ token: 'test-token', platform: 'web' }),
-      }),
+  it('registers the token as a web token once signed in', async () => {
+    mocks.requestPermissionAndGetToken.mockResolvedValue('test-token')
+    renderHook(() => useFCM())
+    await waitFor(() =>
+      expect(mocks.registerFcmToken).toHaveBeenCalledWith({ token: 'test-token', platform: 'web' }),
     )
-    unmount()
   })
 
-  it('passes Authorization header when idToken provided', async () => {
-    mockRequestPermissionAndGetToken.mockResolvedValue('test-token')
-    const fetchSpy = vi.fn().mockResolvedValue({ ok: true })
-    vi.stubGlobal('fetch', fetchSpy)
+  it('does not register if unmounted before the token arrives', async () => {
+    let resolveToken!: (token: string) => void
+    mocks.requestPermissionAndGetToken.mockReturnValue(new Promise((resolve) => (resolveToken = resolve)))
+    const { unmount } = renderHook(() => useFCM())
+    unmount()
+    resolveToken('late-token')
+    await flush()
+    expect(mocks.registerFcmToken).not.toHaveBeenCalled()
+  })
 
-    const { unmount } = renderHook(() => useFCM({ idToken: 'id-tok' }))
-    await Promise.resolve()
-
-    expect(fetchSpy).toHaveBeenCalledWith(
-      '/api/v1/fcm/register',
-      expect.objectContaining({
-        headers: expect.objectContaining({
-          Authorization: 'Bearer id-tok',
-        }),
-      }),
+  it('logs registration failures instead of throwing', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    mocks.requestPermissionAndGetToken.mockResolvedValue('test-token')
+    mocks.registerFcmToken.mockRejectedValue(new Error('boom'))
+    renderHook(() => useFCM())
+    await waitFor(() =>
+      expect(consoleError).toHaveBeenCalledWith('FCM token registration error:', expect.any(Error)),
     )
-    unmount()
+    consoleError.mockRestore()
   })
 
-  it('subscribes to foreground messages when onMessage provided', async () => {
-    mockRequestPermissionAndGetToken.mockResolvedValue(null)
+  it('subscribes to foreground messages when onMessage is provided, even signed out', () => {
+    mocks.useConvexAuth.mockReturnValue({ isAuthenticated: false, isLoading: false })
     const handler = vi.fn()
-
-    const { unmount } = renderHook(() => useFCM({ onMessage: handler }))
-    await Promise.resolve()
-
-    expect(mockOnForegroundMessage).toHaveBeenCalledWith(handler)
-    unmount()
+    renderHook(() => useFCM({ onMessage: handler }))
+    expect(mocks.onForegroundMessage).toHaveBeenCalledWith(handler)
   })
 
-  it('unsubscribes on unmount', async () => {
-    mockRequestPermissionAndGetToken.mockResolvedValue(null)
+  it('unsubscribes from foreground messages on unmount', () => {
     const unsub = vi.fn()
-    mockOnForegroundMessage.mockReturnValue(unsub)
-    const handler = vi.fn()
-
-    const { unmount } = renderHook(() => useFCM({ onMessage: handler }))
-    await Promise.resolve()
-
+    mocks.onForegroundMessage.mockReturnValue(unsub)
+    mocks.requestPermissionAndGetToken.mockResolvedValue(null)
+    const { unmount } = renderHook(() => useFCM({ onMessage: vi.fn() }))
     unmount()
     expect(unsub).toHaveBeenCalled()
   })

@@ -1,9 +1,11 @@
 ---
 topic: fcm
-last_verified: 2026-06-16
+last_verified: 2026-12-05
 sources:
   - lib/fcm.ts
   - lib/useFCM.ts
+  - lib/useFCM.test.ts
+  - convex/notifications.ts
   - public/firebase-messaging-sw.js
   - lib/fcm.test.ts
 ---
@@ -49,30 +51,32 @@ Firebase app initialisation is lazy and idempotent: `getApps().length > 0` check
 
 ## lib/useFCM.ts
 
-Client hook. Requests permission, gets the FCM token, and POSTs it to the backend on mount:
+Client hook. Once the user is signed in to Convex, it requests permission, gets the FCM token, and saves it with the `api.notifications.registerFcmToken` mutation:
 
 ```ts
-useFCM({ idToken?: string; onMessage?: (payload: MessagePayload) => void }): void
+useFCM({ onMessage?: (payload: MessagePayload) => void }): void
 ```
 
-- `idToken`: Firebase Auth ID token. Sent as `Authorization: Bearer <token>` to authenticate the backend registration request. Omit when Firebase Auth is not yet wired on the web.
-- `onMessage`: called for each foreground message while the component is mounted.
+- Registration waits for `useConvexAuth().isAuthenticated`, so the permission prompt never appears to signed-out visitors. It runs again whenever the user signs in, so a shared browser's token moves to whoever signed in last.
+- `onMessage`: called for each foreground message while the component is mounted. This works signed in or not.
+- Registration failures are logged, never thrown.
 
-The hook re-runs (re-registers the token) whenever `idToken` changes, so switching users automatically re-registers the token under the new identity.
-
-Example usage in a root layout or auth-protected page:
+Must be rendered inside `ConvexClientProvider` (already in `app/providers.tsx`). Example, in an auth-protected layout:
 ```tsx
 'use client'
 import { useFCM } from '@/lib/useFCM'
 
-export default function NotificationProvider({ idToken }: { idToken?: string }) {
-  useFCM({
-    idToken,
-    onMessage: (payload) => console.log('FCM foreground:', payload),
-  })
+export function NotificationListener() {
+  useFCM({ onMessage: (payload) => console.log('FCM foreground:', payload) })
   return null
 }
 ```
+
+## convex/notifications.ts
+
+`registerFcmToken({ token, platform })` (mutation, auth required) upserts the token in the `fcmTokens` table against the caller's `users` row, creating that row if needed. A token is unique: registering it again moves it to the current caller. `users.deleteMe` removes a user's tokens.
+
+Sending notifications is not built yet. Add it as a Convex action that reads `fcmTokens` and calls the FCM HTTP v1 API with a service account.
 
 ## public/firebase-messaging-sw.js
 
@@ -87,10 +91,12 @@ reg.active?.postMessage({ type: 'FIREBASE_CONFIG', config: firebaseConfig })
 
 ## Testing
 
-Tests live in `lib/fcm.test.ts` (Vitest, jsdom). Both `firebase/app` and `firebase/messaging` are fully mocked with `vi.mock` + `vi.hoisted()`.
+Tests for `lib/fcm.ts` live in `lib/fcm.test.ts` (Vitest, jsdom). Both `firebase/app` and `firebase/messaging` are fully mocked with `vi.mock` + `vi.hoisted()`.
 
 Covered paths:
 - Returns `null` when `Notification` is absent from `window`
 - Returns `null` when the user denies permission
 - Returns the FCM token on success (verifies `getToken` is called with the service worker registration)
 - `onForegroundMessage` registers the handler and returns the unsubscribe function
+
+`lib/useFCM.test.ts` mocks `lib/fcm` and `convex/react` to cover: waiting for sign-in, no token, successful registration, unmount before the token arrives, logged failures, and foreground subscribe/unsubscribe. `convex/notifications.test.ts` covers the mutation with `convex-test`.
