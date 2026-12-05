@@ -1,102 +1,45 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { uploadToConvex } from './storage'
 
-import { presign, uploadToR2 } from './storage'
+const mockFetch = vi.fn()
 
 beforeEach(() => {
-  vi.clearAllMocks()
+  vi.stubGlobal('fetch', mockFetch)
 })
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  mockFetch.mockReset()
 })
 
-describe('presign', () => {
-  it('returns uploadUrl and publicUrl on a 200 response', async () => {
-    const mockFetch = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({
-        upload_url: 'https://r2.example.com/presigned-put',
-        public_url: 'https://cdn.example.com/my-file.jpg',
-      }),
-    })
-    vi.stubGlobal('fetch', mockFetch)
+describe('uploadToConvex', () => {
+  it('POSTs the file bytes with its Content-Type to the upload URL', async () => {
+    mockFetch.mockResolvedValue(new Response(JSON.stringify({ storageId: 'kg2abc' }), { status: 200 }))
+    const file = new File(['img'], 'photo.jpg', { type: 'image/jpeg' })
 
-    const result = await presign('my-file.jpg', 'image/jpeg', 'id-token-abc')
+    await uploadToConvex(file, 'https://example.convex.cloud/api/storage/upload?token=t')
 
-    expect(result).toEqual({
-      uploadUrl: 'https://r2.example.com/presigned-put',
-      publicUrl: 'https://cdn.example.com/my-file.jpg',
+    expect(mockFetch).toHaveBeenCalledWith('https://example.convex.cloud/api/storage/upload?token=t', {
+      method: 'POST',
+      headers: { 'Content-Type': 'image/jpeg' },
+      body: file,
     })
   })
 
-  it('throws when the backend returns a non-200 response', async () => {
-    const mockFetch = vi.fn().mockResolvedValue({ ok: false, status: 401 })
-    vi.stubGlobal('fetch', mockFetch)
-
-    await expect(presign('file.png', 'image/png', 'bad-token')).rejects.toThrow('presign failed: 401')
+  it('returns the storage id from the response', async () => {
+    mockFetch.mockResolvedValue(new Response(JSON.stringify({ storageId: 'kg2abc' }), { status: 200 }))
+    const id = await uploadToConvex(new File(['x'], 'a.txt', { type: 'text/plain' }), 'https://u')
+    expect(id).toBe('kg2abc')
   })
 
-  it('passes the Authorization header with the idToken', async () => {
-    const mockFetch = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({ upload_url: 'https://r2.example.com/put', public_url: 'https://cdn.example.com/f' }),
-    })
-    vi.stubGlobal('fetch', mockFetch)
-
-    await presign('photo.png', 'image/png', 'my-id-token')
-
-    expect(mockFetch).toHaveBeenCalledWith(
-      expect.stringContaining('/api/v1/storage/presign'),
-      expect.objectContaining({
-        headers: expect.objectContaining({
-          Authorization: 'Bearer my-id-token',
-        }),
-      }),
-    )
+  it('falls back to application/octet-stream when the file has no type', async () => {
+    mockFetch.mockResolvedValue(new Response(JSON.stringify({ storageId: 'kg2abc' }), { status: 200 }))
+    await uploadToConvex(new File(['x'], 'blob'), 'https://u')
+    expect(mockFetch.mock.calls[0]![1].headers).toEqual({ 'Content-Type': 'application/octet-stream' })
   })
 
-  it('sends filename and content_type in the request body', async () => {
-    const mockFetch = vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({ upload_url: 'https://r2.example.com/put', public_url: 'https://cdn.example.com/f' }),
-    })
-    vi.stubGlobal('fetch', mockFetch)
-
-    await presign('doc.pdf', 'application/pdf', 'token-xyz')
-
-    expect(mockFetch).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({
-        method: 'POST',
-        body: JSON.stringify({ filename: 'doc.pdf', content_type: 'application/pdf' }),
-      }),
-    )
-  })
-})
-
-describe('uploadToR2', () => {
-  it('makes a PUT request to the presigned URL with the file bytes and Content-Type', async () => {
-    const mockFetch = vi.fn().mockResolvedValue({ ok: true })
-    vi.stubGlobal('fetch', mockFetch)
-
-    const file = new File(['hello world'], 'hello.txt', { type: 'text/plain' })
-    await uploadToR2(file, 'https://r2.example.com/presigned-put?sig=abc')
-
-    expect(mockFetch).toHaveBeenCalledWith(
-      'https://r2.example.com/presigned-put?sig=abc',
-      expect.objectContaining({
-        method: 'PUT',
-        headers: expect.objectContaining({ 'Content-Type': 'text/plain' }),
-        body: file,
-      }),
-    )
-  })
-
-  it('throws on a non-2xx response from R2', async () => {
-    const mockFetch = vi.fn().mockResolvedValue({ ok: false, status: 403 })
-    vi.stubGlobal('fetch', mockFetch)
-
-    const file = new File(['data'], 'data.bin', { type: 'application/octet-stream' })
-    await expect(uploadToR2(file, 'https://r2.example.com/put')).rejects.toThrow('R2 upload failed: 403')
+  it('throws on a non-2xx response', async () => {
+    mockFetch.mockResolvedValue(new Response('nope', { status: 413 }))
+    await expect(uploadToConvex(new File(['x'], 'a.txt'), 'https://u')).rejects.toThrow('upload failed: 413')
   })
 })

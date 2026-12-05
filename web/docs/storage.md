@@ -1,79 +1,66 @@
 ---
 topic: storage
-last_verified: 2026-06-23
+last_verified: 2026-12-05
 sources:
+  - web/convex/files.ts
   - web/lib/storage.ts
   - web/lib/useUpload.ts
 ---
 
-# Storage (Cloudflare R2 upload)
+# Storage (Convex file storage)
 
 ## Upload flow
-The client never talks to R2 directly with credentials. The two-step flow is:
+Files go straight from the browser to Convex storage:
 
-1. Call the backend `POST /api/v1/storage/presign` with the filename and MIME type to receive a short-lived presigned PUT URL and the final public URL.
-2. PUT the file bytes directly to R2 using the presigned URL.
+1. Call the `api.files.generateUploadUrl` mutation to get a short-lived upload URL. It requires a signed-in user.
+2. POST the file bytes to that URL. Convex responds with `{ storageId }`.
+3. Store the `storageId` in your own table, and resolve a serving URL with `api.files.getUrl` when you need to show the file.
 
-Both steps are encapsulated in `lib/storage.ts`. The `useUpload` hook in `lib/useUpload.ts` wraps the flow with React state.
+Step 2 lives in `lib/storage.ts`. The `useUpload` hook in `lib/useUpload.ts` runs all three steps with React state.
+
+## convex/files.ts
+
+| Function | Kind | Auth | Returns |
+|---|---|---|---|
+| `generateUploadUrl` | mutation | required | upload URL (string) |
+| `getUrl({ storageId })` | query | none | serving URL, or `null` if the file is gone |
+
+To protect a file, check ownership in your own query before returning `ctx.storage.getUrl(...)`, rather than exposing `getUrl` for it.
 
 ## lib/storage.ts
 
-### `presign(filename, contentType, idToken): Promise<PresignResult>`
-Posts to the backend presign endpoint. Forwards the Firebase ID token as `Authorization: Bearer <idToken>`. Throws if the response is not OK.
-
-Return type:
-```ts
-interface PresignResult {
-  uploadUrl: string
-  publicUrl: string
-}
-```
-
-The backend base URL is read from `process.env.NEXT_PUBLIC_BACKEND_URL`, defaulting to `http://localhost:8080`.
-
-Request body sent:
-```json
-{ "filename": "avatar.png", "content_type": "image/png" }
-```
-
-### `uploadToR2(file: File, uploadUrl: string): Promise<void>`
-PUTs the file directly to R2 using the presigned URL. Sets `Content-Type` to `file.type`. Throws if the response is not OK. No auth header — the presigned URL is self-authenticating.
+### `uploadToConvex(file, uploadUrl): Promise<Id<'_storage'>>`
+POSTs the file with its MIME type (`application/octet-stream` if it has none) and returns the storage id. Throws `upload failed: <status>` on a non-2xx response.
 
 ## lib/useUpload.ts
 
-`useUpload` is a Client Component hook (`'use client'`). It orchestrates the two-step upload and exposes React state.
+```tsx
+'use client'
+import { useUpload } from '@/lib/useUpload'
 
-```ts
-interface UploadState {
-  isUploading: boolean
-  publicUrl: string | null
-  error: Error | null
-  upload: (file: File, idToken: string) => Promise<void>
+function AvatarPicker() {
+  const { upload, isUploading, storageId, publicUrl, error } = useUpload()
+  return (
+    <input
+      type="file"
+      disabled={isUploading}
+      onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])}
+    />
+  )
 }
-
-function useUpload(): UploadState
 ```
 
-Calling `upload(file, idToken)`:
-1. Sets `isUploading = true`, clears `error`.
-2. Calls `presign(file.name, file.type, idToken)` to get `uploadUrl` and `publicUrl`.
-3. Calls `uploadToR2(file, uploadUrl)`.
-4. On success: sets `publicUrl`.
-5. On any error: sets `error` (normalised to `Error` if the thrown value is not already one).
-6. Always sets `isUploading = false` in the `finally` block.
-
-The `upload` function is memoised with `useCallback` and has no dependencies, so it is stable across renders.
-
-## Environment variable
-
-| Variable | Description |
+| Field | Meaning |
 |---|---|
-| `NEXT_PUBLIC_BACKEND_URL` | Backend base URL. Defaults to `http://localhost:8080` when absent. |
+| `upload(file)` | Runs the flow. Never throws; failures land in `error`. |
+| `isUploading` | `true` while any step is running |
+| `storageId` | Id of the last successful upload; save it in your table |
+| `publicUrl` | Serving URL of the last successful upload |
+| `error` | Error from the last failed upload; cleared when a new upload starts |
 
-## Testing
+The hook must be rendered inside `ConvexClientProvider` (already in `app/providers.tsx`).
 
-### storage.ts
-Tests use `vi.stubGlobal('fetch', ...)` to intercept the `presign` call and the R2 PUT without any real network. Assert on the URL, method, headers, and body passed to `fetch`.
-
-### useUpload.ts
-Tests use `vi.mock('@/lib/storage', ...)` to replace `presign` and `uploadToR2` with controlled stubs. Render the hook with `renderHook`, call `result.current.upload(...)`, and assert on `isUploading`, `publicUrl`, and `error`.
+## Tests
+- `convex/files.test.ts` — auth check and URL lookup with `convex-test`
+- `lib/storage.test.ts` — request shape and error handling with a stubbed `fetch`
+- `lib/useUpload.test.ts` — hook state with `convex/react` and `lib/storage` mocked
