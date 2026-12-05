@@ -44,6 +44,7 @@ const PUBLIC_SCAN_LIMIT = 300
 // publicCategoryCounts counts within the newest COUNT_SCAN_LIMIT tools.
 const COUNT_SCAN_LIMIT = 500
 const SEARCH_MAX = 100
+const SUGGEST_LIMIT = 6
 
 const NAME_MAX = 80
 const DESCRIPTION_MAX = 280
@@ -171,6 +172,29 @@ export const list = query({
     const me = await getCurrentUser(ctx)
     const tools = await findTools(ctx, filter, LIST_LIMIT)
     return Promise.all(tools.map((tool) => summarize(ctx, tool, me?._id)))
+  },
+})
+
+/**
+ * Typeahead for the signed-in top bar's search: the best few name matches, on loan or
+ * not (like the board), within any picked categories. The search index matches the last
+ * word as a prefix, so "cordless dri" finds "Cordless drill". Nothing for a blank search
+ * or when signed out.
+ */
+export const suggest = query({
+  args: { search: v.string(), categories: v.optional(v.array(toolCategory)) },
+  handler: async (ctx, { search, categories }): Promise<PublicTool[]> => {
+    const identity = await ctx.auth.getUserIdentity()
+    if (!identity || !search.trim()) return []
+    const tools = await findTools(ctx, { search, categories }, SUGGEST_LIMIT)
+    return Promise.all(
+      tools.map(async (tool) => ({
+        _id: tool._id,
+        name: tool.name,
+        category: tool.category,
+        imageUrl: await toolImageUrl(ctx, tool),
+      })),
+    )
   },
 })
 

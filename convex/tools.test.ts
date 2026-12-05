@@ -313,6 +313,52 @@ describe('tools.list', () => {
   })
 })
 
+describe('tools.suggest', () => {
+  it('suggests tools as the name is typed, matching the last word as a prefix', async () => {
+    const { asAlice, asBob } = setup()
+    await asAlice.mutation(api.tools.create, drill)
+    await asAlice.mutation(api.tools.create, rake)
+    const found = await asBob.query(api.tools.suggest, { search: 'cordless dri' })
+    expect(found.map((x) => x.name)).toEqual(['Cordless drill'])
+    expect(Object.keys(found[0]).sort()).toEqual(['_id', 'category', 'imageUrl', 'name'])
+  })
+
+  it('includes tools on loan, like the board', async () => {
+    const s = setup()
+    const drillId = await s.asAlice.mutation(api.tools.create, drill)
+    await lendDrill(s, drillId)
+    expect((await s.asBob.query(api.tools.suggest, { search: 'drill' })).map((x) => x.name)).toEqual([
+      'Cordless drill',
+    ])
+  })
+
+  it('suggests at most six', async () => {
+    const { asAlice } = setup()
+    for (let i = 0; i < 8; i++) await asAlice.mutation(api.tools.create, { ...drill, name: `Drill ${i}` })
+    expect(await asAlice.query(api.tools.suggest, { search: 'drill' })).toHaveLength(6)
+  })
+
+  it('keeps to the picked categories', async () => {
+    const { asAlice } = setup()
+    await asAlice.mutation(api.tools.create, drill)
+    await asAlice.mutation(api.tools.create, { ...rake, name: 'Drill bit rake' })
+    const found = await asAlice.query(api.tools.suggest, { search: 'drill', categories: ['garden'] })
+    expect(found.map((x) => x.name)).toEqual(['Drill bit rake'])
+  })
+
+  it('suggests nothing for a blank search', async () => {
+    const { asAlice } = setup()
+    await asAlice.mutation(api.tools.create, drill)
+    expect(await asAlice.query(api.tools.suggest, { search: '   ' })).toEqual([])
+  })
+
+  it('suggests nothing when signed out', async () => {
+    const { t, asAlice } = setup()
+    await asAlice.mutation(api.tools.create, drill)
+    expect(await t.query(api.tools.suggest, { search: 'drill' })).toEqual([])
+  })
+})
+
 describe('tools.get', () => {
   it('returns null when signed out', async () => {
     const { t, asAlice } = setup()
