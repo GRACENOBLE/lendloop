@@ -19,13 +19,14 @@ Each ADR follows this structure:
 | [0001](0001-go-gin-backend.md) | Go 1.25 + Gin for the backend API | Superseded by 0009 |
 | [0002](0002-postgresql-goose.md) | PostgreSQL 16 + goose migrations | Superseded by 0009 |
 | [0003](0003-nextjs-app-router.md) | Next.js 16 App Router + React 19 | Accepted |
-| [0004](0004-firebase-auth.md) | Firebase Authentication (cross-platform) | Accepted, amended by 0009 |
+| [0004](0004-firebase-auth.md) | Firebase Authentication (cross-platform) | Superseded by 0011 |
 | [0005](0005-android-compose.md) | Android + Kotlin + Jetpack Compose + Material3 | Superseded by 0010 |
 | [0006](0006-redis-asynq.md) | Redis + Asynq for background jobs and event streaming | Superseded by 0009 |
 | [0007](0007-testcontainers.md) | Testcontainers for backend integration tests | Superseded by 0009 |
 | [0008](0008-cloudflare-r2.md) | Cloudflare R2 for object storage | Superseded by 0009 |
-| [0009](0009-convex-backend.md) | Convex + TypeScript for the backend | Accepted |
+| [0009](0009-convex-backend.md) | Convex + TypeScript for the backend | Accepted, amended by 0011 |
 | [0010](0010-web-only.md) | Web-only for now | Accepted |
+| [0011](0011-clerk-auth.md) | Clerk for authentication | Accepted |
 
 ## Adding a new ADR
 

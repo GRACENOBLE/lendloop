@@ -1,5 +1,7 @@
 # ADR 0009 — Convex + TypeScript for the backend
 
+> **Auth amended by [ADR 0011](0011-clerk-auth.md):** Convex now verifies Clerk tokens instead of Firebase ID tokens.
+
 **Status:** Accepted  
 **Date:** 2026-12-05  
 **Supersedes:** [0001](0001-go-gin-backend.md), [0002](0002-postgresql-goose.md), [0006](0006-redis-asynq.md), [0007](0007-testcontainers.md), [0008](0008-cloudflare-r2.md)  
