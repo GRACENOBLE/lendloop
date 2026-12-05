@@ -4,13 +4,24 @@ import 'lenis/dist/lenis.css'
 import { ReactLenis, useLenis } from 'lenis/react'
 import { usePathname } from 'next/navigation'
 import { useEffect, type ReactNode } from 'react'
+import { cn } from '@/lib/utils'
+
+/** What to watch for a change in how far an instance scrolls. */
+function measuredElements(lenis: NonNullable<ReturnType<typeof useLenis>>): Element[] {
+  const { wrapper, content } = lenis.options
+  // The root instance's content is <html>, which the layout pins to the viewport, so it
+  // never resizes; <body> grows with the page.
+  if (content === document.documentElement) return [document.body]
+  return [content, wrapper].filter((el): el is HTMLElement => el instanceof HTMLElement)
+}
 
 /**
- * Lenis caches the page's scroll limit and re-measures it only on a debounced resize,
- * which keeps getting pushed back while Convex data, photos and fonts arrive. Until it
- * settles, scrolling stops short of the real bottom. Re-measure on the next frame after
- * any change in the page's height, and after every client-side navigation, since the
- * root instance outlives the page underneath it.
+ * Lenis caches its scroll limit and re-measures it only on a debounced resize, which
+ * keeps getting pushed back while Convex data, photos and fonts arrive. Until it settles,
+ * scrolling stops short of the real bottom. Re-measure on the next frame after any change
+ * in the content's height (and the scroll area's own, for an instance on an element), and
+ * after every client-side navigation, since an instance outlives the page underneath it.
+ * It works on whichever instance it sits in: the root, or a nested ReactLenis.
  */
 function LenisHeightSync() {
   const lenis = useLenis()
@@ -25,7 +36,7 @@ function LenisHeightSync() {
       frame = requestAnimationFrame(() => lenis.resize())
     }
     const observer = new ResizeObserver(resize)
-    observer.observe(document.body)
+    for (const element of measuredElements(lenis)) observer.observe(element)
     resize()
     return () => {
       observer.disconnect()
@@ -71,6 +82,27 @@ function LenisScrollLockSync() {
 export function SmoothScroll({ children }: { children: ReactNode }) {
   return (
     <ReactLenis root options={{ lerp: 0.1, allowNestedScroll: true }}>
+      <LenisHeightSync />
+      <LenisScrollLockSync />
+      {children}
+    </ReactLenis>
+  )
+}
+
+/**
+ * The signed-in pages' scroll area: the content of the inset card, under its header (see
+ * app/(dashboard)/layout.tsx). The document there doesn't scroll, so the root instance has
+ * nothing to drive; this is a Lenis instance of its own on the area, with the same height
+ * sync and dialog pause. Lenis marks the wheel events a nested instance uses, so the root
+ * leaves them alone.
+ */
+export function AppScroll({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <ReactLenis
+      options={{ lerp: 0.1, allowNestedScroll: true }}
+      data-app-scroll=""
+      className={cn('min-h-0 overflow-y-auto overscroll-contain', className)}
+    >
       <LenisHeightSync />
       <LenisScrollLockSync />
       {children}

@@ -2,6 +2,7 @@ import { cookies } from 'next/headers'
 import Link from 'next/link'
 import { Suspense } from 'react'
 import { AppSidebar } from '@/components/layout/AppSidebar'
+import { AppScroll } from '@/components/layout/SmoothScroll'
 import { Button } from '@/components/ui/button'
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar'
 import { HeaderToolSearch } from '@/features/lending/components/HeaderToolSearch'
@@ -33,11 +34,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
             <Link href="/listings/new">List a tool</Link>
           </Button>
         </header>
-        {/* The scrolling content: a plain overflow box. data-lenis-prevent hands the wheel
-            to it, since Lenis smooths only the document (the public pages). */}
-        <div data-app-scroll="" data-lenis-prevent="" className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
-          {children}
-        </div>
+        {/* The scrolling content, smooth-scrolled by its own Lenis instance (AppScroll):
+            the frame is pinned, so the document never scrolls. */}
+        <AppScroll className="flex-1">{children}</AppScroll>
       </SidebarInset>
     </SidebarProvider>
   )
