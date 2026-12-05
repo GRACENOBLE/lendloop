@@ -166,7 +166,7 @@ Signed-out visitors see only `/` and its public feed. Every lending route is in 
 3. Clerk's `<SignIn>` prefers `redirect_url`, so after sign-in (or sign-up via `/register`) the user lands back on the exact page, query string included.
 4. `fallbackRedirectUrl="/tools"` on `<SignIn>` and `<SignUp>` applies only when there is no `redirect_url` (e.g. the header's plain `/login` link).
 
-On `/`, signed-out visitors sign in from the header's "Sign in" link (`/login`, which falls back to `/tools`) or by opening a card. Signed-in visitors get a "Go to the board" button in the header, before their avatar (`components/layout/NavAuth.tsx`). `e2e/lending.spec.ts` asserts the `redirect_url` for each protected route.
+On `/`, signed-out visitors sign in from the header's "Sign in" link (`/login`, which falls back to `/tools`) or by opening a card. Signed-in visitors never see `/`: `proxy.ts` redirects them to `/tools`, keeping `?q=` and `?category=`. The header's signed-in state ("Go to the board", then the avatar, in `components/layout/NavAuth.tsx`) only shows if they sign in elsewhere, e.g. another tab, while the home page is open, since Clerk updates the open page without a request. `e2e/lending.spec.ts` asserts the `redirect_url` for each protected route.
 
 ## Bookmarks
 

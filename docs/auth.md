@@ -24,7 +24,7 @@ Clerk owns sign-up, sign-in, sessions and the user profile UI. The app reads the
 
 | Where | How it knows who the user is |
 |---|---|
-| `proxy.ts` | `clerkMiddleware` — redirects signed-out visitors away from protected routes |
+| `proxy.ts` | `clerkMiddleware` — redirects signed-out visitors away from protected routes, and signed-in visitors from `/` to `/tools` |
 | Server Components, route handlers | `await auth()` (user id) or `await currentUser()` (full profile) from `@clerk/nextjs/server` |
 | Client Components | `useAuth()`, `useUser()`, `<Show>`, `<UserButton />` from `@clerk/nextjs` |
 | Convex functions | `ctx.auth.getUserIdentity()` — the Clerk token, verified by Convex (see [convex.md](convex.md#auth)) |
@@ -76,15 +76,28 @@ const isProtectedRoute = createRouteMatcher([
   '/listings(.*)',
   '/requests(.*)',
   '/incoming(.*)',
+  '/bookmarks(.*)',
 ])
+
+const isHome = createRouteMatcher(['/'])
 
 export default clerkMiddleware(
   async (auth, req) => {
+    if (isHome(req)) {
+      const { userId } = await auth()
+      if (userId) {
+        const board = new URL('/tools', req.url)
+        board.search = req.nextUrl.search
+        return NextResponse.redirect(board)
+      }
+    }
     if (isProtectedRoute(req)) await auth.protect()
   },
   { signInUrl: '/login', signUpUrl: '/register' },
 )
 ```
+
+Signed-in visitors don't see the home page: a request for `/` redirects (307) to `/tools`, keeping the query, since the board reads the same `?q=` and `?category=`. The signed-in sidebar's logo links straight to `/tools` to skip the hop, and signing out (`redirectUrl: '/'`) lands on the home page as before. `__tests__/proxy.test.ts` runs the handler with Clerk's wrapper stubbed out.
 
 Add new protected sections to `createRouteMatcher`. Pages still check for a user themselves (`if (!user) redirect('/login')`) so they stay safe if the matcher changes.
 
