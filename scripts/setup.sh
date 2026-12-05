@@ -31,20 +31,6 @@ header() { echo -e "\n${BOLD}$*${RESET}"; }
 # ── 1. Prerequisite checks ─────────────────────────────────────────────────────
 header "Checking prerequisites..."
 
-# go ≥ 1.25
-if command -v go &>/dev/null; then
-  GO_VERSION=$(go version | grep -oP '\d+\.\d+' | head -1)
-  GO_MAJOR=$(echo "$GO_VERSION" | cut -d. -f1)
-  GO_MINOR=$(echo "$GO_VERSION" | cut -d. -f2)
-  if [[ "$GO_MAJOR" -gt 1 ]] || [[ "$GO_MAJOR" -eq 1 && "$GO_MINOR" -ge 25 ]]; then
-    pass "go $GO_VERSION (≥ 1.25)"
-  else
-    fail "go $GO_VERSION found — need ≥ 1.25. Install from https://go.dev/dl/"
-  fi
-else
-  fail "go not found. Install from https://go.dev/dl/"
-fi
-
 # node ≥ 22
 if command -v node &>/dev/null; then
   NODE_VERSION=$(node --version | sed 's/v//')
@@ -64,17 +50,6 @@ if command -v pnpm &>/dev/null; then
   pass "pnpm $PNPM_VERSION"
 else
   fail "pnpm not found. Install with: npm install -g pnpm"
-fi
-
-# docker (running)
-if command -v docker &>/dev/null; then
-  if docker info &>/dev/null 2>&1; then
-    pass "docker (running)"
-  else
-    fail "docker is installed but not running. Start Docker Desktop and retry."
-  fi
-else
-  fail "docker not found. Install Docker Desktop from https://www.docker.com/products/docker-desktop/"
 fi
 
 # java ≥ 17
@@ -114,13 +89,6 @@ pass "web dependencies installed"
 # ── 3. Copy env files (if not already present) ────────────────────────────────
 header "Copying environment files..."
 
-if [[ -f "$SCRIPT_DIR/backend/.env" ]]; then
-  info "backend/.env already exists — skipping"
-else
-  cp "$SCRIPT_DIR/backend/.env.example" "$SCRIPT_DIR/backend/.env"
-  pass "backend/.env.example → backend/.env"
-fi
-
 if [[ -f "$SCRIPT_DIR/web/.env.local" ]]; then
   info "web/.env.local already exists — skipping"
 else
@@ -128,18 +96,7 @@ else
   pass "web/.env.example → web/.env.local"
 fi
 
-# ── 4. Start Postgres and run migrations ──────────────────────────────────────
-header "Starting Postgres (Docker Compose)..."
-(cd "$SCRIPT_DIR/backend" && make docker-run) &
-DOCKER_PID=$!
-info "Waiting 5s for Postgres to be healthy..."
-sleep 5
-
-header "Running database migrations..."
-(cd "$SCRIPT_DIR/backend" && make migrate-up)
-pass "Migrations applied"
-
-# ── 5. Ready summary ──────────────────────────────────────────────────────────
+# ── 4. Ready summary ──────────────────────────────────────────────────────────
 echo ""
 echo -e "${BOLD}${GREEN}╔═══════════════════════════════════════════════════════════╗${RESET}"
 echo -e "${BOLD}${GREEN}║   You're all set! Run these commands to start developing: ║${RESET}"
@@ -149,11 +106,8 @@ echo -e "  ${BOLD}Quickstart (all services in one terminal):${RESET}"
 echo -e "    ${YELLOW}./scripts/dev.sh${RESET}"
 echo ""
 echo -e "  ${BOLD}Or start each service individually:${RESET}"
-echo -e "    ${BLUE}cd backend && make docker-run${RESET}   # Postgres"
-echo -e "    ${GREEN}cd backend && make watch${RESET}        # Go backend → http://localhost:8080"
 echo -e "    ${YELLOW}cd web && pnpm dev${RESET}              # Next.js web → http://localhost:3000"
 echo ""
 echo -e "  ${BOLD}Edit your env files before starting:${RESET}"
-echo -e "    backend/.env    — add DB credentials, Firebase config, etc."
 echo -e "    web/.env.local  — add Firebase client config, AUTH_SECRET, etc."
 echo ""

@@ -19,7 +19,6 @@
 
 ## Affected layers
 
-- [ ] Backend (Go / Gin / PostgreSQL)
 - [ ] Frontend (Next.js / React / TypeScript)
 - [ ] Mobile (Android / Kotlin / Compose)
 - [ ] CI / infrastructure
@@ -28,7 +27,6 @@
 
 ### Code quality
 
-- [ ] `go vet ./...` passes (backend)
 - [ ] `pnpm lint && pnpm build` passes (frontend)
 - [ ] `./gradlew lint` passes (mobile)
 

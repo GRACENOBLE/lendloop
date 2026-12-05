@@ -2,10 +2,6 @@
 # Matching uses glob patterns; any matching file in the PR triggers the label.
 # Manually-applied labels (type, priority, needs, blocked, etc.) are not listed here.
 
-"area: backend":
-  - changed-files:
-    - any-glob-to-any-file: ["backend/**"]
-
 "area: web":
   - changed-files:
     - any-glob-to-any-file: ["web/**"]
@@ -21,8 +17,6 @@
 "type: chore":
   - changed-files:
     - any-glob-to-any-file:
-      - "backend/go.mod"
-      - "backend/go.sum"
       - "web/package.json"
       - "web/pnpm-lock.yaml"
       - "mobile/gradle/libs.versions.toml"

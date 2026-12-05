@@ -22,23 +22,6 @@ function Header { param($msg) Write-Host ""; Write-Host "$msg" -ForegroundColor 
 # 1. Prerequisite checks
 Header "Checking prerequisites..."
 
-# go >= 1.25
-try {
-    $goRaw = & go version 2>&1
-    if ($goRaw -match 'go(\d+)\.(\d+)') {
-        $major = [int]$Matches[1]; $minor = [int]$Matches[2]
-        if ($major -gt 1 -or ($major -eq 1 -and $minor -ge 25)) {
-            Pass "go $major.$minor (>= 1.25)"
-        } else {
-            Fail "go $major.$minor found -- need >= 1.25. Install from https://go.dev/dl/"
-        }
-    } else {
-        Fail "Could not parse go version output. Install from https://go.dev/dl/"
-    }
-} catch {
-    Fail "go not found. Install from https://go.dev/dl/"
-}
-
 # node >= 22
 try {
     $nodeRaw = & node --version 2>&1
@@ -62,18 +45,6 @@ try {
     Pass "pnpm $pnpmVersion"
 } catch {
     Fail "pnpm not found. Install with: npm install -g pnpm"
-}
-
-# docker (running)
-try {
-    $null = & docker info 2>$null
-    if ($LASTEXITCODE -eq 0) {
-        Pass "docker (running)"
-    } else {
-        Fail "Could not connect to Docker. Start Docker Desktop if you have it, or install from https://www.docker.com/products/docker-desktop/ then re-run."
-    }
-} catch {
-    Fail "Could not connect to Docker. Start Docker Desktop if you have it, or install from https://www.docker.com/products/docker-desktop/ then re-run."
 }
 
 # java >= 17
@@ -128,15 +99,6 @@ Pass "web dependencies installed"
 # 3. Copy env files (if not already present)
 Header "Copying environment files..."
 
-$backendEnv     = "$ScriptDir\backend\.env"
-$backendExample = "$ScriptDir\backend\.env.example"
-if (Test-Path $backendEnv) {
-    Info "backend\.env already exists -- skipping"
-} else {
-    Copy-Item $backendExample $backendEnv
-    Pass "backend\.env.example -> backend\.env"
-}
-
 $webEnvLocal = "$ScriptDir\web\.env.local"
 $webExample  = "$ScriptDir\web\.env.example"
 if (Test-Path $webEnvLocal) {
@@ -146,21 +108,7 @@ if (Test-Path $webEnvLocal) {
     Pass "web\.env.example -> web\.env.local"
 }
 
-# 4. Start Postgres and run migrations
-Header "Starting Postgres (Docker Compose) in a background window..."
-Start-Process powershell -ArgumentList "-NoExit", "-ExecutionPolicy", "Bypass", "-Command", "Set-Location '$ScriptDir\backend'; make docker-run" `
-    -WindowStyle Minimized
-
-Info "Waiting 5s for Postgres to be healthy..."
-Start-Sleep 5
-
-Header "Running database migrations..."
-Set-Location "$ScriptDir\backend"
-& make migrate-up
-Set-Location $ScriptDir
-Pass "Migrations applied"
-
-# 5. Ready summary
+# 4. Ready summary
 Write-Host ""
 Write-Host "============================================================" -ForegroundColor Green
 Write-Host "   You're all set! Run these commands to start developing:  " -ForegroundColor Green
@@ -170,11 +118,8 @@ Write-Host "  Quickstart (all services in separate windows):" -ForegroundColor W
 Write-Host "    .\scripts\dev.ps1" -ForegroundColor Yellow
 Write-Host ""
 Write-Host "  Or start each service individually:" -ForegroundColor White
-Write-Host "    cd backend; make docker-run   # Postgres" -ForegroundColor Blue
-Write-Host "    cd backend; make watch        # Go backend -> http://localhost:8080" -ForegroundColor Green
 Write-Host "    cd web; pnpm dev              # Next.js web -> http://localhost:3000" -ForegroundColor Yellow
 Write-Host ""
 Write-Host "  Edit your env files before starting:" -ForegroundColor White
-Write-Host "    backend\.env    -- add DB credentials, Firebase config, etc."
 Write-Host "    web\.env.local  -- add Firebase client config, AUTH_SECRET, etc."
 Write-Host ""

@@ -15,5 +15,5 @@ jobs:
         with:
           repo-token: ${{ secrets.GITHUB_TOKEN }}
           # Sync mode: remove labels that no longer match (e.g. after a force-push
-          # that removes backend files from the diff).
+          # that removes web files from the diff).
           sync-labels: true

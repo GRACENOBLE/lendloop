@@ -11,11 +11,6 @@
       "platformAutomerge": true
     },
     {
-      "matchPackageNames": ["go"],
-      "matchManagers": ["gomod"],
-      "groupName": "Go runtime"
-    },
-    {
       "matchManagers": ["npm"],
       "groupName": "Web npm dependencies"
     },
