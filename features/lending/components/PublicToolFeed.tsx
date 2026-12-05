@@ -74,7 +74,6 @@ export function PublicToolFeed({ intro }: PublicToolFeedProps) {
                 <ToolCard
                   key={tool._id}
                   tool={tool}
-                  showCategory={false}
                   action={<BookmarkButton toolId={tool._id} toolName={tool.name} />}
                 />
               ))}

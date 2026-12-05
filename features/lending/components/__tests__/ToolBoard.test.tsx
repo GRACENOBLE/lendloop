@@ -29,11 +29,11 @@ describe('ToolBoard', () => {
     expect(screen.getByTestId('tool-grid-skeleton')).toBeInTheDocument()
   })
 
-  it('shows each card\'s category', () => {
+  it("leaves the category off the cards, as on the home page", () => {
     mocks.query.mockReturnValue([drillSummary, rakeSummary])
     render(<ToolBoard />, { wrapper: withNuqsTestingAdapter() })
     const drillCard = screen.getByRole('link', { name: /cordless drill/i })
-    expect(within(drillCard).getByText('Power tools')).toBeInTheDocument()
+    expect(within(drillCard).queryByText('Power tools')).not.toBeInTheDocument()
   })
 
   it("puts a bookmark button on other people's tools, not on mine", () => {
