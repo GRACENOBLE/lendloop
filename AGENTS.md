@@ -1,33 +1,24 @@
 # AGENTS.md
 
-Fullstack project — Go + Gin backend, Next.js 16 + React 19 web app, PostgreSQL, Android mobile (Kotlin + Compose).
+LendLoop — a Next.js 16 + React 19 web app with a Convex backend, all TypeScript. Sign-in is Firebase Authentication.
 
-Each layer has its own `AGENTS.md` and `docs/` folder. Read the file closest to what you are editing:
-- `backend/AGENTS.md` + `backend/docs/` — Go API
-- `web/AGENTS.md` + `web/docs/` — Next.js UI
-- `mobile/AGENTS.md` + `mobile/docs/` — Android app
+Everything lives in `web/`. Read `web/AGENTS.md` and the topic docs in `web/docs/` before editing; `web/docs/convex.md` covers the backend.
 
-Claude Code users: see `CLAUDE.md` for the feature development workflow and subagent definitions.
+Claude Code users: see `CLAUDE.md` for the feature workflow and subagents.
 
 ---
 
 ## Setup
 
-Prerequisites: Go 1.21+, Node.js 20+, pnpm, Docker + Docker Compose, Android Studio Meerkat (2024.3+), JDK 17+, Android SDK API 36.
+Prerequisites: Node.js 22+, pnpm, a Firebase project. A Convex account is optional for local work.
 
 ```bash
-# 1. Database
-cd backend && make docker-run
-
-# 2. Backend API (hot reload, separate terminal)
-cd backend && make watch        # → http://localhost:8080
-
-# 3. Web app (separate terminal)
-cd web && pnpm install && pnpm dev   # → http://localhost:3000
-
-# 4. Mobile — open mobile/ in Android Studio and run on emulator/device
-cd mobile && ./gradlew assembleDebug      # build only
-cd mobile && ./gradlew installDebug       # build and install on connected device
+cd web
+pnpm install
+cp .env.example .env.local          # fill in Firebase + AUTH_SECRET
+pnpm dev:convex                     # first run: log in and pick a project (or CONVEX_AGENT_MODE=anonymous for a local one)
+npx convex env set FIREBASE_PROJECT_ID <your-firebase-project-id>
+pnpm dev                            # separate terminal → http://localhost:3000
 ```
 
 ---
@@ -37,35 +28,20 @@ cd mobile && ./gradlew installDebug       # build and install on connected devic
 **TDD is required.** Write failing tests first, then implement.
 
 ```bash
-# Backend (Docker must be running)
-cd backend && make test         # unit + integration
-cd backend && make itest        # integration only
-
-# Web
-cd web && pnpm test             # Vitest unit + component tests
-cd web && pnpm test:watch       # watch mode during development
-cd web && pnpm lint
-cd web && pnpm build
-
-# Mobile
-cd mobile && ./gradlew lint
-cd mobile && ./gradlew test                  # unit tests (no device needed)
-cd mobile && ./gradlew connectedAndroidTest  # instrumented tests (emulator/device required)
+cd web
+pnpm test         # Vitest: components, hooks, utilities, Convex functions
+pnpm test:watch   # watch mode during development
+pnpm test:e2e     # Playwright
+pnpm lint
+pnpm build
 ```
 
-- Backend DB and cache tests use **Testcontainers** (real PostgreSQL, real Redis). Never mock the database.
-- Web unit/component tests use **Vitest + @testing-library/react**. Server Component flows use Playwright (future).
-- Mobile Composable tests use **Compose test rules** in instrumented tests.
+- Convex functions are tested with **convex-test** against an in-memory backend. Never mock the database.
+- Components and hooks use **Vitest + @testing-library/react**, mocking `convex/react` at the boundary.
 
 ---
 
 ## Code style
-
-### Go
-- Business logic in `internal/` only — `cmd/` wires things together, nothing more
-- Return errors up the stack — never swallow them
-- Parameterized SQL only (`$1`, `$2`) — no string-concatenated queries
-- `go vet ./...` must pass
 
 ### TypeScript / React
 - Strict TypeScript — no `any`
@@ -73,34 +49,30 @@ cd mobile && ./gradlew connectedAndroidTest  # instrumented tests (emulator/devi
 - Server Components by default — `"use client"` only for browser APIs or React hooks
 - Tailwind CSS v4 only — no CSS modules, no inline `style={}`
 
----
-
-### Kotlin / Jetpack Compose (mobile)
-- Single Activity — no Fragments; all navigation via Compose
-- No logic in `@Composable` functions — state lives in ViewModels
-- Material3 only — `androidx.compose.material3`; never import M2 `material`
-- Theme tokens — `MaterialTheme.colorScheme.*` and `MaterialTheme.typography.*`; never hardcode colors
-- Version catalog — all versions in `mobile/gradle/libs.versions.toml`
-- `modifier: Modifier = Modifier` as the last defaulted parameter on all public Composables
+### Convex
+- Every function validates its `args`
+- Identify the caller from `ctx.auth` via `convex/lib/auth.ts`; never accept a user id from the client as proof of identity
+- Query through indexes; no full-table `filter`
+- Third-party calls go in `action`s only
+- `convex/_generated/` is generated — never edit it by hand
 
 ---
 
 ## Security
 
 - No hardcoded secrets or credentials anywhere in the codebase
-- Never commit `.env` files or `local.properties`
-- All SQL must use parameterized queries
-- CORS `AllowOrigins` must not be `["*"]` in non-local environments
+- Never commit `.env` or `.env.local` files
+- Every Convex query and mutation that touches user data checks the caller's identity
 - No direct user input rendered without sanitization
-- Mobile API keys go in `local.properties` (gitignored), exposed via `BuildConfig` only
 
 ---
 
 ## PR instructions
 
 - Branch from `main` — no direct pushes to `main`
-- Before opening a PR, all tests must pass: `make test` (backend), `pnpm test && pnpm lint && pnpm build` (web), `./gradlew lint && ./gradlew test` (mobile)
-- No new feature without tests — every route, component, utility, use case, and Composable must ship with tests
+- Before opening a PR, all must pass in `web/`: `pnpm test && pnpm lint && pnpm build`
+- No new feature without tests — every Convex function, component, hook and utility ships with tests
 - One logical change per PR
 - PR title: concise description of what changed, not implementation details
-- Commit messages: `type(scope): description`, scope always required — e.g. `feat(backend): add loan request endpoint`. Types: `feat`, `fix`, `docs`, `refactor`, `test`, `chore`. Scopes: `backend`, `web`, `mobile`, `repo` (root-level files). See CONTRIBUTING.md
+- Commit messages: `type(scope): description`, scope always required — e.g. `feat(web): add loan request mutation`. Types: `feat`, `fix`, `docs`, `refactor`, `test`, `chore`. Scopes: `web` (anything under `web/`, including Convex), `repo` (root-level files). See CONTRIBUTING.md
+- Commit each logical change separately as you go; don't batch unrelated changes
