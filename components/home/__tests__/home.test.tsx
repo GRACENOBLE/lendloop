@@ -20,12 +20,12 @@ beforeEach(() => {
 })
 
 describe('Hero', () => {
-  it('shows the tagline and what LendLoop is', () => {
+  it('shows the tagline with no description under it', () => {
     renderHero()
     expect(
       screen.getByRole('heading', { level: 1, name: "Borrow what you need. Lend what you don't." }),
     ).toBeInTheDocument()
-    expect(screen.getByText(/neighborhood tool-lending board/i)).toBeInTheDocument()
+    expect(screen.queryByText(/neighborhood tool-lending board/i)).not.toBeInTheDocument()
   })
 
   it('has a search box for tools', () => {
