@@ -10,8 +10,10 @@ vi.mock('@clerk/nextjs', () => ({
     (when === 'signed-in') === signedIn.value ? <>{children}</> : null,
 }))
 
-// A WebGL canvas, which jsdom can't draw; Grainient has its own tests.
-vi.mock('@/components/common/Grainient', () => ({ default: () => <div data-testid="grainient" /> }))
+// A canvas, which jsdom can't draw; GlyphField has its own tests.
+vi.mock('@/components/common/GlyphField', () => ({
+  default: ({ color }: { color?: string }) => <div data-testid="glyph-field" data-color={color} />,
+}))
 
 import Hero from '../hero'
 import QuickLinks from '../quick-links'
@@ -43,11 +45,11 @@ describe('Hero', () => {
     expect(screen.queryByRole('link', { name: /go to the board/i })).not.toBeInTheDocument()
   })
 
-  it('has a decorative gradient background that screen readers skip', () => {
+  it('has a decorative, changing glyph pattern behind it that screen readers skip', () => {
     const { container } = renderHero()
     const background = container.querySelector('[data-slot="hero-background"]')
     expect(background).toHaveAttribute('aria-hidden', 'true')
-    expect(background?.querySelector('[data-testid="grainient"]')).toBeInTheDocument()
+    expect(background?.querySelector('[data-testid="glyph-field"]')).toHaveAttribute('data-color', '#34d399')
   })
 
   it('links to the board when signed in', () => {

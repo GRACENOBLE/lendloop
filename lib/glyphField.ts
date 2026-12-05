@@ -50,7 +50,7 @@ export function cursorLift(dx: number, dy: number, radius: number): number {
 }
 
 /** How far the cursor raises the field at its center: enough to light a patch anywhere. */
-export const CURSOR_STRENGTH = 0.42
+export const CURSOR_STRENGTH = 0.5
 
 /** The glyph levels, faintest first: the value a cell needs, and how strongly it shows. */
 export const GLYPH_LEVELS = [

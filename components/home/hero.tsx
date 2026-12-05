@@ -2,21 +2,18 @@ import { Show } from '@clerk/nextjs'
 import Link from 'next/link'
 import { Suspense } from 'react'
 import Container from '@/components/common/container'
-import Grainient from '@/components/common/Grainient'
+import GlyphField from '@/components/common/GlyphField'
 import { Button } from '@/components/ui/button'
 import { ToolSearch } from '@/features/lending/components/ToolSearch'
 
 const Hero = () => {
   return (
     <section className="relative isolate overflow-hidden rounded-b-[2rem] bg-primary text-primary-foreground">
-      {/* An animated, grainy gradient behind the content. It starts from the header's color
-          at the top edge, so the header and the hero still read as one block. */}
+      {/* A changing pattern of green glyphs behind the content, with a patch that follows
+          the mouse. It draws on the band's own color, the header's too, so the header and
+          the hero still read as one block. */}
       <div data-slot="hero-background" aria-hidden="true" className="absolute inset-0">
-        <Grainient
-          colors={['#171717', '#171717', '#161427', '#1e1b4b', '#312e81']}
-          angle={180}
-          clickSwirl={false}
-        />
+        <GlyphField color="#34d399" />
       </div>
       {/* The header above is the same color, so the dark block starts at the top of the
           page. To center the content in that whole block, the bottom padding is the top
