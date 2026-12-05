@@ -131,7 +131,7 @@ The interfaces (`PublicTool`, `CategoryCounts`, `ToolSummary`, `ToolDetail`, `My
 - Category and search: `useToolFilters` (`features/lending/hooks/`) keeps both in the URL, `?category=` (nuqs `parseAsStringLiteral(CATEGORIES)`; unknown values parse to `null` = all) and `?q=` (trimmed; blank removes it), and returns `args` for `tools.listPublic` / `tools.list`. `ToolSearch` only writes `?q=` on submit, not per keystroke. Used by `PublicToolFeed`, `ToolBoard` and `ToolSearch`. See [url-state.md](url-state.md).
 - `ToolGrid` sets its columns with container queries (`@container`, `@lg:` / `@2xl:` / `@4xl:`), so it fits beside the dashboard sidebar and the category list alike.
 - `ToolDetailView` shows `BorrowForm`, or a note when the tool is the caller's own (`isMine`) or the caller already has a pending request (`myPendingRequest`).
-- `ToolCard` links every card to `/tools/<id>`, including on the public feed.
+- `ToolCard` links every card to `/tools/<id>`, including on the public feed. It has no border or card surface: the photo sits in a rounded square tile (`ToolImage` with `aspect-square`), and the name, category, availability badge (when given) and any `children` sit under it.
 - `AppSidebar` `navItems`: Board (`/tools`), My listings, My requests, Incoming requests, Dashboard, Settings.
 
 ### Invalid tool ids
@@ -162,7 +162,7 @@ const tools = useSignedInQuery(api.tools.list, category ? { category } : {})
 - Uploaded from `NewListingForm` with `useUpload` (`lib/useUpload.ts`) as soon as a file is chosen; `photoProblem` (`features/lending/photo.ts`) first rejects non-`image/*` files and files over `MAX_PHOTO_BYTES` (5 MB).
 - The resulting `storageId` is sent as `imageId` to `tools.create` only if the upload succeeded and the photo was not removed. Submit is disabled while uploading.
 - Queries resolve `imageUrl` with `ctx.storage.getUrl` (`toolImageUrl`); `null` when there is no photo.
-- `ToolImage` (`features/lending/components/ToolImage.tsx`) renders the photo with `next/image` `fill unoptimized` in a 4:3 frame, or the category's Hugeicons icon (`CATEGORY_ICONS`, typed `IconData`) when `src` is null.
+- `ToolImage` (`features/lending/components/ToolImage.tsx`) renders the photo with `next/image` `fill unoptimized` in a 4:3 frame (the className can change the ratio; `ToolCard` makes it square), or the category's Hugeicons icon (`CATEGORY_ICONS`, typed `IconData`) when `src` is null.
 
 `unoptimized` makes the browser load the Convex URL directly (`http://127.0.0.1:3210` locally, `https://<name>.convex.cloud` in production). The Next.js image optimizer never fetches user-uploaded files, so `next.config.ts` needs no Convex `remotePatterns` entry and no `dangerouslyAllowLocalIP` for the local deployment.
 
