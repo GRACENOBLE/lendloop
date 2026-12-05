@@ -3,6 +3,8 @@ topic: styling
 last_verified: 2026-12-05
 sources:
   - app/globals.css
+  - components/layout/header.tsx
+  - e2e/viewport-scale.spec.ts
   - postcss.config.mjs
 ---
 
@@ -97,11 +99,40 @@ The `.toaster` block wires shadcn/sonner toast colors to the shared token system
 }
 ```
 
+## Wide screens: viewport scale
+Layouts are authored for screens up to 1280px (`80rem`, the `Container`'s `max-w-7xl`). Past that, `globals.css` grows the root font size instead of leaving empty margins:
+
+```css
+@supports (width: calc(100vw / 80rem * 1px)) {
+  html {
+    font-size: calc(100% * clamp(1, 0.5 + 100vw / 160rem, 1.3));
+  }
+}
+```
+
+| Viewport | Scale | Root font size |
+|---|---|---|
+| ≤ 1280px | 1 | 16px |
+| 1600px | 1.125 | 18px |
+| 1920px | 1.25 | 20px |
+| ≥ ~2100px | 1.3 (cap) | 20.8px |
+
+It is the same curve as the portfolio project's `--viewport-scale` (half the viewport's rate, capped at 1.3), applied differently: the portfolio zooms a wrapper with CSS `zoom`, this scales `rem`.
+- Everything sized in `rem` grows together: Tailwind spacing, text, max widths and container queries, and also portalled popovers, dialogs, `Select` menus and Clerk's UI, which a zoomed wrapper would miss.
+- `vh`/`svh` units (the dashboard sidebar's `h-svh`) and media-query breakpoints still mean the real viewport. Inside a zoomed wrapper they would be multiplied too.
+- Size things in `rem` (Tailwind's scale) so they follow; `px` values (borders, hairlines) stay fixed on purpose.
+- The scale is written out on `html` rather than kept in a custom property. On `<html>`, `rem` is the browser default; anywhere else it is the scaled size, so the same expression would give a different answer. Registering a `<number>` property with `@property` doesn't help either: Chromium rejects this `clamp()` for it and falls back to the initial value.
+- `100%` keeps the visitor's own browser font-size setting. Browsers without length division in `calc()` stay at 100%.
+- `Header` uses the same `Container` (`sm:px-8`) as the page, so its logo and buttons line up with the content at every scale.
+
+`e2e/viewport-scale.spec.ts` checks the root font size at 390, 1280, 1600, 1920 and 2560px, and that the home page never scrolls sideways.
+
 ## PostCSS
 Config in `postcss.config.mjs`. Uses `@tailwindcss/postcss` plugin. Do not modify unless adding a non-Tailwind PostCSS plugin.
 
 ## Rules
 - Tailwind classes only — no CSS modules, no styled-components, no inline `style={}`.
 - New design tokens go in `globals.css` under `@theme inline`, not in a config file.
+- Size with Tailwind's `rem`-based scale so wide screens scale it (see [Wide screens](#wide-screens-viewport-scale)); avoid `px` except for hairlines.
 - Always use semantic tokens (`bg-background`, `text-foreground`, `bg-primary`) over raw color utilities (`bg-white`, `text-gray-900`) so dark mode works automatically.
 - Do not use `@media (prefers-color-scheme: dark)` — the project uses class-based dark mode exclusively.

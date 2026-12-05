@@ -50,7 +50,7 @@ components/
   home/        — home page sections: hero (dark band: tagline, ToolSearch, "Go to the board"
                  when signed in), quick-links (How it works, Lend a tool, My requests),
                  about ("How it works" at #how-it-works: list, request, return)
-  layout/      — header.tsx    (Header: Logo + NavAuth + "Lend a tool" button; used by app/page.tsx)
+  layout/      — header.tsx    (Header: Logo + NavAuth + "Lend a tool" button in the page's Container; used by app/page.tsx)
                  footer.tsx    (Footer: currently an empty <div>)
                  NavAuth.tsx   (Clerk <Show> sign-in link / <UserButton>, inside <Suspense>)
                  AppSidebar.tsx (sidebar for app/(dashboard)/layout.tsx: navItems + <UserButton showName />)

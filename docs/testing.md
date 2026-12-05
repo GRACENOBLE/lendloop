@@ -13,6 +13,8 @@ sources:
   - components/layout/__tests__/NavAuth.test.tsx
   - lib/useUpload.test.ts
   - e2e/auth.spec.ts
+  - e2e/lending.spec.ts
+  - e2e/viewport-scale.spec.ts
 ---
 
 # Testing
@@ -52,7 +54,7 @@ components/layout/__tests__/       # tests in a __tests__/ subfolder next to the
 lib/useUpload.test.ts              # co-located hook/utility tests
 convex/<module>.test.ts            # convex-test tests next to each module
 convex/test.setup.ts               # `modules` glob for convex-test
-e2e/                               # Playwright specs (auth.spec.ts)
+e2e/                               # Playwright specs (auth, lending, viewport-scale)
 vitest.config.ts, vitest.setup.ts, playwright.config.ts
 ```
 
