@@ -12,7 +12,9 @@ describe('AvailabilityBadge', () => {
     const { container } = render(<AvailabilityBadge availability="available" />)
     const badge = container.firstElementChild
     expect(badge).toHaveClass('leading-none', 'text-[0.6875rem]')
-    expect(badge?.querySelector('[aria-hidden]')).toHaveClass('size-1.5', 'shrink-0', 'rounded-full')
+    // A whole number of pixels, so Chrome snaps its width and height alike: a fractional
+    // size (0.375rem on a scaled-up wide screen is ~7.4px) can paint 8×7, an oval.
+    expect(badge?.querySelector('[aria-hidden]')).toHaveClass('size-[round(0.375rem,1px)]', 'shrink-0', 'rounded-full')
   })
 
   it('shows a green dot when available, and a grey one on loan', () => {
