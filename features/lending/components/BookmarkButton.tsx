@@ -6,6 +6,7 @@ import type { OptimisticLocalStore } from 'convex/browser'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { Icon } from '@/components/common/Icon'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { api } from '@/convex/_generated/api'
 import type { Id } from '@/convex/_generated/dataModel'
 import { cn } from '@/lib/utils'
@@ -26,8 +27,10 @@ interface BookmarkButtonProps {
 }
 
 /**
- * A round bookmark toggle, pressed while the tool is bookmarked. Signed-out visitors are
- * sent to sign in first, and come back to the tool's page, which bookmarks it for them.
+ * A bookmark toggle, pressed while the tool is bookmarked: a filled bookmark icon with no
+ * background, muted until saved. Signed-out visitors are sent to sign in first, and come
+ * back to the tool's page, which bookmarks it for them. A tooltip names the action; it
+ * needs the TooltipProvider in app/providers.tsx.
  */
 export function BookmarkButton({ toolId, toolName, className }: BookmarkButtonProps) {
   const { isLoading, isAuthenticated } = useConvexAuth()
@@ -54,18 +57,28 @@ export function BookmarkButton({ toolId, toolName, className }: BookmarkButtonPr
   }
 
   return (
-    <button
-      type="button"
-      aria-label={`Bookmark ${toolName}`}
-      aria-pressed={bookmarked}
-      disabled={isLoading}
-      onClick={() => void toggle()}
-      className={cn(
-        'group/bookmark flex size-8 items-center justify-center rounded-full bg-background/85 text-foreground backdrop-blur-sm transition-colors outline-none hover:bg-background focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-60',
-        className,
-      )}
-    >
-      <Icon icon={Bookmark01Icon} className="size-4 group-aria-pressed/bookmark:[&_path]:fill-current" />
-    </button>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          aria-label={`Bookmark ${toolName}`}
+          aria-pressed={bookmarked}
+          disabled={isLoading}
+          onClick={() => void toggle()}
+          className={cn(
+            'group/bookmark flex size-8 items-center justify-center rounded-md text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-60',
+            className,
+          )}
+        >
+          {/* No background behind it: the bookmark itself is filled, muted when not saved and
+              solid once saved, inside its dark outline. */}
+          <Icon
+            icon={Bookmark01Icon}
+            className="size-6 transition-transform group-hover/bookmark:scale-110 [&_path]:fill-muted group-aria-pressed/bookmark:[&_path]:fill-current"
+          />
+        </button>
+      </TooltipTrigger>
+      <TooltipContent>{bookmarked ? 'Remove bookmark' : 'Bookmark'}</TooltipContent>
+    </Tooltip>
   )
 }

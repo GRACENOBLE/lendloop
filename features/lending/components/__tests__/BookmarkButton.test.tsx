@@ -32,6 +32,7 @@ vi.mock('convex/react', async () => {
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push }) }))
 vi.mock('sonner', () => ({ toast: mocks.toast }))
 
+import { TooltipProvider } from '@/components/ui/tooltip'
 import { BookmarkButton } from '../BookmarkButton'
 
 const drillId = toolId(1)
@@ -45,16 +46,18 @@ beforeEach(() => {
 })
 
 const button = () => screen.getByRole('button', { name: 'Bookmark Cordless drill' })
+const renderButton = () =>
+  render(<BookmarkButton toolId={drillId} toolName="Cordless drill" />, { wrapper: TooltipProvider })
 
 describe('BookmarkButton', () => {
   it('is named after the tool and not pressed when the tool is not bookmarked', () => {
-    render(<BookmarkButton toolId={drillId} toolName="Cordless drill" />)
+    renderButton()
     expect(button()).toHaveAttribute('aria-pressed', 'false')
     expect(mocks.queryArgs).toHaveBeenCalledWith('bookmarks:myBookmarkIds', {})
   })
 
   it('bookmarks the tool when signed in', async () => {
-    render(<BookmarkButton toolId={drillId} toolName="Cordless drill" />)
+    renderButton()
     await userEvent.click(button())
     expect(mocks.add).toHaveBeenCalledWith({ toolId: drillId })
     expect(mocks.remove).not.toHaveBeenCalled()
@@ -62,7 +65,7 @@ describe('BookmarkButton', () => {
 
   it('is pressed for a bookmarked tool, and removes the bookmark', async () => {
     mocks.bookmarkIds = [drillId]
-    render(<BookmarkButton toolId={drillId} toolName="Cordless drill" />)
+    renderButton()
     expect(button()).toHaveAttribute('aria-pressed', 'true')
     await userEvent.click(button())
     expect(mocks.remove).toHaveBeenCalledWith({ toolId: drillId })
@@ -71,14 +74,14 @@ describe('BookmarkButton', () => {
 
   it('says so when saving fails', async () => {
     mocks.add.mockRejectedValue(new Error('offline'))
-    render(<BookmarkButton toolId={drillId} toolName="Cordless drill" />)
+    renderButton()
     await userEvent.click(button())
     expect(mocks.toast.error).toHaveBeenCalled()
   })
 
   it('sends signed-out visitors to sign in, coming back to bookmark the tool on its page', async () => {
     mocks.auth = { isLoading: false, isAuthenticated: false }
-    render(<BookmarkButton toolId={drillId} toolName="Cordless drill" />)
+    renderButton()
     expect(mocks.queryArgs).toHaveBeenCalledWith('bookmarks:myBookmarkIds', 'skip')
     expect(button()).toHaveAttribute('aria-pressed', 'false')
 
@@ -92,7 +95,20 @@ describe('BookmarkButton', () => {
 
   it('waits while sign-in is still being checked', () => {
     mocks.auth = { isLoading: true, isAuthenticated: false }
-    render(<BookmarkButton toolId={drillId} toolName="Cordless drill" />)
+    renderButton()
     expect(button()).toBeDisabled()
+  })
+
+  it('names its action in a tooltip on hover', async () => {
+    renderButton()
+    await userEvent.hover(button())
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Bookmark')
+  })
+
+  it('offers to remove the bookmark in the tooltip once bookmarked', async () => {
+    mocks.bookmarkIds = [drillId]
+    renderButton()
+    await userEvent.hover(button())
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Remove bookmark')
   })
 })
