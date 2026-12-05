@@ -1,7 +1,7 @@
 // @vitest-environment edge-runtime
 import { convexTest } from 'convex-test'
 import { describe, expect, it } from 'vitest'
-import { api } from './_generated/api'
+import { api, internal } from './_generated/api'
 import type { Id } from './_generated/dataModel'
 import schema from './schema'
 import { modules } from './test.setup'
@@ -243,6 +243,108 @@ describe('owner actions', () => {
     await asAlice.mutation(api.loans.markReturned, { loanId })
     await asAlice.mutation(api.loans.approve, { loanId: carolsLoan })
     expect((await loan(t, carolsLoan))?.status).toBe('approved')
+  })
+})
+
+describe('admins and other people’s loans', () => {
+  it('an admin cannot approve, decline or return loans on tools they don’t own', async () => {
+    const { t, asBob, asCarol, toolId } = await setup()
+    await asCarol.mutation(api.users.store, {})
+    await t.mutation(internal.users.setRole, { email: 'carol@example.com', role: 'admin' })
+    const loanId = await asBob.mutation(api.loans.request, { toolId, startDate: day(1), endDate: day(2) })
+    for (const fn of ['approve', 'decline'] as const) {
+      await expect(asCarol.mutation(api.loans[fn], { loanId })).rejects.toThrow(/forbidden/)
+    }
+    expect((await loan(t, loanId))?.status).toBe('pending')
+  })
+})
+
+describe('loans.cancel', () => {
+  async function pending() {
+    const s = await setup()
+    const loanId = await s.asBob.mutation(api.loans.request, { toolId: s.toolId, startDate: day(1), endDate: day(2) })
+    return { ...s, loanId }
+  }
+
+  it('lets the borrower withdraw their pending request', async () => {
+    const { t, asBob, loanId } = await pending()
+    await asBob.mutation(api.loans.cancel, { loanId })
+    expect(await loan(t, loanId)).toBeNull()
+    expect(await asBob.query(api.loans.myRequests, {})).toEqual([])
+  })
+
+  it('is forbidden to anyone but the borrower, the owner and admins included', async () => {
+    const { t, asAlice, asCarol, loanId } = await pending()
+    await expect(asAlice.mutation(api.loans.cancel, { loanId })).rejects.toThrow(/forbidden/)
+    await asCarol.mutation(api.users.store, {})
+    await t.mutation(internal.users.setRole, { email: 'carol@example.com', role: 'admin' })
+    await expect(asCarol.mutation(api.loans.cancel, { loanId })).rejects.toThrow(/forbidden/)
+    expect((await loan(t, loanId))?.status).toBe('pending')
+  })
+
+  it('only works while the request is pending', async () => {
+    const { t, asAlice, asBob, loanId } = await pending()
+    await asAlice.mutation(api.loans.approve, { loanId })
+    await expect(asBob.mutation(api.loans.cancel, { loanId })).rejects.toThrow(/conflict/)
+    expect((await loan(t, loanId))?.status).toBe('approved')
+  })
+
+  it('rejects signed-out callers and missing requests', async () => {
+    const { t, asBob, loanId } = await pending()
+    await expect(t.mutation(api.loans.cancel, { loanId })).rejects.toThrow(/unauthorized/)
+    await asBob.mutation(api.loans.cancel, { loanId })
+    await expect(asBob.mutation(api.loans.cancel, { loanId })).rejects.toThrow(/not_found/)
+  })
+})
+
+describe('loans.all', () => {
+  async function withLoans() {
+    const s = await setup()
+    await s.asCarol.mutation(api.users.store, {})
+    await s.t.mutation(internal.users.setRole, { email: 'carol@example.com', role: 'admin' })
+    const first = await s.asBob.mutation(api.loans.request, { toolId: s.toolId, startDate: day(1), endDate: day(2) })
+    await s.asAlice.mutation(api.loans.approve, { loanId: first })
+    const rakeId = await s.asBob.mutation(api.tools.create, { ...drill, name: 'Leaf rake' })
+    const second = await s.asAlice.mutation(api.loans.request, { toolId: rakeId, startDate: day(3), endDate: day(4) })
+    return { ...s, first, second, rakeId }
+  }
+
+  it('lists every loan, newest first, with tool, owner and borrower names, for admins', async () => {
+    const { asCarol, first, second, toolId, rakeId } = await withLoans()
+    expect(await asCarol.query(api.loans.all, {})).toEqual([
+      expect.objectContaining({
+        _id: second,
+        status: 'pending',
+        toolId: rakeId,
+        toolName: 'Leaf rake',
+        ownerName: 'Bob',
+        borrowerName: 'Alice',
+        startDate: day(3),
+        endDate: day(4),
+      }),
+      expect.objectContaining({ _id: first, status: 'approved', toolId, toolName: 'Cordless drill', ownerName: 'Alice', borrowerName: 'Bob' }),
+    ])
+  })
+
+  it('filters by status', async () => {
+    const { asCarol, first } = await withLoans()
+    expect((await asCarol.query(api.loans.all, { status: 'approved' })).map((l) => l._id)).toEqual([first])
+    expect(await asCarol.query(api.loans.all, { status: 'returned' })).toEqual([])
+  })
+
+  it('keeps loans whose tool was deleted, without a tool name', async () => {
+    const { t, asCarol, first, toolId } = await withLoans()
+    await t.run((ctx) => ctx.db.delete('tools', toolId))
+    expect((await asCarol.query(api.loans.all, {})).find((l) => l._id === first)).toMatchObject({
+      toolName: null,
+    })
+  })
+
+  it('is forbidden to plain users, the owners and borrowers included', async () => {
+    const { t, asAlice, asBob } = await withLoans()
+    await expect(asAlice.query(api.loans.all, {})).rejects.toThrow(/forbidden/)
+    await expect(asBob.query(api.loans.all, {})).rejects.toThrow(/forbidden/)
+    await expect(t.query(api.loans.all, {})).rejects.toThrow(/unauthorized/)
   })
 })
 

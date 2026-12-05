@@ -80,7 +80,9 @@ export default defineSchema({
   })
     .index('by_tool_and_status', ['toolId', 'status'])
     .index('by_borrower', ['borrowerId'])
-    .index('by_owner', ['ownerId']),
+    .index('by_owner', ['ownerId'])
+    // Admins' view of every loan, optionally one status at a time.
+    .index('by_status', ['status']),
 
   // A tool a signed-in user saved for later. At most one per user and tool.
   bookmarks: defineTable({

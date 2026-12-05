@@ -1,7 +1,7 @@
 import { ConvexError, v, type Infer } from 'convex/values'
 import type { Doc, Id } from './_generated/dataModel'
 import { mutation, query, type MutationCtx } from './_generated/server'
-import { getCurrentUser, upsertCurrentUser } from './lib/auth'
+import { getCurrentUser, requireAdmin, upsertCurrentUser } from './lib/auth'
 import { toolAvailability, toolImageUrl, userName, validateLoanDates } from './lib/lending'
 import { loanStatus, type toolCategory } from './schema'
 
@@ -30,6 +30,23 @@ export interface IncomingRequest {
   toolName: string
   borrowerName: string
 }
+
+/** Any loan, for the admins' All loans page. */
+export interface AdminLoan {
+  _id: Id<'loans'>
+  _creationTime: number
+  status: LoanStatus
+  startDate: string
+  endDate: string
+  toolId: Id<'tools'>
+  /** null once the tool has been removed. */
+  toolName: string | null
+  ownerName: string
+  borrowerName: string
+}
+
+// loans.all returns at most this many loans.
+const ALL_LOANS_LIMIT = 200
 
 function fail(code: 'not_found' | 'forbidden' | 'conflict', message: string): never {
   throw new ConvexError({ code, message })
@@ -108,6 +125,48 @@ export const markReturned = mutation({
     await ownedLoan(ctx, loanId, 'approved')
     await ctx.db.patch('loans', loanId, { status: 'returned', returnedAt: Date.now() })
     return null
+  },
+})
+
+/** The borrower withdraws their own request while it is still pending. It is deleted. */
+export const cancel = mutation({
+  args: { loanId: v.id('loans') },
+  handler: async (ctx, { loanId }): Promise<null> => {
+    const callerId = await upsertCurrentUser(ctx)
+    const loan = await ctx.db.get('loans', loanId)
+    if (!loan) fail('not_found', 'request not found')
+    if (loan.borrowerId !== callerId) fail('forbidden', 'only the borrower can withdraw this request')
+    if (loan.status !== 'pending') fail('conflict', `request is ${loan.status}, not pending`)
+    await ctx.db.delete('loans', loanId)
+    return null
+  },
+})
+
+/**
+ * Admin only: every loan and request, newest first, or only those in `status`. At most
+ * ALL_LOANS_LIMIT. Loans whose tool was removed stay, with `toolName: null`.
+ */
+export const all = query({
+  args: { status: v.optional(loanStatus) },
+  handler: async (ctx, { status }): Promise<AdminLoan[]> => {
+    await requireAdmin(ctx)
+    const q = status
+      ? ctx.db.query('loans').withIndex('by_status', (q) => q.eq('status', status))
+      : ctx.db.query('loans')
+    const loans = await q.order('desc').take(ALL_LOANS_LIMIT)
+    return Promise.all(
+      loans.map(async (loan) => ({
+        _id: loan._id,
+        _creationTime: loan._creationTime,
+        status: loan.status,
+        startDate: loan.startDate,
+        endDate: loan.endDate,
+        toolId: loan.toolId,
+        toolName: (await ctx.db.get('tools', loan.toolId))?.name ?? null,
+        ownerName: await userName(ctx, loan.ownerId),
+        borrowerName: await userName(ctx, loan.borrowerId),
+      })),
+    )
   },
 })
 
