@@ -109,6 +109,11 @@ describe('AppScroll', () => {
     await waitFor(() => expect(lenis.stop).toHaveBeenCalled())
   })
 
+  it("stretches Lenis's content element to the area's height, as a flex column, so a page can center in it", () => {
+    render(<AppScroll>page</AppScroll>)
+    expect(document.querySelector('[data-app-scroll]')).toHaveClass('*:flex', '*:min-h-full', '*:flex-col')
+  })
+
   it("keeps its scroll position while paused: hidden, not Lenis's clip, which shows the top", () => {
     render(<AppScroll>page</AppScroll>)
     expect(document.querySelector('[data-app-scroll]')).toHaveClass('[&.lenis-stopped]:overflow-hidden!')

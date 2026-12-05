@@ -100,13 +100,20 @@ export function SmoothScroll({ children }: { children: ReactNode }) {
  * stops the area being a scroll container, so while a menu or dialog is open it shows
  * its top, and jumps back on close. `overflow: hidden` blocks scrolling just the same but
  * keeps the position; it needs `!` because lenis.css is unlayered and beats Tailwind.
+ *
+ * Lenis's content element (`*:`, its only child) is at least as tall as the area and a
+ * flex column, so a page can fill the height (`flex-1`) and center something in it.
+ * Pages that don't stack from the top as before.
  */
 export function AppScroll({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <ReactLenis
       options={{ lerp: 0.1, allowNestedScroll: true }}
       data-app-scroll=""
-      className={cn('min-h-0 overflow-y-auto overscroll-contain [&.lenis-stopped]:overflow-hidden!', className)}
+      className={cn(
+        'min-h-0 overflow-y-auto overscroll-contain *:flex *:min-h-full *:flex-col [&.lenis-stopped]:overflow-hidden!',
+        className,
+      )}
     >
       <LenisHeightSync />
       <LenisScrollLockSync />

@@ -22,6 +22,9 @@ import { SidebarUser } from './SidebarUser'
 
 type NavGroup = 'lending' | 'account'
 
+/** The sidebar's group headings, also the first crumb in the top bar's breadcrumb. */
+export const groupLabels: Record<NavGroup, string> = { lending: 'Lending', account: 'Account' }
+
 export const navItems: { title: string; url: string; icon: IconData; group: NavGroup }[] = [
   { title: 'Board', url: '/tools', icon: GridViewIcon, group: 'lending' },
   { title: 'My listings', url: '/listings', icon: PackageIcon, group: 'lending' },
@@ -99,14 +102,14 @@ export function AppSidebar() {
       </SidebarHeader>
       <SidebarContent>
         <SidebarGroup>
-          <SidebarGroupLabel>Lending</SidebarGroupLabel>
+          <SidebarGroupLabel>{groupLabels.lending}</SidebarGroupLabel>
           <SidebarGroupContent>
             <NavMenu group="lending" />
           </SidebarGroupContent>
         </SidebarGroup>
         <RailDivider />
         <SidebarGroup>
-          <SidebarGroupLabel>Account</SidebarGroupLabel>
+          <SidebarGroupLabel>{groupLabels.account}</SidebarGroupLabel>
           <SidebarGroupContent>
             <NavMenu group="account" />
           </SidebarGroupContent>

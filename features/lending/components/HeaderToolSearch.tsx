@@ -2,6 +2,7 @@
 
 import type { ToolCategory } from '@/convex/tools'
 import { usePathname, useRouter } from 'next/navigation'
+import { showsCrumbs } from '@/components/layout/HeaderCrumbs'
 import { cn } from '@/lib/utils'
 import { useToolFilters } from '../hooks/useToolFilters'
 import { CategoryFilter } from './CategoryFilter'
@@ -21,13 +22,15 @@ function boardHref({ q, category }: { q?: string; category?: ToolCategory }) {
  * category filter in the signed-in top bar. On the board they
  * filter in place (`?q=` and `?category=`, each keeping the other); from any other page
  * they open the board with the search or the ticked category. It reads the URL, so
- * render it inside a Suspense boundary.
+ * render it inside a Suspense boundary. Pages with a breadcrumb in the bar (see
+ * HeaderCrumbs) don't show it.
  */
 export function HeaderToolSearch({ className }: { className?: string }) {
   const pathname = usePathname()
   const router = useRouter()
   const { categories, setSearch, toggleCategory, clearCategories } = useToolFilters()
   const onBoard = pathname === BOARD
+  if (showsCrumbs(pathname)) return null
 
   return (
     <div className={cn('flex w-full min-w-0 items-center gap-2', className)}>

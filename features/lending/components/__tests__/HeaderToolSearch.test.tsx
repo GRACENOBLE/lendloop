@@ -60,6 +60,14 @@ describe('HeaderToolSearch', () => {
   })
 })
 
+describe('HeaderToolSearch, pages with a breadcrumb', () => {
+  it('hides the search and filter on Incoming requests, where the breadcrumb takes the bar', () => {
+    nav.pathname = '/incoming'
+    const { container } = render(<HeaderToolSearch />, { wrapper: withNuqsTestingAdapter() })
+    expect(container).toBeEmptyDOMElement()
+  })
+})
+
 describe('HeaderToolSearch, category filter', () => {
   it('sits beside the search, with a badge counting the categories on the board', () => {
     setup('?category=garden,kitchen')

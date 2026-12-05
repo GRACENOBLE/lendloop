@@ -2,6 +2,7 @@ import { cookies } from 'next/headers'
 import Link from 'next/link'
 import { Suspense } from 'react'
 import { AppSidebar } from '@/components/layout/AppSidebar'
+import { HeaderCrumbs } from '@/components/layout/HeaderCrumbs'
 import { AppScroll } from '@/components/layout/SmoothScroll'
 import { Button } from '@/components/ui/button'
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar'
@@ -21,11 +22,15 @@ export default async function DashboardLayout({ children }: { children: React.Re
       {/* Collapsed, the inset variant adds a left margin that widens the grey strip past
           the icon rail and pushes the icons off center; drop it so the strip is the rail. */}
       <SidebarInset className="flex min-h-0 min-w-0 flex-col overflow-hidden bg-background md:peer-data-[variant=inset]:rounded-2xl md:peer-data-[variant=inset]:shadow-none md:peer-data-[variant=inset]:peer-data-[state=collapsed]:ml-0">
-        {/* Three columns: the toggle, the search and filter centered in the middle (on
+        {/* Three columns: the toggle (and on some pages a breadcrumb), the search and filter centered in the middle (on
             phones it takes the room left over), and "List a tool" at the end. */}
         <header className="grid h-14 shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 bg-background px-4 md:grid-cols-[1fr_minmax(0,36rem)_1fr] md:rounded-t-2xl">
-          {/* Folds the sidebar to its icon rail on desktop, opens it as a sheet on phones. */}
-          <SidebarTrigger className="-ml-1 justify-self-start" />
+          {/* Folds the sidebar to its icon rail on desktop, opens it as a sheet on phones.
+              Beside it, on pages that have one, the breadcrumb (in place of the search). */}
+          <div className="flex min-w-0 items-center gap-2 justify-self-start">
+            <SidebarTrigger className="-ml-1" />
+            <HeaderCrumbs />
+          </div>
           {/* Searches and filters the board from any page. It reads the URL, so it needs Suspense. */}
           <Suspense fallback={<div className="h-9 w-full rounded-lg bg-muted" />}>
             <HeaderToolSearch />
