@@ -84,6 +84,7 @@ Write-Host "  Quickstart (all services in separate windows):" -ForegroundColor W
 Write-Host "    .\scripts\dev.ps1" -ForegroundColor Yellow
 Write-Host ""
 Write-Host "  Or start each service individually:" -ForegroundColor White
+Write-Host "    cd web; pnpm dev:convex       # Convex (first run asks you to log in or pick a project)" -ForegroundColor Blue
 Write-Host "    cd web; pnpm dev              # Next.js web -> http://localhost:3000" -ForegroundColor Yellow
 Write-Host ""
 Write-Host "  Edit your env files before starting:" -ForegroundColor White

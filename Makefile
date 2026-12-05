@@ -1,5 +1,5 @@
 .PHONY: setup dev \
-        dev-web \
+        dev-web dev-convex \
         test test-web test-e2e \
         build build-web \
         lint lint-web \
@@ -25,6 +25,9 @@ endif
 
 dev-web:
 	cd web && pnpm dev
+
+dev-convex:
+	cd web && pnpm dev:convex
 
 # ── Testing ────────────────────────────────────────────────────────────────────
 
