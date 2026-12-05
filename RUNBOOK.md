@@ -32,7 +32,8 @@ Operational guide for deploying and maintaining LendLoop in staging and producti
 
 Accounts:
 - **Convex**: a project per environment you deploy (see [Environments](#environments))
-- **Firebase**: a project with Authentication enabled
+- **Clerk**: one application, with a development instance and a production instance
+- **Firebase**: a project for push notifications (FCM) only, optional
 - **Vercel**: hosting for the web app
 - **Sentry**: error tracking (optional)
 
@@ -40,12 +41,12 @@ Accounts:
 
 ## Environments
 
-| Environment | Web | Convex | Firebase |
+| Environment | Web | Convex | Clerk |
 |---|---|---|---|
-| Local | `pnpm dev` | your personal dev deployment (`pnpm dev:convex`) | dev project |
-| Preview (PRs) | Vercel preview | preview deployment per branch, from a preview deploy key | dev project |
-| Staging | Vercel, `staging` branch | the **production** deployment of a separate `lendloop-staging` Convex project | dev or staging project |
-| Production | Vercel, `production` branch | the production deployment of the `lendloop` Convex project | production project |
+| Local | `pnpm dev` | your personal dev deployment (`pnpm dev:convex`) | development instance |
+| Preview (PRs) | Vercel preview | preview deployment per branch, from a preview deploy key | development instance |
+| Staging | Vercel, `staging` branch | the **production** deployment of a separate `lendloop-staging` Convex project | development instance |
+| Production | Vercel, `production` branch | the production deployment of the `lendloop` Convex project | production instance |
 
 Each Convex deployment has its own data, functions and environment variables. Keep staging in its own Convex project so production data is never touched by a staging deploy.
 
@@ -58,10 +59,9 @@ Each Convex deployment has its own data, functions and environment variables. Ke
 | Variable | Required | Description |
 |---|---|---|
 | `CONVEX_DEPLOY_KEY` | Yes | Convex deploy key for the target deployment (Convex dashboard → Project settings). Use a production key for Production/Staging and a preview key for Preview. |
-| `AUTH_SECRET` | Yes | `openssl rand -base64 32` |
-| `FIREBASE_PROJECT_ID` | Yes | Firebase project ID (server side, NextAuth sign-in check) |
-| `FIREBASE_SERVICE_ACCOUNT_JSON` | Yes | Firebase service account key, single-line JSON |
-| `NEXT_PUBLIC_FIREBASE_*` | Yes | Firebase web app config |
+| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | Yes | Clerk publishable key: `pk_live_…` in Production, `pk_test_…` elsewhere |
+| `CLERK_SECRET_KEY` | Yes | Clerk secret key: `sk_live_…` in Production, `sk_test_…` elsewhere. Server only. |
+| `NEXT_PUBLIC_FIREBASE_*` | No | Firebase web app config, for push notifications only |
 | `NEXT_PUBLIC_FIREBASE_VAPID_KEY` | No | Web push. Omit to disable. |
 | `NEXT_PUBLIC_SENTRY_DSN`, `SENTRY_ORG`, `SENTRY_PROJECT` | No | Error tracking and source maps |
 
@@ -71,7 +71,7 @@ Each Convex deployment has its own data, functions and environment variables. Ke
 
 | Variable | Required | Description |
 |---|---|---|
-| `FIREBASE_PROJECT_ID` | Yes | Convex only accepts Firebase ID tokens issued for this project |
+| `CLERK_JWT_ISSUER_DOMAIN` | Yes | Clerk Frontend API URL of the matching Clerk instance (`https://<app>.clerk.accounts.dev` for development, `https://clerk.<your-domain>` for production). Convex only accepts tokens from this issuer. |
 
 Set these on every deployment, including each preview deployment's defaults (dashboard → Project settings → Environment variables for preview deployments).
 
@@ -79,20 +79,19 @@ Set these on every deployment, including each preview deployment's defaults (das
 
 ## First-time production setup
 
-### 1. Create the Firebase project
+### 1. Set up Clerk production
 
-1. [Firebase Console](https://console.firebase.google.com) → Add project.
-2. **Authentication** → Sign-in methods → enable Google and/or Email/Password.
-3. Add a web app → copy its config into the `NEXT_PUBLIC_FIREBASE_*` variables.
-4. Add your production domain under **Authentication → Settings → Authorized domains**.
-5. Project settings → Service accounts → Generate new private key. Minify it with `jq -c . < key.json` and set it as `FIREBASE_SERVICE_ACCOUNT_JSON`.
+1. [Clerk Dashboard](https://dashboard.clerk.com) → the LendLoop application → create its **production instance** and add your domain. Add the DNS records Clerk lists and wait for them to verify.
+2. **Configure → Integrations → Convex**: activate it for the production instance (or create a JWT template named `convex`).
+3. Copy the production **Frontend API URL** (for `CLERK_JWT_ISSUER_DOMAIN`) and the `pk_live_…` / `sk_live_…` keys. To print them from the CLI: `pnpm dlx clerk@latest env pull --instance prod --print`; never write production keys to `.env.local`.
+4. Enable only the sign-in methods you use. Social providers need your own OAuth credentials in production.
 
 ### 2. Create the Convex projects
 
 1. In the [Convex dashboard](https://dashboard.convex.dev), create `lendloop` (production) and `lendloop-staging`.
-2. For each, set the Firebase project on the production deployment:
+2. For each, set the Clerk issuer on the production deployment. `lendloop` uses the Clerk production instance; `lendloop-staging` uses the development instance:
    ```bash
-   CONVEX_DEPLOY_KEY=<key> npx convex env set FIREBASE_PROJECT_ID <firebase-project-id>
+   CONVEX_DEPLOY_KEY=<key> npx convex env set CLERK_JWT_ISSUER_DOMAIN https://clerk.<your-domain>
    ```
 3. Generate a production deploy key for each project, plus a preview deploy key for `lendloop-staging` if you want PR previews.
 
@@ -113,15 +112,14 @@ Set these on every deployment, including each preview deployment's defaults (das
 ## Pre-launch checklist
 
 ### Configuration
-- [ ] `AUTH_SECRET` is a strong random value
 - [ ] Production `CONVEX_DEPLOY_KEY` belongs to the `lendloop` project, not staging
-- [ ] `FIREBASE_PROJECT_ID` is set on the production Convex deployment and matches the web app's Firebase project
-- [ ] `FIREBASE_SERVICE_ACCOUNT_JSON` is the production project's key, not a dev key
+- [ ] Production Vercel uses the Clerk `pk_live_…` / `sk_live_…` keys, not test keys
+- [ ] `CLERK_JWT_ISSUER_DOMAIN` on the production Convex deployment is the Clerk production Frontend API URL
 
 ### Data and auth
 - [ ] Every query and mutation that reads or writes user data checks the caller (`convex/lib/auth.ts`)
 - [ ] `files.getUrl` is acceptable for your files (any holder of a storage id can fetch its URL); add ownership checks otherwise
-- [ ] Firebase Authentication allows only the sign-in methods you use, and the production domain is authorised
+- [ ] Clerk production allows only the sign-in methods you use, and its domain DNS records are verified
 - [ ] You know how to take a backup: `npx convex export --include-file-storage` (see [Common operations](#common-operations))
 
 ### Observability

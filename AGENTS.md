@@ -6,7 +6,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
 
 # AGENTS.md
 
-LendLoop — a Next.js 16 + React 19 web app with a Convex backend, all TypeScript. Sign-in is Firebase Authentication.
+LendLoop — a Next.js 16 + React 19 web app with a Convex backend, all TypeScript. Sign-in is Clerk.
 
 The app lives at the repository root. Topic docs are in `docs/` (start with `docs/_index.md`; `docs/convex.md` covers the backend) and architecture decisions in `docs/adr/`.
 
@@ -16,13 +16,14 @@ Claude Code users: see `CLAUDE.md` for the feature workflow and subagents.
 
 ## Setup
 
-Prerequisites: Node.js 22+, pnpm, a Firebase project, a Convex account.
+Prerequisites: Node.js 22+, pnpm, a Clerk application, a Convex account.
 
 ```bash
 pnpm install
-cp .env.example .env.local          # fill in Firebase + AUTH_SECRET
+cp .env.example .env.local
+pnpm dlx clerk@latest link && pnpm dlx clerk@latest env pull   # Clerk keys → .env.local
 pnpm dev:convex                     # first run: log in and pick a project
-npx convex env set FIREBASE_PROJECT_ID <your-firebase-project-id>
+npx convex env set CLERK_JWT_ISSUER_DOMAIN <clerk-frontend-api-url>
 pnpm dev                            # separate terminal → http://localhost:3000
 ```
 

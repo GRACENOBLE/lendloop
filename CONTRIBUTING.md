@@ -84,7 +84,7 @@ Feature suggestions are welcome. Open an issue with:
 | Node.js | 22 | `node --version` |
 | pnpm | any | `pnpm --version` |
 
-You also need a Firebase project. A Convex account is optional: `CONVEX_AGENT_MODE=anonymous pnpm dev:convex` runs a local deployment without one.
+You also need access to the Clerk application. A Convex account is optional: `CONVEX_AGENT_MODE=anonymous pnpm dev:convex` runs a local deployment without one.
 
 ### First-time setup
 
@@ -98,11 +98,13 @@ Run the setup script once after cloning. It checks prerequisites, installs depen
 ./scripts/setup.ps1
 ```
 
-Then connect Convex and tell it your Firebase project:
+Then link Clerk, and connect Convex and tell it which Clerk instance to trust:
 
 ```bash
-pnpm dev:convex                                        # log in and pick a project on first run
-npx convex env set FIREBASE_PROJECT_ID <project-id>
+pnpm dlx clerk@latest auth login
+pnpm dlx clerk@latest link && pnpm dlx clerk@latest env pull   # Clerk keys → .env.local
+npx convex dev --once                                          # log in and pick a project (push fails until the next line)
+npx convex env set CLERK_JWT_ISSUER_DOMAIN <clerk-frontend-api-url>
 ```
 
 ### Starting the app

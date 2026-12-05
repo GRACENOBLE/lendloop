@@ -29,12 +29,12 @@ Next.js 16 has breaking changes from your training data. Before writing any Next
 - `tsconfig.json` — check path aliases before writing imports
 - `convex/schema.ts` — tables and indexes
 - `convex/lib/auth.ts` — caller identity helpers for Convex functions
-- `lib/convex/ConvexClientProvider.tsx` — Firebase → Convex auth on the client
+- `lib/convex/ConvexClientProvider.tsx` — Clerk → Convex auth on the client
 
 ## App Router conventions
 - Routes are `app/**/(page|layout|loading|error).tsx` files.
 - Default to Server Components — no `"use client"` unless you need `useState`, `useEffect`, event handlers, or browser APIs.
-- App data comes from Convex: `useQuery` / `useMutation` from `convex/react` in the smallest possible Client Component. Server Components render session data from `auth()` as a fallback (see `docs/data-fetching.md`).
+- App data comes from Convex: `useQuery` / `useMutation` from `convex/react` in the smallest possible Client Component. Server Components render Clerk's `currentUser()` as a fallback (see `docs/data-fetching.md`).
 - Co-locate route-specific components with the route file. Shared UI → `components/`, utilities → `lib/`, types → `types/`.
 
 ## Convex conventions

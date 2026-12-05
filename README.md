@@ -1,6 +1,6 @@
 # LendLoop
 
-A Next.js 16 web app with a [Convex](https://convex.dev) backend, written in TypeScript end to end. Sign-in uses Firebase Authentication.
+A Next.js 16 web app with a [Convex](https://convex.dev) backend, written in TypeScript end to end. Sign-in uses [Clerk](https://clerk.com).
 
 ## Table of Contents
 
@@ -20,14 +20,14 @@ A Next.js 16 web app with a [Convex](https://convex.dev) backend, written in Typ
 |---|---|
 | Web | Next.js 16 (App Router), React 19, TypeScript 5, Tailwind CSS 4, shadcn/ui |
 | Backend | Convex: database, queries and mutations, file storage, reactive updates |
-| Auth | Firebase Authentication (Google + email/password), bridged to NextAuth v5 for server sessions and to Convex as a custom JWT provider |
+| Auth | Clerk: prebuilt sign-in UI, sessions in Next.js, tokens verified by Convex |
 | Server-only API | tRPC v11 + React Query v5 |
 | Push notifications | Firebase Cloud Messaging; tokens stored in Convex |
 | Testing | Vitest + Testing Library, `convex-test`, Playwright |
 | Observability | Sentry |
 | Tooling | pnpm, ESLint, Renovate, GitHub Actions |
 
-Why Convex: see [ADR 0009](docs/adr/0009-convex-backend.md).
+Why Convex: see [ADR 0009](docs/adr/0009-convex-backend.md). Why Clerk: see [ADR 0011](docs/adr/0011-clerk-auth.md).
 
 ## Getting Started
 
@@ -37,7 +37,7 @@ Why Convex: see [ADR 0009](docs/adr/0009-convex-backend.md).
 |---|---|---|
 | [Node.js](https://nodejs.org/) | 22 | |
 | [pnpm](https://pnpm.io/installation) | any | `npm i -g pnpm` |
-| A [Firebase](https://console.firebase.google.com/) project | — | Authentication enabled (Google and/or email/password) |
+| A [Clerk](https://dashboard.clerk.com/) application | — | Its development instance is enough locally |
 | A [Convex](https://dashboard.convex.dev/) account | — | Optional for local work: an anonymous local deployment works without one |
 
 ### Quick start
@@ -50,14 +50,21 @@ cd lendloop
 ./scripts/setup.sh        # macOS / Linux
 .\scripts\setup.ps1       # Windows PowerShell
 
+# Link the Clerk application and write its keys to .env.local:
+pnpm dlx clerk@latest auth login
+pnpm dlx clerk@latest link
+pnpm dlx clerk@latest env pull
+
 # First run of Convex: log in and pick or create a project.
 # Writes CONVEX_DEPLOYMENT and NEXT_PUBLIC_CONVEX_URL to .env.local.
-pnpm dev:convex
-# Tell Convex which Firebase project issues your users' tokens:
-npx convex env set FIREBASE_PROJECT_ID <your-firebase-project-id>
-cd ..
+# The push fails until the next step is done.
+npx convex dev --once
 
-# Fill in the Firebase and AUTH_SECRET values in .env.local, then start Convex + Next.js:
+# In the Clerk Dashboard, activate the Convex integration, then tell Convex
+# which Clerk instance issues your users' tokens (its Frontend API URL):
+npx convex env set CLERK_JWT_ISSUER_DOMAIN https://<your-app>.clerk.accounts.dev
+
+# Then start Convex + Next.js together:
 ./scripts/dev.sh          # macOS / Linux
 .\scripts\dev.ps1         # Windows PowerShell
 ```
@@ -90,7 +97,7 @@ lendloop/
 │   ├── (auth)/                  # Login, register
 │   └── (dashboard)/             # Signed-in pages
 ├── components/                  # Shared UI (layout, data table, shadcn/ui)
-├── features/                    # Feature folders (auth, …)
+├── features/                    # Feature folders
 ├── lib/                         # Utilities, hooks, Convex and tRPC clients
 ├── server/                      # tRPC routers for server-only work
 ├── docs/                        # Topic docs (convex, data-fetching, auth, …) and adr/
@@ -105,9 +112,9 @@ lendloop/
 |---|---|---|
 | `NEXT_PUBLIC_CONVEX_URL` | Yes | Convex deployment URL. Written by `pnpm dev:convex`. |
 | `CONVEX_DEPLOYMENT` | Yes (dev) | Which deployment the Convex CLI targets. Written by `pnpm dev:convex`. |
-| `AUTH_SECRET` | Yes | NextAuth secret: `openssl rand -base64 32` |
-| `NEXT_PUBLIC_FIREBASE_*` | Yes | Firebase web app config |
-| `FIREBASE_PROJECT_ID` / `FIREBASE_SERVICE_ACCOUNT_JSON` | Yes | Firebase Admin, used by NextAuth to verify sign-ins |
+| `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` | Yes | Clerk publishable key. Written by `clerk env pull`. |
+| `CLERK_SECRET_KEY` | Yes | Clerk secret key, server only. Written by `clerk env pull`. |
+| `NEXT_PUBLIC_FIREBASE_*` | No | Firebase web app config, for push notifications only |
 | `NEXT_PUBLIC_FIREBASE_VAPID_KEY` | No | Web push. Omit to disable push notifications. |
 | `NEXT_PUBLIC_SENTRY_DSN` | No | Omit to disable error tracking |
 
@@ -115,7 +122,7 @@ Convex functions read their own environment variables, set with `npx convex env 
 
 | Variable | Required | Description |
 |---|---|---|
-| `FIREBASE_PROJECT_ID` | Yes | Convex accepts Firebase ID tokens issued for this project |
+| `CLERK_JWT_ISSUER_DOMAIN` | Yes | Clerk Frontend API URL. Convex accepts tokens from this issuer. |
 
 See [RUNBOOK.md](RUNBOOK.md) for production setup.
 

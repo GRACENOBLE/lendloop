@@ -89,5 +89,5 @@ echo -e "    ${BLUE}pnpm dev:convex${RESET}     # Convex (first run asks you to 
 echo -e "    ${YELLOW}pnpm dev${RESET}              # Next.js web → http://localhost:3000"
 echo ""
 echo -e "  ${BOLD}Edit your env files before starting:${RESET}"
-echo -e "    .env.local  — add Firebase client config, AUTH_SECRET, etc."
+echo -e "    .env.local  — Clerk keys: pnpm dlx clerk@latest link && pnpm dlx clerk@latest env pull"
 echo ""

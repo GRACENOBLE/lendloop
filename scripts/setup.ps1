@@ -88,5 +88,5 @@ Write-Host "    pnpm dev:convex       # Convex (first run asks you to log in or 
 Write-Host "    pnpm dev              # Next.js web -> http://localhost:3000" -ForegroundColor Yellow
 Write-Host ""
 Write-Host "  Edit your env files before starting:" -ForegroundColor White
-Write-Host "    .env.local  -- add Firebase client config, AUTH_SECRET, etc."
+Write-Host "    .env.local  -- Clerk keys: pnpm dlx clerk@latest link; pnpm dlx clerk@latest env pull"
 Write-Host ""
