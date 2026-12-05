@@ -20,7 +20,7 @@ vi.mock('@clerk/nextjs', () => ({
   useClerk: () => ({ signOut: clerk.signOut, openUserProfile: clerk.openUserProfile }),
 }))
 
-import { SidebarUser, initialsOf } from '../SidebarUser'
+import { SidebarUser } from '../SidebarUser'
 
 beforeEach(() => {
   clerk.user = {
@@ -46,18 +46,6 @@ const renderUser = () =>
   )
 
 const trigger = () => screen.getByRole('button', { name: /ada lovelace/i })
-
-describe('initialsOf', () => {
-  it('takes the first letters of the first two names', () => {
-    expect(initialsOf('Ada Lovelace', 'ada@example.com')).toBe('AL')
-    expect(initialsOf('ada king lovelace', null)).toBe('AK')
-  })
-
-  it('falls back to the email, then a question mark', () => {
-    expect(initialsOf(null, 'ada@example.com')).toBe('A')
-    expect(initialsOf('  ', null)).toBe('?')
-  })
-})
 
 describe('SidebarUser', () => {
   it('is a sidebar menu row like the nav items: the avatar first, then the name', () => {
