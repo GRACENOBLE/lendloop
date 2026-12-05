@@ -32,7 +32,7 @@ dev-convex:
 # ── Testing ────────────────────────────────────────────────────────────────────
 
 test-web:
-	cd web && pnpm test:run
+	cd web && pnpm test
 
 test-e2e:
 	cd web && pnpm test:e2e
