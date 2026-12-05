@@ -71,4 +71,14 @@ export default defineSchema({
     .index('by_tool_and_status', ['toolId', 'status'])
     .index('by_borrower', ['borrowerId'])
     .index('by_owner', ['ownerId']),
+
+  // A tool a signed-in user saved for later. At most one per user and tool.
+  bookmarks: defineTable({
+    userId: v.id('users'),
+    toolId: v.id('tools'),
+  })
+    // by_user lists a user's bookmarks in the order they were made;
+    // by_user_and_tool finds one bookmark.
+    .index('by_user', ['userId'])
+    .index('by_user_and_tool', ['userId', 'toolId']),
 })

@@ -76,7 +76,8 @@ function findTools(ctx: QueryCtx, { category, search }: ToolFilter, limit: numbe
   return q.order('desc').take(limit)
 }
 
-async function summarize(
+/** A tool as the signed-in views show it. Also used by `bookmarks.myBookmarks`. */
+export async function summarize(
   ctx: QueryCtx,
   tool: Doc<'tools'>,
   me: Id<'users'> | undefined,

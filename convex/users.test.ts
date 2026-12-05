@@ -79,4 +79,23 @@ describe('users', () => {
     expect(users.map((u) => u.clerkUserId)).toEqual(['user_bob'])
     expect(tokens.map((t) => t.token)).toEqual(['bob-token'])
   })
+
+  it("deleteMe removes the user's bookmarks", async () => {
+    const t = convexTest(schema, modules)
+    const asAlice = t.withIdentity(alice)
+    const asBob = t.withIdentity({ ...alice, subject: 'user_bob' })
+    const toolId = await asBob.mutation(api.tools.create, {
+      name: 'Cordless drill',
+      category: 'power_tools',
+      condition: 'good',
+      description: 'Two batteries included.',
+    })
+    await asAlice.mutation(api.bookmarks.add, { toolId })
+    await asBob.mutation(api.bookmarks.add, { toolId })
+
+    await asAlice.mutation(api.users.deleteMe, {})
+
+    expect(await t.run((ctx) => ctx.db.query('bookmarks').collect())).toHaveLength(1)
+    expect(await asBob.query(api.bookmarks.myBookmarkIds, {})).toEqual([toolId])
+  })
 })
