@@ -21,7 +21,7 @@ const steps = [
 
 const About = () => {
   return (
-    <section className="py-20 sm:py-24">
+    <section id="how-it-works" className="scroll-mt-14 border-t bg-muted/30 py-16 sm:py-20">
       <Container className="sm:px-8">
         <h2 className="text-center text-2xl font-semibold tracking-tight sm:text-3xl">How it works</h2>
         <ol className="mx-auto mt-12 grid max-w-5xl gap-10 sm:grid-cols-3">

@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react'
+import { withNuqsTestingAdapter } from 'nuqs/adapters/testing'
 import { describe, it, expect, vi } from 'vitest'
 import Home from '../app/page'
 
@@ -9,18 +10,39 @@ vi.mock('@clerk/nextjs', () => ({
   UserButton: () => null,
 }))
 
-vi.mock('convex/react', () => ({ useQuery: () => [] }))
+vi.mock('convex/react', async () => {
+  const { getFunctionName } = await import('convex/server')
+  return {
+    useQuery: (ref: Parameters<typeof getFunctionName>[0]) =>
+      getFunctionName(ref) === 'tools:publicCategoryCounts'
+        ? {
+            total: 0,
+            byCategory: { power_tools: 0, hand_tools: 0, garden: 0, kitchen: 0, camping: 0, cleaning: 0, other: 0 },
+          }
+        : [],
+  }
+})
+
+const renderHome = () => render(<Home />, { wrapper: withNuqsTestingAdapter() })
 
 describe('Home page', () => {
   it('renders without crashing', () => {
-    const { container } = render(<Home />)
+    const { container } = renderHome()
     expect(container.firstChild).toBeInTheDocument()
   })
 
-  it('shows the hero, the public feed and how it works', () => {
-    render(<Home />)
+  it('shows the hero with search, the public feed with categories, and how it works', () => {
+    renderHome()
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/borrow what you need/i)
-    expect(screen.getByRole('heading', { name: /available near you/i })).toBeInTheDocument()
+    expect(screen.getByRole('searchbox', { name: /search tools/i })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Categories' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Available now' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: /how it works/i })).toBeInTheDocument()
+  })
+
+  it('offers "Lend a tool" in the header', () => {
+    renderHome()
+    const lend = screen.getAllByRole('link', { name: /lend a tool/i })
+    expect(lend.map((link) => link.getAttribute('href'))).toContain('/listings/new')
   })
 })

@@ -1,50 +1,67 @@
 'use client'
 
-import { PackageOpen } from 'lucide-react'
+import { PackageOpen, SearchX } from 'lucide-react'
 import Link from 'next/link'
-import { parseAsStringLiteral, useQueryState } from 'nuqs'
 import { Button } from '@/components/ui/button'
 import { api } from '@/convex/_generated/api'
 import { useSignedInQuery } from '../hooks/useSignedInQuery'
-import { CATEGORIES, CATEGORY_LABELS } from '../labels'
-import { CategoryFilter } from './CategoryFilter'
+import { useToolFilters } from '../hooks/useToolFilters'
+import { CATEGORY_LABELS } from '../labels'
+import { CategoryNav } from './CategoryNav'
 import { EmptyState } from './EmptyState'
 import { ToolCard } from './ToolCard'
 import { ToolGrid, ToolGridSkeleton } from './ToolGrid'
+import { ToolSearch } from './ToolSearch'
 
-/** Every tool for signed-in neighbors, filtered by `?category=` in the URL. */
+/** Every tool for signed-in neighbors, filtered by `?category=` and `?q=` in the URL. */
 export function ToolBoard() {
-  // Unknown values in the URL parse to null, so they show every category.
-  const [category, setCategory] = useQueryState('category', parseAsStringLiteral(CATEGORIES))
-  const tools = useSignedInQuery(api.tools.list, category ? { category } : {})
+  const { category, search, args, setCategory, setSearch } = useToolFilters()
+  const tools = useSignedInQuery(api.tools.list, args)
+  const categoryLabel = category ? CATEGORY_LABELS[category] : null
 
   return (
-    <div className="space-y-8">
-      <CategoryFilter value={category} onChange={(next) => void setCategory(next)} />
-      {tools === undefined ? (
-        <ToolGridSkeleton />
-      ) : tools.length === 0 ? (
-        <EmptyState
-          icon={PackageOpen}
-          title={
-            category
-              ? `No ${CATEGORY_LABELS[category].toLowerCase()} tools yet.`
-              : 'No tools listed yet — be the first.'
-          }
-          description="Lend something you rarely use and help a neighbor out."
-          action={
-            <Button asChild>
-              <Link href="/listings/new">List a tool</Link>
-            </Button>
-          }
-        />
-      ) : (
-        <ToolGrid>
-          {tools.map((tool) => (
-            <ToolCard key={tool._id} tool={tool} availability={tool.availability} isMine={tool.isMine} />
-          ))}
-        </ToolGrid>
-      )}
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[14rem_minmax(0,1fr)] lg:items-start lg:gap-8">
+      <aside className="min-w-0 lg:sticky lg:top-6">
+        <CategoryNav value={category} onChange={(next) => void setCategory(next)} />
+      </aside>
+      <div className="min-w-0 space-y-6">
+        <ToolSearch />
+        {tools === undefined ? (
+          <ToolGridSkeleton />
+        ) : tools.length === 0 ? (
+          search ? (
+            <EmptyState
+              icon={SearchX}
+              title={`No tools match “${search}”${categoryLabel ? ` in ${categoryLabel.toLowerCase()}` : ''}.`}
+              description="Try another word, or list the tool yourself if you have one."
+              action={
+                <Button variant="outline" onClick={() => void setSearch('')}>
+                  Clear search
+                </Button>
+              }
+            />
+          ) : (
+            <EmptyState
+              icon={PackageOpen}
+              title={
+                categoryLabel ? `No ${categoryLabel.toLowerCase()} tools yet.` : 'No tools listed yet — be the first.'
+              }
+              description="Lend something you rarely use and help a neighbor out."
+              action={
+                <Button asChild>
+                  <Link href="/listings/new">List a tool</Link>
+                </Button>
+              }
+            />
+          )
+        ) : (
+          <ToolGrid>
+            {tools.map((tool) => (
+              <ToolCard key={tool._id} tool={tool} availability={tool.availability} isMine={tool.isMine} />
+            ))}
+          </ToolGrid>
+        )}
+      </div>
     </div>
   )
 }

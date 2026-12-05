@@ -1,9 +1,12 @@
+import { Suspense } from "react";
 import Container from "@/components/common/container";
 import About from "@/components/home/about";
 import Hero from "@/components/home/hero";
+import QuickLinks from "@/components/home/quick-links";
 import Footer from "@/components/layout/footer";
 import Header from "@/components/layout/header";
 import { PublicToolFeed } from "@/features/lending/components/PublicToolFeed";
+import { ToolGridSkeleton } from "@/features/lending/components/ToolGrid";
 
 const page = () => {
   return (
@@ -11,17 +14,12 @@ const page = () => {
       <Header />
       <main className="flex-1">
         <Hero />
-        <section id="available" className="scroll-mt-14 border-y bg-muted/30 py-16 sm:py-20">
-          <Container className="space-y-8 sm:px-8">
-            <div className="space-y-1">
-              <h2 className="text-2xl font-semibold tracking-tight">Available near you</h2>
-              <p className="text-muted-foreground">
-                What your neighbors are happy to lend. Sign in to see the details and ask to borrow.
-              </p>
-            </div>
-            <PublicToolFeed />
-          </Container>
-        </section>
+        <Container className="py-8 sm:px-8 sm:py-10">
+          {/* PublicToolFeed reads ?category= and ?q= from the URL. */}
+          <Suspense fallback={<ToolGridSkeleton dense />}>
+            <PublicToolFeed intro={<QuickLinks />} />
+          </Suspense>
+        </Container>
         <About />
       </main>
       <Footer />

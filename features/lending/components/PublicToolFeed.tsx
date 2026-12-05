@@ -1,46 +1,81 @@
 'use client'
 
 import { useQuery } from 'convex/react'
-import { PackageOpen } from 'lucide-react'
-import { useState } from 'react'
+import { PackageOpen, SearchX } from 'lucide-react'
+import { useId, type ReactNode } from 'react'
+import { Button } from '@/components/ui/button'
 import { api } from '@/convex/_generated/api'
-import type { ToolCategory } from '@/convex/tools'
+import { useToolFilters } from '../hooks/useToolFilters'
 import { CATEGORY_LABELS } from '../labels'
-import { CategoryFilter } from './CategoryFilter'
+import { CategoryNav } from './CategoryNav'
 import { EmptyState } from './EmptyState'
 import { ToolCard } from './ToolCard'
 import { ToolGrid, ToolGridSkeleton } from './ToolGrid'
 
+interface PublicToolFeedProps {
+  /** Shown above the results, e.g. quick links. */
+  intro?: ReactNode
+}
+
 /**
- * Available tools for anyone, signed in or not. Shows no owner details; each card
- * links to the tool's page, which asks signed-out visitors to sign in first.
+ * Available tools for anyone, signed in or not: categories with counts beside a photo grid,
+ * filtered by `?category=` and `?q=` in the URL. Shows no owner details; each card links to
+ * the tool's page, which asks signed-out visitors to sign in first.
  */
-export function PublicToolFeed() {
-  const [category, setCategory] = useState<ToolCategory | null>(null)
-  const tools = useQuery(api.tools.listPublic, category ? { category } : {})
+export function PublicToolFeed({ intro }: PublicToolFeedProps) {
+  const headingId = useId()
+  const { category, search, args, setCategory, setSearch } = useToolFilters()
+  const tools = useQuery(api.tools.listPublic, args)
+  const counts = useQuery(api.tools.publicCategoryCounts, {})
+  const categoryLabel = category ? CATEGORY_LABELS[category] : null
 
   return (
-    <div className="space-y-8">
-      <CategoryFilter value={category} onChange={setCategory} />
-      {tools === undefined ? (
-        <ToolGridSkeleton />
-      ) : tools.length === 0 ? (
-        <EmptyState
-          icon={PackageOpen}
-          title={
-            category
-              ? `No ${CATEGORY_LABELS[category].toLowerCase()} tools available right now.`
-              : 'No tools listed yet — be the first.'
-          }
-          description="Sign in to list something you rarely use."
-        />
-      ) : (
-        <ToolGrid>
-          {tools.map((tool) => (
-            <ToolCard key={tool._id} tool={tool} />
-          ))}
-        </ToolGrid>
-      )}
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[16rem_minmax(0,1fr)] lg:items-start lg:gap-8">
+      <aside className="min-w-0 lg:sticky lg:top-20">
+        <CategoryNav value={category} onChange={(next) => void setCategory(next)} counts={counts} />
+      </aside>
+      <div className="min-w-0 space-y-6">
+        {intro}
+        <section aria-labelledby={headingId} className="space-y-4">
+          <div className="flex items-center justify-between gap-4">
+            <h2 id={headingId} className="text-xl font-semibold tracking-tight">
+              {search ? `Results for “${search}”` : (categoryLabel ?? 'Available now')}
+            </h2>
+            {search && (
+              <Button variant="ghost" size="sm" onClick={() => void setSearch('')}>
+                Clear search
+              </Button>
+            )}
+          </div>
+          {tools === undefined ? (
+            <ToolGridSkeleton dense />
+          ) : tools.length === 0 ? (
+            search ? (
+              <EmptyState
+                icon={SearchX}
+                title={`No available tools match “${search}”${categoryLabel ? ` in ${categoryLabel.toLowerCase()}` : ''}.`}
+                description="Try another word, or check back once your neighbors list more."
+              />
+            ) : (
+              <EmptyState
+                icon={PackageOpen}
+                title={
+                  categoryLabel
+                    ? `No ${categoryLabel.toLowerCase()} tools available right now.`
+                    : 'No tools listed yet — be the first.'
+                }
+                description="Sign in to list something you rarely use."
+              />
+            )
+          ) : (
+            <ToolGrid dense>
+              {tools.map((tool) => (
+                <ToolCard key={tool._id} tool={tool} />
+              ))}
+            </ToolGrid>
+          )}
+        </section>
+      </div>
     </div>
   )
 }

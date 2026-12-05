@@ -3,39 +3,38 @@ import Link from 'next/link'
 import { Suspense } from 'react'
 import Container from '@/components/common/container'
 import { Button } from '@/components/ui/button'
+import { ToolSearch } from '@/features/lending/components/ToolSearch'
 
 const Hero = () => {
   return (
-    <section className="py-20 sm:py-28">
-      <Container className="flex flex-col items-center text-center sm:px-8">
-        <p className="rounded-full border px-3 py-1 text-xs font-medium text-muted-foreground">
-          Neighbors sharing tools
-        </p>
-        <h1 className="mt-6 max-w-3xl text-4xl font-semibold tracking-tight text-balance sm:text-6xl">
+    <section className="rounded-b-[2rem] bg-primary text-primary-foreground">
+      <Container className="flex flex-col items-center py-12 text-center sm:px-8 sm:py-16">
+        <h1 className="max-w-3xl text-3xl font-semibold tracking-tight text-balance sm:text-5xl">
           Borrow what you need. Lend what you don&apos;t.
         </h1>
-        <p className="mt-6 max-w-xl text-lg text-pretty text-muted-foreground">
-          LendLoop is a neighborhood tool-lending board: list the tools you rarely use, borrow the ones
-          you need for a weekend, and give them back when you&apos;re done.
+        <p className="mt-4 max-w-xl text-pretty text-primary-foreground/70">
+          A neighborhood tool-lending board: borrow the drill for a weekend, lend the ladder that
+          sits in your garage.
         </p>
-        <div className="mt-10 flex flex-wrap justify-center gap-3">
+        {/* ToolSearch reads ?q= from the URL, which needs a Suspense boundary. */}
+        <Suspense fallback={<div className="mt-8 h-[3.25rem] w-full max-w-2xl rounded-xl bg-background" />}>
+          <ToolSearch className="mt-8 max-w-2xl ring-0" />
+        </Suspense>
+        <div className="mt-6 flex flex-wrap justify-center gap-3">
           {/* <Show> reads the request when rendered on the server, so keep it inside Suspense. */}
           <Suspense>
             <Show when="signed-out">
               {/* Force the board: otherwise Clerk would return the visitor to this page. */}
               <SignInButton mode="redirect" forceRedirectUrl="/tools" signUpForceRedirectUrl="/tools">
-                <Button size="lg">Sign in to lend or borrow</Button>
+                <Button variant="secondary">Sign in to lend or borrow</Button>
               </SignInButton>
             </Show>
             <Show when="signed-in">
-              <Button asChild size="lg">
+              <Button asChild variant="secondary">
                 <Link href="/tools">Go to the board</Link>
               </Button>
             </Show>
           </Suspense>
-          <Button asChild size="lg" variant="ghost">
-            <a href="#available">See what&apos;s available</a>
-          </Button>
         </div>
       </Container>
     </section>

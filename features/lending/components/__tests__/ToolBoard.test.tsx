@@ -43,7 +43,7 @@ describe('ToolBoard', () => {
     mocks.query.mockReturnValue([])
     render(<ToolBoard />, { wrapper: withNuqsTestingAdapter({ searchParams: '?category=garden' }) })
     expect(mocks.query).toHaveBeenLastCalledWith('tools:list', { category: 'garden' })
-    expect(screen.getByRole('button', { name: 'Garden' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: /^garden/i })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('ignores an unknown category in the URL', () => {
@@ -58,12 +58,31 @@ describe('ToolBoard', () => {
     mocks.query.mockReturnValue([])
     render(<ToolBoard />, { wrapper: withNuqsTestingAdapter({ onUrlUpdate }) })
 
-    await user.click(screen.getByRole('button', { name: 'Kitchen' }))
+    await user.click(screen.getByRole('button', { name: /^kitchen/i }))
     expect(onUrlUpdate).toHaveBeenLastCalledWith(expect.objectContaining({ queryString: '?category=kitchen' }))
     expect(mocks.query).toHaveBeenLastCalledWith('tools:list', { category: 'kitchen' })
 
-    await user.click(screen.getByRole('button', { name: 'All' }))
+    await user.click(screen.getByRole('button', { name: /^all tools/i }))
     expect(onUrlUpdate).toHaveBeenLastCalledWith(expect.objectContaining({ queryString: '' }))
+  })
+
+  it('searches with ?q= alongside the category', () => {
+    mocks.query.mockReturnValue([])
+    render(<ToolBoard />, { wrapper: withNuqsTestingAdapter({ searchParams: '?category=garden&q=rake' }) })
+    expect(mocks.query).toHaveBeenLastCalledWith('tools:list', { category: 'garden', search: 'rake' })
+    expect(screen.getByRole('searchbox', { name: /search tools/i })).toHaveValue('rake')
+  })
+
+  it('says when nothing matches the search and can clear it', async () => {
+    const user = userEvent.setup()
+    const onUrlUpdate = vi.fn<(event: UrlUpdateEvent) => void>()
+    mocks.query.mockReturnValue([])
+    render(<ToolBoard />, { wrapper: withNuqsTestingAdapter({ searchParams: '?q=kayak', onUrlUpdate }) })
+    expect(screen.getByText(/no tools match “kayak”/i)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /clear search/i }))
+    expect(onUrlUpdate).toHaveBeenLastCalledWith(expect.objectContaining({ queryString: '' }))
+    expect(mocks.query).toHaveBeenLastCalledWith('tools:list', {})
   })
 
   it('invites the first listing when the board is empty', () => {

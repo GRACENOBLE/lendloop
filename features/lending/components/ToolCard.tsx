@@ -34,7 +34,7 @@ export function ToolCard({ tool, availability, isMine = false, children }: ToolC
           </Badge>
         )}
       </div>
-      <div className="flex flex-1 flex-col gap-3 p-4">
+      <div className="flex flex-1 flex-col gap-3 p-3 sm:p-4">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 space-y-0.5">
             <p className="truncate font-medium">{tool.name}</p>
