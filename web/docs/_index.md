@@ -6,7 +6,8 @@ The `docs` agent reads this index first to locate the right file.
 | Topic | File | Source files covered |
 |---|---|---|
 | App Router structure & route conventions | [routing.md](routing.md) | `app/layout.tsx`, `app/page.tsx`, `next.config.ts` |
-| Data fetching patterns | [data-fetching.md](data-fetching.md) | `app/page.tsx`, `app/layout.tsx`, `lib/trpc/server.ts`, `lib/trpc/client.tsx` |
+| Convex backend — schema, auth, functions, testing | [convex.md](convex.md) | `convex/`, `lib/convex/ConvexClientProvider.tsx` |
+| Data fetching patterns — Convex queries/mutations, session data, tRPC | [data-fetching.md](data-fetching.md) | `convex/users.ts`, `app/(dashboard)/dashboard/`, `lib/trpc/` |
 | tRPC v11 + React Query v5 — routers, context, client/server usage | [trpc.md](trpc.md) | `server/trpc.ts`, `server/routers/_app.ts`, `lib/trpc/client.tsx`, `lib/trpc/server.ts`, `app/providers.tsx` |
 | Styling with Tailwind CSS v4 | [styling.md](styling.md) | `app/globals.css`, `postcss.config.mjs` |
 | Component conventions | [components.md](components.md) | `app/` (all component files) |
