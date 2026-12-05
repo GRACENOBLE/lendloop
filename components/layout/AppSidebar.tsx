@@ -1,4 +1,4 @@
-import { DashboardSquare02Icon, GridViewIcon, InboxIcon, PackageIcon, SentIcon, Settings01Icon } from '@hugeicons/core-free-icons'
+import { Bookmark01Icon, DashboardSquare02Icon, GridViewIcon, InboxIcon, PackageIcon, SentIcon, Settings01Icon } from '@hugeicons/core-free-icons'
 import { Icon } from '@/components/common/Icon'
 import { Logo } from '@/components/common/Logo'
 import {
@@ -20,6 +20,7 @@ export const navItems = [
   { title: 'Board', url: '/tools', icon: GridViewIcon },
   { title: 'My listings', url: '/listings', icon: PackageIcon },
   { title: 'My requests', url: '/requests', icon: SentIcon },
+  { title: 'Bookmarks', url: '/bookmarks', icon: Bookmark01Icon },
   { title: 'Incoming requests', url: '/incoming', icon: InboxIcon },
   { title: 'Dashboard', url: '/dashboard', icon: DashboardSquare02Icon },
   { title: 'Settings', url: '/settings', icon: Settings01Icon },

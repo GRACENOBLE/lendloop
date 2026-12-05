@@ -7,6 +7,7 @@ const isProtectedRoute = createRouteMatcher([
   '/listings(.*)',
   '/requests(.*)',
   '/incoming(.*)',
+  '/bookmarks(.*)',
 ])
 
 // Signed-out visitors to protected pages are redirected to the sign-in page (/login)

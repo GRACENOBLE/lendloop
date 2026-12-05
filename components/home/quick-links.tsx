@@ -1,4 +1,4 @@
-import { HelpCircleIcon, PackageAddIcon, TaskDaily01Icon } from '@hugeicons/core-free-icons'
+import { Bookmark01Icon, HelpCircleIcon, PackageAddIcon, TaskDaily01Icon } from '@hugeicons/core-free-icons'
 import Link from 'next/link'
 import { Icon, type IconData } from '@/components/common/Icon'
 import HowItWorks from './how-it-works'
@@ -6,6 +6,7 @@ import HowItWorks from './how-it-works'
 const links: { href: string; label: string; icon: IconData }[] = [
   { href: '/listings/new', label: 'Lend a tool', icon: PackageAddIcon },
   { href: '/requests', label: 'My requests', icon: TaskDaily01Icon },
+  { href: '/bookmarks', label: 'My bookmarks', icon: Bookmark01Icon },
 ]
 
 const chip =

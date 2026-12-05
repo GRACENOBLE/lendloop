@@ -28,7 +28,7 @@ test.describe('lending pages require sign-in', () => {
     await expectSignInReturningTo(page, '/tools?category=garden')
   })
 
-  for (const path of ['/listings', '/listings/new', '/requests', '/incoming']) {
+  for (const path of ['/listings', '/listings/new', '/requests', '/incoming', '/bookmarks']) {
     test(`${path} redirects to /login`, async ({ page }) => {
       await page.goto(path)
       await expectSignInReturningTo(page, path)
@@ -43,5 +43,24 @@ test.describe('public home page', () => {
     await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible()
     await expect(page.getByRole('searchbox', { name: /search tools/i })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Available now' })).toBeVisible()
+  })
+
+  test("bookmarking while signed out asks for sign-in, then returns to the tool's page to bookmark it", async ({
+    page,
+  }) => {
+    await page.goto('/')
+    const firstCard = page.locator('a[href^="/tools/"]').first()
+    // The feed comes from the Convex deployment; with no tools listed there is nothing to bookmark.
+    const hasTools = await firstCard
+      .waitFor({ timeout: 15_000 })
+      .then(() => true)
+      .catch(() => false)
+    test.skip(!hasTools, 'no tools in the feed')
+
+    const toolPath = await firstCard.getAttribute('href')
+    const toolName = (await firstCard.innerText()).split('\n')[0].trim()
+    await page.getByRole('button', { name: `Bookmark ${toolName}` }).click()
+
+    await expectSignInReturningTo(page, `${toolPath}?bookmark=1`)
   })
 })

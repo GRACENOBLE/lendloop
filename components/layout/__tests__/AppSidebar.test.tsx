@@ -10,6 +10,7 @@ describe('AppSidebar navItems', () => {
       ['Board', '/tools'],
       ['My listings', '/listings'],
       ['My requests', '/requests'],
+      ['Bookmarks', '/bookmarks'],
       ['Incoming requests', '/incoming'],
       ['Dashboard', '/dashboard'],
       ['Settings', '/settings'],
