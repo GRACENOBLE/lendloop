@@ -1,23 +1,22 @@
 # Deployment Runbook
 
-Operational guide for deploying and maintaining LendLoop in staging and production.
+Operational guide for deploying and maintaining LendLoop in staging and production. LendLoop is one Next.js app (hosted on Vercel) plus a Convex backend; both ship from the same commit.
 
 ---
 
 ## Table of Contents
 
 - [Prerequisites](#prerequisites)
+- [Environments](#environments)
 - [Environment variables](#environment-variables)
 - [First-time production setup](#first-time-production-setup)
 - [Pre-launch checklist](#pre-launch-checklist)
 - [Triggering a deploy](#triggering-a-deploy)
-- [Deploying the backend](#deploying-the-backend)
-- [Deploying the web app](#deploying-the-web-app)
-- [Deploying the mobile app](#deploying-the-mobile-app)
-- [Database migrations](#database-migrations)
+- [Deploying](#deploying)
+- [Schema changes](#schema-changes)
 - [Secrets management](#secrets-management)
 - [Rollback procedures](#rollback-procedures)
-- [Monitoring and alerting](#monitoring-and-alerting)
+- [Monitoring](#monitoring)
 - [Common operations](#common-operations)
 
 ---
@@ -26,139 +25,114 @@ Operational guide for deploying and maintaining LendLoop in staging and producti
 
 | Tool | Purpose | Min version |
 |---|---|---|
-| Docker | Local Postgres + Prometheus/Grafana | 24 |
-| Go | Build the backend binary | 1.26 |
-| Node.js | Build the web app | 22 |
-| pnpm | Web package manager | any |
+| Node.js | Build the web app, run the Convex CLI | 22 |
+| pnpm | Package manager | any |
 | `gh` CLI | GitHub operations | 2 |
-| `psql` | Database access / inspection | any |
+| Vercel CLI (optional) | Manual deploys, env management | any |
 
-Production accounts required:
-- **Google Firebase** project with Authentication enabled
-- **Cloudflare R2** bucket (if file storage is used)
-- **Sentry** project for error tracking (optional)
-- **Mailjet** account for transactional email (optional)
-- A PostgreSQL host: [Supabase](https://supabase.com), [Neon](https://neon.tech), [AWS RDS](https://aws.amazon.com/rds/), or [Railway](https://railway.app)
-- A Redis host: [Upstash](https://upstash.com), [Redis Cloud](https://redis.com/redis-enterprise-cloud/), or [Railway](https://railway.app)
+Accounts:
+- **Convex**: a project per environment you deploy (see [Environments](#environments))
+- **Firebase**: a project with Authentication enabled
+- **Vercel**: hosting for the web app
+- **Sentry**: error tracking (optional)
+
+---
+
+## Environments
+
+| Environment | Web | Convex | Firebase |
+|---|---|---|---|
+| Local | `pnpm dev` | your personal dev deployment (`pnpm dev:convex`) | dev project |
+| Preview (PRs) | Vercel preview | preview deployment per branch, from a preview deploy key | dev project |
+| Staging | Vercel, `staging` branch | the **production** deployment of a separate `lendloop-staging` Convex project | dev or staging project |
+| Production | Vercel, `production` branch | the production deployment of the `lendloop` Convex project | production project |
+
+Each Convex deployment has its own data, functions and environment variables. Keep staging in its own Convex project so production data is never touched by a staging deploy.
 
 ---
 
 ## Environment variables
 
-### Backend (`backend/.env` → production secrets manager)
+### Web (Vercel → Settings → Environment Variables)
 
 | Variable | Required | Description |
 |---|---|---|
-| `PORT` | Yes | HTTP server port (default `8080`) |
-| `ENV` | Yes | `local` / `staging` / `production` |
-| `BLUEPRINT_DB_HOST` | Yes | PostgreSQL host |
-| `BLUEPRINT_DB_PORT` | Yes | PostgreSQL port (default `5432`) |
-| `BLUEPRINT_DB_DATABASE` | Yes | Database name |
-| `BLUEPRINT_DB_USERNAME` | Yes | Database user |
-| `BLUEPRINT_DB_PASSWORD` | Yes | Database password |
-| `BLUEPRINT_DB_SSLMODE` | Yes | `disable` (local) / `require` (production) |
-| `FIREBASE_PROJECT_ID` | Yes | Firebase project ID |
-| `FIREBASE_SERVICE_ACCOUNT_JSON` | Yes | Service account key (single-line JSON) |
-| `REDIS_URL` | No | Redis connection URL — omit to disable cache/queues |
-| `CORS_ALLOWED_ORIGINS` | Yes | Comma-separated list, e.g. `https://app.example.com` |
-| `SENTRY_DSN` | No | Sentry DSN — omit to disable |
-| `RATE_LIMIT_RPS` | No | Requests/sec per IP (default: disabled) |
-| `MAILJET_API_KEY` | No | Mailjet API key — omit to disable email |
-| `R2_ACCOUNT_ID` | No | Cloudflare R2 account ID — omit to disable storage |
-
-### Web (`web/.env.local` → Vercel environment variables)
-
-| Variable | Required | Description |
-|---|---|---|
+| `CONVEX_DEPLOY_KEY` | Yes | Convex deploy key for the target deployment (Convex dashboard → Project settings). Use a production key for Production/Staging and a preview key for Preview. |
 | `AUTH_SECRET` | Yes | `openssl rand -base64 32` |
-| `FIREBASE_PROJECT_ID` | Yes | Same project as backend |
-| `FIREBASE_SERVICE_ACCOUNT_JSON` | Yes | Same service account as backend |
-| `NEXT_PUBLIC_FIREBASE_API_KEY` | Yes | Firebase client config |
-| `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN` | Yes | Firebase client config |
-| `NEXT_PUBLIC_FIREBASE_PROJECT_ID` | Yes | Firebase client config |
-| `BACKEND_URL` | Yes | Go backend URL (server-side only) |
-| `NEXT_PUBLIC_BACKEND_URL` | Yes | Go backend URL (client-side) |
-| `NEXT_PUBLIC_SENTRY_DSN` | No | Sentry DSN |
+| `FIREBASE_PROJECT_ID` | Yes | Firebase project ID (server side, NextAuth sign-in check) |
+| `FIREBASE_SERVICE_ACCOUNT_JSON` | Yes | Firebase service account key, single-line JSON |
+| `NEXT_PUBLIC_FIREBASE_*` | Yes | Firebase web app config |
+| `NEXT_PUBLIC_FIREBASE_VAPID_KEY` | No | Web push. Omit to disable. |
+| `NEXT_PUBLIC_SENTRY_DSN`, `SENTRY_ORG`, `SENTRY_PROJECT` | No | Error tracking and source maps |
+
+`NEXT_PUBLIC_CONVEX_URL` is **not** set in Vercel: `convex deploy --cmd` provides it to the build.
+
+### Convex (`npx convex env set`, or the dashboard → Settings → Environment Variables)
+
+| Variable | Required | Description |
+|---|---|---|
+| `FIREBASE_PROJECT_ID` | Yes | Convex only accepts Firebase ID tokens issued for this project |
+
+Set these on every deployment, including each preview deployment's defaults (dashboard → Project settings → Environment variables for preview deployments).
 
 ---
 
 ## First-time production setup
 
-### 1. Provision infrastructure
+### 1. Create the Firebase project
 
-```bash
-# PostgreSQL — example using Supabase CLI
-supabase init && supabase start   # local reference
-# For production: create a Supabase project at supabase.com
+1. [Firebase Console](https://console.firebase.google.com) → Add project.
+2. **Authentication** → Sign-in methods → enable Google and/or Email/Password.
+3. Add a web app → copy its config into the `NEXT_PUBLIC_FIREBASE_*` variables.
+4. Add your production domain under **Authentication → Settings → Authorized domains**.
+5. Project settings → Service accounts → Generate new private key. Minify it with `jq -c . < key.json` and set it as `FIREBASE_SERVICE_ACCOUNT_JSON`.
 
-# Redis — example using Upstash
-# Create a database at upstash.com → copy the Redis URL
-```
+### 2. Create the Convex projects
 
-### 2. Create Firebase project
+1. In the [Convex dashboard](https://dashboard.convex.dev), create `lendloop` (production) and `lendloop-staging`.
+2. For each, set the Firebase project on the production deployment:
+   ```bash
+   CONVEX_DEPLOY_KEY=<key> npx convex env set FIREBASE_PROJECT_ID <firebase-project-id>
+   ```
+3. Generate a production deploy key for each project, plus a preview deploy key for `lendloop-staging` if you want PR previews.
 
-1. Go to [Firebase Console](https://console.firebase.google.com) → Add project.
-2. Enable **Authentication** → Sign-in methods → Google + Email/Password.
-3. Add an Android app: package `com.lendloop.app` → download `google-services.json`.
-4. Add a web app → copy the client config into `web/.env.local`.
-5. Project settings → Service accounts → Generate new private key → download JSON.
-6. Minify to a single line: `jq -c . < service-account.json` → set as `FIREBASE_SERVICE_ACCOUNT_JSON`.
+### 3. Create the Vercel project
 
-### 3. Apply database migrations
-
-```bash
-# Point to production DB
-export BLUEPRINT_DB_HOST=<prod-host>
-export BLUEPRINT_DB_USERNAME=<prod-user>
-export BLUEPRINT_DB_PASSWORD=<prod-password>
-export BLUEPRINT_DB_DATABASE=<prod-db>
-export BLUEPRINT_DB_SSLMODE=require
-
-cd backend && make migrate-up
-```
-
-### 4. Deploy backend (first time)
-
-See [Deploying the backend](#deploying-the-backend).
+1. Import the repo. Set **Root Directory** to `web`.
+2. Set **Build Command** to:
+   ```bash
+   npx convex deploy --cmd 'pnpm build'
+   ```
+   This builds Next.js with the deployment's URL in `NEXT_PUBLIC_CONVEX_URL`, then pushes Convex functions, indexes and schema. If any step fails, nothing is pushed to Convex.
+3. **Settings → Git**: set the Production Branch to `production`.
+4. Add the [environment variables](#web-vercel--settings--environment-variables), scoping `CONVEX_DEPLOY_KEY` per environment: Production → `lendloop` production key; Preview for branch `staging` → `lendloop-staging` production key; other Previews → preview key.
+5. Add your domain.
 
 ---
 
 ## Pre-launch checklist
 
-Run through this before going live with any project based on this template.
-
 ### Configuration
-- [ ] `ENV` is set to `production` — enables JSON logging and disables `/debug/pprof` and `/admin/queues`
-- [ ] `AUTH_SECRET` is a strong random value: `openssl rand -base64 32`
-- [ ] `CORS_ALLOWED_ORIGINS` lists your exact domain(s) — never `*` in production
-- [ ] `BLUEPRINT_DB_SSLMODE` is `require`
-- [ ] `RATE_LIMIT_RPS` is configured to a sensible value for your expected traffic
+- [ ] `AUTH_SECRET` is a strong random value
+- [ ] Production `CONVEX_DEPLOY_KEY` belongs to the `lendloop` project, not staging
+- [ ] `FIREBASE_PROJECT_ID` is set on the production Convex deployment and matches the web app's Firebase project
+- [ ] `FIREBASE_SERVICE_ACCOUNT_JSON` is the production project's key, not a dev key
 
-### Infrastructure
-- [ ] Database backups are enabled on your PostgreSQL host (Supabase, Neon, and RDS all have this in their dashboard — turn it on)
-- [ ] Run `make migrate-up` against the production database before the first deploy, and on every subsequent deploy that includes migrations
-- [ ] If using R2 file uploads, CORS rules on the R2 bucket allow requests from your web domain
-
-### Firebase
-- [ ] Firebase Authentication is enabled with only the sign-in methods your app uses
-- [ ] Firebase security rules are reviewed (default rules may be too permissive)
-- [ ] `FIREBASE_SERVICE_ACCOUNT_JSON` in production is the production project's key, not a dev key
+### Data and auth
+- [ ] Every query and mutation that reads or writes user data checks the caller (`convex/lib/auth.ts`)
+- [ ] `files.getUrl` is acceptable for your files (any holder of a storage id can fetch its URL); add ownership checks otherwise
+- [ ] Firebase Authentication allows only the sign-in methods you use, and the production domain is authorised
+- [ ] You know how to take a backup: `npx convex export --include-file-storage` (see [Common operations](#common-operations))
 
 ### Observability
-- [ ] `SENTRY_DSN` (backend) and `NEXT_PUBLIC_SENTRY_DSN` (web) are set — you want errors reported from day one
-- [ ] The `/health` endpoint returns `200` after deploying (confirms DB connectivity)
-- [ ] Grafana is accessible and the **Backend Overview** dashboard shows live data (`http://<host>:3001`)
-
-### Mobile (if shipping Android)
-- [ ] `google-services.json` in the release build points to the production Firebase project
-- [ ] Release APK/AAB is signed with the production keystore (not the debug keystore)
-- [ ] Staged rollout is configured in Google Play Console before full release
+- [ ] `NEXT_PUBLIC_SENTRY_DSN` is set, so errors are reported from day one
+- [ ] You can see function logs: Convex dashboard → Logs, or `npx convex logs`
 
 ---
 
 ## Triggering a deploy
 
-This template uses two branches as deploy triggers, kept separate from `main`:
+LendLoop uses two branches as deploy triggers, kept separate from `main`:
 
 | Branch | Advances | Trigger |
 |---|---|---|
@@ -187,7 +161,7 @@ To set it up:
 2. Add it as a repository secret named `SYNC_STAGING_PAT` (**Settings → Secrets and variables → Actions → New repository secret**).
 3. If `staging` is a protected branch, make sure the PAT's account is allowed to bypass (or is exempt from) those protection rules, otherwise the force-push will still be rejected.
 
-The commit identity used for the sync (`git config user.name`/`user.email`) is resolved from `github.actor` — whoever triggered the workflow (typically whoever merged the PR) — not hardcoded, so this works the same for any fork of this template.
+The commit identity used for the sync (`git config user.name`/`user.email`) is resolved from `github.actor` — whoever triggered the workflow (typically whoever merged the PR) — not hardcoded, so it works the same in any fork.
 
 ### Production (manual)
 
@@ -214,146 +188,42 @@ CONFIRM=yes make deploy-prod
 
 If the rebase hits conflicts, the script leaves the branch mid-rebase and prints next steps — resolve the conflicts, then run `git rebase --continue` followed by `git push --force-with-lease origin production`, or `git rebase --abort` to back out. The original branch is restored automatically on both success and abort.
 
-`make deploy-prod` only advances the branch — it does not run database migrations or build anything. Apply pending migrations against production **before** running it; see [Database migrations](#database-migrations).
+`make deploy-prod` only advances the branch. The hosting platform then builds the web app and deploys Convex functions and schema together; see [Deploying](#deploying).
 
 ---
 
-## Deploying the backend
+## Deploying
 
-The backend compiles to a single binary. Choose one deployment model:
+### Web + Convex (Vercel)
 
-### Option A — Docker (recommended)
+A push to `staging` or `production` makes Vercel run the build command from [step 3](#3-create-the-vercel-project), which deploys Convex and builds the web app from the same commit. Nothing else is needed.
 
-```dockerfile
-FROM golang:1.26-alpine AS build
-WORKDIR /app
-COPY . .
-RUN go build -o /server ./cmd/api
-
-FROM alpine:3.21
-COPY --from=build /server /server
-EXPOSE 8080
-CMD ["/server"]
-```
-
-```bash
-docker build -t fullstack-backend:latest .
-docker push <registry>/fullstack-backend:latest
-# Deploy image to Railway, Fly.io, Cloud Run, ECS, etc.
-```
-
-### Option B — Binary on a VM
-
-```bash
-cd backend
-GOOS=linux GOARCH=amd64 go build -o server-linux ./cmd/api
-scp server-linux user@host:/opt/app/server
-ssh user@host "systemctl restart app"
-```
-
-### Environment injection
-
-Inject all backend environment variables as process environment (not a `.env` file) in production. Most PaaS platforms have a secrets/env UI. For self-hosted, use systemd `EnvironmentFile` or a secrets manager (AWS SSM, Doppler, 1Password Secrets Automation).
-
----
-
-## Deploying the web app
-
-### Vercel (recommended)
-
-```bash
-# Install Vercel CLI once
-pnpm add -g vercel
-
-cd web
-vercel --prod
-```
-
-Set all environment variables in the Vercel dashboard under **Settings → Environment Variables**. Variables prefixed `NEXT_PUBLIC_` are embedded at build time.
-
-### Self-hosted (Docker / Railway)
+To deploy by hand from your machine:
 
 ```bash
 cd web
-pnpm build          # outputs .next/
-# Use the official Next.js Docker image or a Dockerfile with `next start`
+CONVEX_DEPLOY_KEY=<key> npx convex deploy --cmd 'pnpm build'   # Convex + a local build
+vercel --prod                                                  # or let the Git push do it
 ```
 
-The `BACKEND_URL` must be the internal URL of the backend container (e.g. `http://backend:8080`) when both run in the same Docker network.
+`npx convex deploy` alone (with `CONVEX_DEPLOY_KEY` set) pushes only the backend, e.g. to fix a function without a web deploy.
+
+### Self-hosted web app
+
+Any Node host works. Run `npx convex deploy --cmd 'pnpm build'` with the deploy key in CI, then `pnpm start`. `NEXT_PUBLIC_CONVEX_URL` must be present at build time, because Next.js inlines it.
 
 ---
 
-## Deploying the mobile app
+## Schema changes
 
-### Debug APK (internal testing)
+There are no migration files. `convex/schema.ts` is the schema, and `convex deploy` applies it.
 
-```bash
-cd mobile
-./gradlew assembleDebug
-# Output: app/build/outputs/apk/debug/app-debug.apk
-```
-
-### Release APK / AAB (Google Play)
-
-1. Generate a signing keystore (once):
-   ```bash
-   keytool -genkey -v -keystore release.jks -alias release -keyalg RSA -keysize 2048 -validity 10000
-   ```
-2. Add signing config to `mobile/app/build.gradle.kts` (do not commit the keystore).
-3. Build signed release bundle:
-   ```bash
-   cd mobile
-   ./gradlew bundleRelease
-   # Output: app/build/outputs/bundle/release/app-release.aab
-   ```
-4. Upload the `.aab` to [Google Play Console](https://play.google.com/console).
-
-### CI signing (GitHub Actions)
-
-Store the keystore as a base64 secret:
-```bash
-base64 -w 0 release.jks > release.jks.b64
-# Add content as GitHub secret KEYSTORE_BASE64
-```
-
-In the workflow:
-```yaml
-- name: Decode keystore
-  run: echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > mobile/app/release.jks
-```
-
----
-
-## Database migrations
-
-**Rule: always apply migrations before deploying a new backend version.**
-
-```bash
-# Check pending migrations
-cd backend && make migrate-status
-
-# Apply all pending migrations
-cd backend && make migrate-up
-
-# Apply only the next migration (safer for large schemas)
-cd backend && make migrate-up-one
-
-# Roll back the last migration
-cd backend && make migrate-down
-
-# View current version
-cd backend && make migrate-version
-```
-
-**Never edit or delete an applied migration.** If a migration was applied incorrectly, add a new migration to correct it.
-
-### Zero-downtime migrations
-
-For tables with millions of rows, prefer:
-1. Additive changes first (add nullable column, add index `CONCURRENTLY`).
-2. Deploy code that handles both old and new schema.
-3. Backfill data in batches.
-4. Add `NOT NULL` constraint in a separate migration after backfill.
+- **Additive changes** (new tables, new optional fields, new indexes) deploy directly. Large new indexes backfill before the deploy completes.
+- **Breaking changes** (making a field required, changing a type, removing a field still in use) are rejected if existing documents don't match. Ship them in steps:
+  1. Deploy the schema with the field optional (or both shapes allowed with `v.union`).
+  2. Backfill existing documents with an internal mutation, run in batches: `npx convex run migrations:backfillX`.
+  3. Deploy the tightened schema.
+- Deploy code that tolerates both shapes before the data changes. Convex deploys and Vercel deploys from one build, but old browser tabs keep running the previous client until reload.
 
 ---
 
@@ -361,126 +231,60 @@ For tables with millions of rows, prefer:
 
 ### Local development
 
-Copy `.env.example` to `.env` (backend) and `.env.local` (web). Never commit either file.
-
-```bash
-cp backend/.env.example backend/.env
-cp web/.env.example web/.env.local
-```
+`web/.env.local` (copied from `web/.env.example`) holds Next.js variables. Never commit it. Convex variables for your dev deployment are set with `npx convex env set`.
 
 ### Staging / production
 
-| Platform | Recommended approach |
+| Where | Holds |
 |---|---|
-| Vercel | Environment Variables UI → mark secrets as "Production" only |
-| Railway | Variables tab per service |
-| Fly.io | `fly secrets set KEY=value` |
-| AWS | SSM Parameter Store + IAM role |
-| Self-hosted | Doppler, 1Password Secrets, or `systemd EnvironmentFile` |
+| Vercel → Environment Variables | Web variables and `CONVEX_DEPLOY_KEY`, per environment |
+| Convex dashboard → Environment Variables | Variables read by Convex functions, per deployment |
 
 **Rotation procedure:**
-1. Generate new secret value.
-2. Add new value to secrets manager.
-3. Redeploy the service (picks up new value from environment).
+1. Generate the new value (new deploy key, service account key, etc.).
+2. Set it in Vercel or Convex.
+3. Redeploy so the new value is used (Convex env changes apply to functions immediately; Vercel needs a redeploy).
 4. Revoke the old value.
 
 ---
 
 ## Rollback procedures
 
-### Backend rollback
+### Web
+Vercel → **Deployments** → previous successful deployment → **Promote to Production** (or **Instant Rollback**).
+
+### Convex
+Convex keeps no deploy history to switch back to. Roll back by deploying the previous commit's functions:
 
 ```bash
-# Redeploy the previous image tag
-docker pull <registry>/fullstack-backend:<previous-tag>
-# Update the deployment to point to the previous tag
+git checkout <previous-good-sha> -- web/convex
+cd web && CONVEX_DEPLOY_KEY=<prod-key> npx convex deploy
+git checkout HEAD -- convex   # restore your working tree
 ```
 
-If the new version introduced a migration that needs to be undone:
-```bash
-cd backend && make migrate-down   # rolls back last applied migration
-# Then redeploy previous binary
-```
-
-### Web rollback
-
-On Vercel: **Deployments** tab → select the previous successful deployment → **Promote to Production**.
-
-On self-hosted: redeploy the previous Docker image or binary.
-
-### Mobile rollback
-
-Mobile apps cannot be forced-rollback for users who have already updated. Options:
-- Use a **feature flag** to disable the problematic feature remotely.
-- Release a hotfix version to the Play Store (fastest path: ~1-2 hrs for expedited review).
-- Halt the staged rollout in Google Play Console before it reaches 100%.
+Or revert the commit on `main` and run `make deploy-prod`, which redeploys both web and Convex. Data written by the bad version stays; fix it with an internal mutation if needed. A rolled-back schema must still match the data, so a deploy that introduced new required fields can't be undone without first relaxing them.
 
 ---
 
-## Monitoring and alerting
+## Monitoring
 
-### Prometheus + Grafana (local / self-hosted)
-
-```bash
-cd backend && make docker-run   # starts Postgres + Prometheus + Grafana
-```
-
-- Prometheus: `http://localhost:9090`
-- Grafana: `http://localhost:3001` (default credentials: `admin` / `admin`, override with `GRAFANA_ADMIN_USER` / `GRAFANA_ADMIN_PASSWORD`)
-- Metrics endpoint: `http://localhost:8080/metrics` (restricted to loopback/private IPs in production)
-
-### Sentry error tracking
-
-Set `SENTRY_DSN` (backend) and `NEXT_PUBLIC_SENTRY_DSN` (web). Errors are captured automatically; the backend uses the Gin middleware, the web uses the Next.js Sentry plugin.
-
-### pprof profiling
-
-Available at `/debug/pprof/` — always restricted to loopback and RFC 1918 addresses:
-
-```bash
-# CPU profile (30 s)
-go tool pprof http://localhost:8080/debug/pprof/profile
-
-# Heap snapshot
-go tool pprof http://localhost:8080/debug/pprof/heap
-
-# Goroutine dump
-curl http://localhost:8080/debug/pprof/goroutine?debug=1
-```
+- **Function logs and errors:** Convex dashboard → Logs, or `npx convex logs` (add `--prod` for production)
+- **Function health and usage:** Convex dashboard → Health / Usage
+- **Web errors:** Sentry via `NEXT_PUBLIC_SENTRY_DSN` (Next.js Sentry plugin)
+- **Web runtime logs:** Vercel → Logs
 
 ---
 
 ## Common operations
 
-### Restart the backend
-
 ```bash
-# Docker / Railway / Fly.io
-docker restart <container>
-# or trigger a redeploy in the platform UI
+cd web
+npx convex dashboard               # open the dashboard for the current deployment
+npx convex logs --prod             # stream production function logs
+npx convex run users:me --prod     # call a function (runs with no user identity)
+npx convex env list --prod         # list production env vars
+npx convex export --prod --include-file-storage --path backup.zip   # export all data and files
+npx convex import --prod --replace-all backup.zip                   # restore, replacing everything
 ```
 
-### Access the production database
-
-```bash
-psql "postgresql://<user>:<password>@<host>:5432/<database>?sslmode=require"
-```
-
-### Inspect job queues (Asynq)
-
-In debug mode, the Asynqmon UI is at `http://localhost:8080/admin/queues`. For production, either:
-- Run the backend locally pointed at the production Redis URL, or
-- Use the [Asynq CLI](https://github.com/hibiken/asynq): `asynq dash --uri=<redis-url>`
-
-### Clear Redis cache
-
-```bash
-redis-cli -u <REDIS_URL> FLUSHDB   # clears the current database only
-```
-
-### Scale the backend horizontally
-
-The backend is stateless — multiple instances can run behind a load balancer. Ensure:
-- `REDIS_URL` is set (rate limiter uses Redis for distributed counting).
-- Database connection pool size (`BLUEPRINT_DB_*`) is tuned per instance.
-- The load balancer forwards `X-Forwarded-For` and is listed in trusted proxies if needed.
+Data can also be browsed and edited in the dashboard's **Data** tab. Edit production data there only in an emergency, and record what changed.
