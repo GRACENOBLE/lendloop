@@ -4,14 +4,16 @@ import { Suspense } from 'react'
 import Container from '@/components/common/container'
 import { Button } from '@/components/ui/button'
 import { ToolSearch } from '@/features/lending/components/ToolSearch'
+import { HeroBloom } from './hero-bloom'
 
 const Hero = () => {
   return (
-    <section className="rounded-b-[2rem] bg-primary text-primary-foreground">
+    <section className="relative isolate overflow-hidden rounded-b-[2rem] bg-primary text-primary-foreground">
+      <HeroBloom />
       {/* The header above is the same color, so the dark block starts at the top of the
           page. To center the content in that whole block, the bottom padding is the top
           padding plus the header's height (h-14, 3.5rem). */}
-      <Container className="flex flex-col items-center pt-10 pb-24 text-center sm:px-8 sm:pt-16 sm:pb-30 lg:pt-20 lg:pb-34">
+      <Container className="relative flex flex-col items-center pt-10 pb-24 text-center sm:px-8 sm:pt-16 sm:pb-30 lg:pt-20 lg:pb-34">
         <h1 className="max-w-3xl text-3xl leading-tight font-semibold tracking-tight text-balance sm:text-5xl">
           Borrow what you need. Lend what you don&apos;t.
         </h1>

@@ -40,6 +40,14 @@ describe('Hero', () => {
     expect(screen.queryByRole('link', { name: /go to the board/i })).not.toBeInTheDocument()
   })
 
+  it('has a decorative bloom at the bottom that screen readers and clicks skip', () => {
+    const { container } = renderHero()
+    const bloom = container.querySelector('[data-slot="hero-bloom"]')
+    expect(bloom).toBeInTheDocument()
+    expect(bloom).toHaveAttribute('aria-hidden', 'true')
+    expect(bloom).toHaveClass('pointer-events-none')
+  })
+
   it('links to the board when signed in', () => {
     signedIn.value = true
     renderHero()
