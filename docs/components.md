@@ -90,9 +90,10 @@ features/lending/
   components/          — feature UI (named exports)
     PublicToolFeed.tsx   "use client"  public feed on `/`: CategoryNav with counts + photo grid
     ToolBoard.tsx        "use client"  board on /tools: the grid (search and filter are in the top bar)
-    HeaderToolSearch.tsx "use client"  top bar: compact ToolSearch + CategoryFilter; filters /tools or navigates there
+    HeaderToolSearch.tsx "use client"  top bar: ToolSearchCombobox + CategoryFilter; filters /tools or navigates there
     CategoryFilter.tsx   "use client"  filter button with a count badge; dropdown menu of category checkboxes
-    ToolSearch.tsx       "use client"  search box; writes ?q= on submit, or calls onSearch; `compact` for bars
+    ToolSearch.tsx       "use client"  the home page's search box; writes ?q= on submit, or calls onSearch
+    ToolSearchCombobox.tsx "use client" top bar search: shadcn Combobox suggesting tools (tools.suggest) as you type
     ToolDetailView.tsx   "use client"  tool page; renders BorrowForm or a note, and BookmarkButton
     BookmarkButton.tsx   "use client"  bookmark toggle; signed out → sign in, then bookmark
     BorrowForm.tsx       "use client"  date range → loans.request

@@ -1,6 +1,6 @@
 ---
 topic: convex
-last_verified: 2026-12-05
+last_verified: 2026-12-06
 sources:
   - convex/schema.ts
   - convex/auth.config.ts
@@ -78,8 +78,8 @@ Change the schema by editing `schema.ts`. `convex dev` applies it on push and re
 | `notifications` | `registerFcmToken({ token, platform })` | mutation | required |
 | `files` | `generateUploadUrl` | mutation | required |
 | `files` | `getUrl({ storageId })` | query | none |
-| `tools` | `listPublic({ category?, search? })`, `publicCategoryCounts` | query | none (no owner details; counts only) |
-| `tools` | `list({ categories?, search? })`, `listPublic({ categories?, search? })`, `get({ toolId })`, `myListings` | query | optional (`[]` / `null` when signed out) |
+| `tools` | `listPublic({ categories?, search? })`, `publicCategoryCounts` | query | none (no owner details; counts only) |
+| `tools` | `list({ categories?, search? })`, `suggest({ search, categories? })`, `get({ toolId })`, `myListings` | query | optional (`[]` / `null` when signed out) |
 | `tools` | `create({ name, category, condition, description, imageId? })` | mutation | required |
 | `loans` | `myRequests`, `incoming` | query | optional (`[]` when signed out) |
 | `loans` | `request({ toolId, startDate, endDate })` | mutation | required; not the tool's owner |

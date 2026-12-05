@@ -1,12 +1,13 @@
 ---
 topic: url-state
-last_verified: 2026-12-05
+last_verified: 2026-12-06
 sources:
   - app/providers.tsx
   - features/lending/components/ToolBoard.tsx
   - features/lending/components/PublicToolFeed.tsx
   - features/lending/components/ToolSearch.tsx
   - features/lending/components/HeaderToolSearch.tsx
+  - features/lending/components/ToolSearchCombobox.tsx
   - features/lending/components/CategoryFilter.tsx
   - features/lending/hooks/useToolFilters.ts
   - features/lending/hooks/useBookmarkAfterSignIn.ts
@@ -74,7 +75,7 @@ const tools = useQuery(api.tools.listPublic, args)     // PublicToolFeed
 ```
 
 - `parseAsStringLiteral(CATEGORIES)` inside `parseAsArrayOf` narrows each value to `ToolCategory`, so the list can be passed straight to the Convex queries' `categories` arg. An old single-value link (`?category=garden`) reads as one category.
-- `ToolSearch` (the hero's search box, and in `compact` form the signed-in top bar's, `HeaderToolSearch`) holds the typed text in local state and writes `?q=` only on submit. When `?q=` changes elsewhere ("Clear search"), it adopts the new value.
+- `ToolSearch` (the hero's search box) and `ToolSearchCombobox` (the signed-in top bar's, in `HeaderToolSearch`) hold the typed text in local state and write `?q=` only on submit; the combobox's suggestions never touch the URL. When `?q=` changes elsewhere ("Clear search"), they adopt the new value.
 - Every component reading these hooks needs a `<Suspense>` boundary: `app/page.tsx` wraps `PublicToolFeed`, `hero.tsx` wraps `ToolSearch`, `app/(dashboard)/layout.tsx` wraps `HeaderToolSearch`, and `app/(dashboard)/tools/page.tsx` wraps `ToolBoard`. `HeaderToolSearch` writes `?q=` and `?category=` only on `/tools`; elsewhere it navigates to `/tools?q=` or `/tools?category=`.
 - The filters survive sign-in: `/tools?category=garden` redirects to `/login?redirect_url=/tools?category=garden` and back (see [auth.md](auth.md#redirect-back-after-sign-in)).
 - Tests render with `withNuqsTestingAdapter({ searchParams, onUrlUpdate })` from `nuqs/adapters/testing` and assert `onUrlUpdate`'s `queryString`.
