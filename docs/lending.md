@@ -26,6 +26,7 @@ sources:
   - components/home/quick-links.tsx
   - components/layout/header.tsx
   - components/layout/AppSidebar.tsx
+  - features/lending/components/HeaderToolSearch.tsx
   - features/lending/labels.ts
   - features/lending/dates.ts
   - features/lending/ids.ts
@@ -135,14 +136,14 @@ The interfaces (`PublicTool`, `CategoryCounts`, `ToolSummary`, `ToolDetail`, `My
 | `/bookmarks` | `app/(dashboard)/bookmarks/page.tsx` | `MyBookmarks` | `bookmarks.myBookmarks` (and `BookmarkButton`'s) |
 
 - Every `(dashboard)` page is a Server Component that calls `currentUser()` and `redirect('/login')` if null, then renders a Client Component that reads Convex.
-- The `(dashboard)` layout's top bar (`app/(dashboard)/layout.tsx`) has the sidebar toggle on the left and a "List a tool" button to `/listings/new` on the right, on every signed-in page. The board (`/tools`) has no visible title or description; its `h1` ("The board") is `sr-only`.
+- The `(dashboard)` layout's top bar (`app/(dashboard)/layout.tsx`), on every signed-in page: the sidebar toggle, then `HeaderToolSearch` (in `<Suspense>`), and a "List a tool" button to `/listings/new` on the right. `HeaderToolSearch` is `ToolSearch` in its `compact` form (muted, no Search button, Enter submits) with an `onSearch`: on `/tools` it writes `?q=` in place, keeping `?category=`; on any other page it pushes `/tools?q=<query>` (or `/tools` when empty). The board (`/tools`) has no visible title or description; its `h1` ("The board") is `sr-only`.
 - Layout of `/`: a dark search band (`hero.tsx`: tagline, `ToolSearch`, over an animated grainy gradient (`Grainient`), and "Go to the board" when signed in), then `PublicToolFeed`: `CategoryNav` with available counts in a left sidebar from `lg` (a scrolling chip row below that), and beside it `QuickLinks` (a How it works button that opens the `HowItWorks` dialog, then links to Lend a tool, My requests and My bookmarks), a heading ("Available now", the category name, or "Results for “…”" with a "Clear search" button) and a two-column-on-phones photo grid (`ToolGrid dense`). The header has a "Lend a tool" button to `/listings/new`.
-- `ToolBoard` on `/tools` uses the same `CategoryNav` (without counts) beside `ToolSearch` and the grid.
+- `ToolBoard` on `/tools` uses the same `CategoryNav` (without counts) beside the grid. It has no search box of its own: it reads the `?q=` the top bar's `HeaderToolSearch` writes.
 - Category and search: `useToolFilters` (`features/lending/hooks/`) keeps both in the URL, `?category=` (nuqs `parseAsStringLiteral(CATEGORIES)`; unknown values parse to `null` = all) and `?q=` (trimmed; blank removes it), and returns `args` for `tools.listPublic` / `tools.list`. `ToolSearch` only writes `?q=` on submit, not per keystroke. Used by `PublicToolFeed`, `ToolBoard` and `ToolSearch`. See [url-state.md](url-state.md).
 - `ToolGrid` sets its columns with container queries (`@container`, `@lg:` / `@2xl:` / `@4xl:`), so it fits beside the dashboard sidebar and the category list alike.
 - `ToolDetailView` shows `BorrowForm`, or a note when the tool is the caller's own (`isMine`) or the caller already has a pending request (`myPendingRequest`).
 - `ToolCard` links every card to `/tools/<id>`, including on the public feed. It has no border or card surface: the photo sits in a rounded square tile (`ToolImage` with `aspect-square`), and the name, category, availability badge (when given) and any `children` sit under it. `showCategory={false}` drops the category line; `PublicToolFeed` uses it, since its category list sits beside the grid. `action` puts a control over the photo's top-right corner, beside the link rather than inside it (a button can't go in a link): `PublicToolFeed`, `ToolBoard` (not on your own tools) and `MyBookmarks` pass a `BookmarkButton`.
-- `AppSidebar` `navItems`: Board (`/tools`), My listings, My requests, Bookmarks, Incoming requests, Dashboard, Settings.
+- `AppSidebar` `navItems`, each with a `group`: Lending (Board `/tools`, My listings, My requests, Bookmarks, Incoming requests) and Account (Dashboard, Settings). The current page's item is lit (`isActivePath`: the page or any page under it, so `/tools/<id>` lights Board).
 
 ### Invalid tool ids
 

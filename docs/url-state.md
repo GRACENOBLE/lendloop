@@ -6,6 +6,7 @@ sources:
   - features/lending/components/ToolBoard.tsx
   - features/lending/components/PublicToolFeed.tsx
   - features/lending/components/ToolSearch.tsx
+  - features/lending/components/HeaderToolSearch.tsx
   - features/lending/hooks/useToolFilters.ts
   - features/lending/hooks/useBookmarkAfterSignIn.ts
   - app/page.tsx
@@ -65,8 +66,8 @@ const tools = useQuery(api.tools.listPublic, args)     // PublicToolFeed
 ```
 
 - `parseAsStringLiteral(CATEGORIES)` narrows the value to `ToolCategory | null`, so it can be passed straight to the Convex query's `category` arg.
-- `ToolSearch` (the hero's search box, and the board's) holds the typed text in local state and writes `?q=` only on submit. When `?q=` changes elsewhere ("Clear search"), it adopts the new value.
-- Every component reading these hooks needs a `<Suspense>` boundary: `app/page.tsx` wraps `PublicToolFeed`, `hero.tsx` wraps `ToolSearch`, and `app/(dashboard)/tools/page.tsx` wraps `ToolBoard`.
+- `ToolSearch` (the hero's search box, and in `compact` form the signed-in top bar's, `HeaderToolSearch`) holds the typed text in local state and writes `?q=` only on submit. When `?q=` changes elsewhere ("Clear search"), it adopts the new value.
+- Every component reading these hooks needs a `<Suspense>` boundary: `app/page.tsx` wraps `PublicToolFeed`, `hero.tsx` wraps `ToolSearch`, `app/(dashboard)/layout.tsx` wraps `HeaderToolSearch`, and `app/(dashboard)/tools/page.tsx` wraps `ToolBoard`. `HeaderToolSearch` writes `?q=` only on `/tools`; elsewhere it navigates to `/tools?q=`.
 - The filters survive sign-in: `/tools?category=garden` redirects to `/login?redirect_url=/tools?category=garden` and back (see [auth.md](auth.md#redirect-back-after-sign-in)).
 - Tests render with `withNuqsTestingAdapter({ searchParams, onUrlUpdate })` from `nuqs/adapters/testing` and assert `onUrlUpdate`'s `queryString`.
 

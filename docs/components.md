@@ -21,6 +21,8 @@ sources:
   - components/layout/footer.tsx
   - components/layout/NavAuth.tsx
   - components/layout/AppSidebar.tsx
+  - features/lending/components/HeaderToolSearch.tsx
+  - hooks/use-mobile.ts
   - components/layout/SmoothScroll.tsx
   - components/data-table/index.ts
   - features/lending/components/
@@ -59,7 +61,9 @@ components/
                                 bg-primary like the hero, so they read as one block; used by app/page.tsx)
                  footer.tsx    (Footer: currently an empty <div>)
                  NavAuth.tsx   (Clerk <Show> sign-in link / <UserButton>, inside <Suspense>)
-                 AppSidebar.tsx (sidebar for app/(dashboard)/layout.tsx: navItems + <UserButton showName />)
+                 AppSidebar.tsx ("use client" sidebar for app/(dashboard)/layout.tsx, after Gigz's: variant="inset",
+                   collapsible="icon" (folds to an icon rail with tooltips, mark only), grouped navItems with the
+                   current page lit, <UserButton showName /> whose name hides on the rail)
                  SmoothScroll.tsx (root Lenis instance, mounted in app/providers.tsx; see styling.md)
                  __tests__/NavAuth.test.tsx, __tests__/AppSidebar.test.tsx
   data-table/  — DataTable (TanStack Table v8) + columns; see data-table.md
@@ -80,8 +84,9 @@ Code used by one feature lives in its folder, not in `components/`:
 features/lending/
   components/          — feature UI (named exports)
     PublicToolFeed.tsx   "use client"  public feed on `/`: CategoryNav with counts + photo grid
-    ToolBoard.tsx        "use client"  board on /tools: CategoryNav + ToolSearch + grid
-    ToolSearch.tsx       "use client"  search box; writes ?q= on submit
+    ToolBoard.tsx        "use client"  board on /tools: CategoryNav + grid (search is in the top bar)
+    HeaderToolSearch.tsx "use client"  compact ToolSearch for the signed-in top bar; filters /tools or navigates there
+    ToolSearch.tsx       "use client"  search box; writes ?q= on submit, or calls onSearch; `compact` for bars
     ToolDetailView.tsx   "use client"  tool page; renders BorrowForm or a note, and BookmarkButton
     BookmarkButton.tsx   "use client"  bookmark toggle; signed out → sign in, then bookmark
     BorrowForm.tsx       "use client"  date range → loans.request
@@ -108,7 +113,7 @@ See [lending.md](lending.md) for what each view does.
 
 `Logo` (`components/common/Logo.tsx`) is a named export: a `next/link` to `/` showing the mark and the "LendLoop" wordmark, with optional `tone` and `className`. `LogoMark` is the mark alone: an inline SVG, `aria-hidden`, sized with a height class (2:1).
 
-- `tone="default"`: the navy mark (`#131927`) as exported, for light surfaces, and light in dark mode. `AppSidebar` uses it.
+- `tone="default"`: the navy mark (`#131927`) as exported, for light surfaces, and light in dark mode. `AppSidebar` uses `LogoMark` in that tone with its own wordmark, which hides on the icon rail.
 - `tone="inverted"`: a `primary-foreground` mark for the black header and hero. `Header` uses it.
 
 The mark is two fill paths (the arms) and a cut path drawn over them in the surface color (`stroke-background` or `stroke-primary`), which separates the fingers and wrists. To place it on another surface, add a tone whose cut color matches that surface.
@@ -176,6 +181,8 @@ function Button({
 
 export { Button, buttonVariants }
 ```
+
+`hooks/use-mobile.ts` (`useIsMobile`, used by the sidebar to switch to a sheet below `md`) is a `useSyncExternalStore` over a `matchMedia` listener. Its server snapshot is `false`, so hydration always matches the server's desktop markup and phones re-render as mobile straight after. Don't read `window` in a `useState` initializer there: that made phones hydrate the sheet over the desktop sidebar (a hydration error).
 
 ## Icons (Hugeicons)
 Icons come from [Hugeicons](https://hugeicons.com): the free set in `@hugeicons/core-free-icons`, drawn by `@hugeicons/react`. `components.json` has `"iconLibrary": "hugeicons"`, so components added with the shadcn CLI use them too. lucide-react is not installed.

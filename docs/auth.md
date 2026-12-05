@@ -113,7 +113,7 @@ Which methods appear (email, Google, …) is configured in the Clerk Dashboard, 
 ## Signed-in UI
 
 - `components/layout/NavAuth.tsx` (header): `<Show when="signed-out">` shows a Sign in link; `<Show when="signed-in">` shows `<UserButton />`. It renders on the server, so it is wrapped in `<Suspense>`.
-- `components/layout/AppSidebar.tsx`: `<UserButton showName />` in the sidebar footer. Sign-out and profile management live in its menu.
+- `components/layout/AppSidebar.tsx`: `<UserButton showName />` in the sidebar footer; on the collapsed icon rail its name hides (`appearance.elements.userButtonOuterIdentifier`), leaving the avatar. Sign-out and profile management live in its menu.
 - `components/home/hero.tsx` (home page, inside `<Suspense>`): signed in, a "Go to the board" link to `/tools`; signed out, nothing (visitors sign in from the header's `NavAuth` link to `/login`, which falls back to `/tools`).
 
 ## Reading the user on the server

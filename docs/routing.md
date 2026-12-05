@@ -68,7 +68,13 @@ app/
     register/[[...register]]/page.tsx  → /register/* (Clerk <SignUp>)
   (dashboard)/
     layout.tsx          → shared layout: SidebarProvider + AppSidebar + SidebarInset;
-                          reads sidebar_state cookie to set default open state
+                          reads sidebar_state cookie to set default open state.
+                          Inset, after Gigz: a grey frame (bg-muted) pinned to the
+                          screen (h-svh), the sidebar folding to an icon rail
+                          (collapsible="icon"), and the page a white rounded card
+                          whose content scrolls inside it ([data-app-scroll],
+                          data-lenis-prevent). Top bar: SidebarTrigger,
+                          HeaderToolSearch, "List a tool".
     dashboard/page.tsx        → /dashboard
     settings/page.tsx         → /settings
     tools/page.tsx            → /tools              (the lending board; ?category= and ?q= filters)
