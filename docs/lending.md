@@ -6,6 +6,7 @@ sources:
   - convex/lib/lending.ts
   - convex/tools.ts
   - convex/loans.ts
+  - convex/bookmarks.ts
   - convex/seed.ts
   - convex/seedImages.ts
   - proxy.ts
@@ -19,6 +20,7 @@ sources:
   - app/(dashboard)/listings/new/page.tsx
   - app/(dashboard)/requests/page.tsx
   - app/(dashboard)/incoming/page.tsx
+  - app/(dashboard)/bookmarks/page.tsx
   - components/home/hero.tsx
   - components/home/quick-links.tsx
   - components/layout/header.tsx
@@ -28,8 +30,10 @@ sources:
   - features/lending/ids.ts
   - features/lending/errors.ts
   - features/lending/photo.ts
+  - features/lending/bookmarks.ts
   - features/lending/hooks/useSignedInQuery.ts
   - features/lending/hooks/useToolFilters.ts
+  - features/lending/hooks/useBookmarkAfterSignIn.ts
   - features/lending/components/
   - lib/useUpload.ts
   - next.config.ts
@@ -48,6 +52,7 @@ Neighbors list tools they own; other signed-in neighbors ask to borrow them for 
 |---|---|---|
 | `tools` | `ownerId` (`users`), `name`, `category`, `condition`, `description`, `imageId?` (`_storage`) | `by_owner`, `by_category`; search index `search_name` (`name`, filter on `category`) |
 | `loans` | `toolId`, `ownerId` (denormalized from the tool), `borrowerId`, `startDate`, `endDate` (`YYYY-MM-DD`), `status`, `decidedAt?`, `returnedAt?` | `by_tool_and_status`, `by_borrower`, `by_owner` |
+| `bookmarks` | `userId`, `toolId`; at most one per user and tool | `by_user` (a user's bookmarks in the order made), `by_user_and_tool` |
 
 Validators exported from `schema.ts` and reused by functions and the UI types:
 
@@ -104,6 +109,8 @@ The client mirrors these in `validateLoanRange` (`features/lending/dates.ts`), b
 | `tools.myListings` | signed in; `[]` otherwise | `MyListing[]`: the caller's tools plus `pendingRequestCount` |
 | `loans.myRequests` | signed in; `[]` otherwise | `MyRequest[]`: caller's requests as borrower, newest first, with tool name/category/photo and `ownerName` |
 | `loans.incoming` | signed in; `[]` otherwise | `IncomingRequest[]`: requests on the caller's tools, newest first, with `borrowerName` |
+| `bookmarks.myBookmarkIds` | signed in; `[]` otherwise | `Id<'tools'>[]`: the tools the caller bookmarked (at most 500), for the bookmark buttons |
+| `bookmarks.myBookmarks` | signed in; `[]` otherwise | `ToolSummary[]`: the caller's bookmarked tools, most recently bookmarked first; deleted tools skipped |
 
 Both lists order newest first. With a non-blank `search` (trimmed, cut to 100 characters) they read the `search_name` full-text index instead, best name matches first, combined with `category` when given; a blank search is ignored.
 
@@ -119,20 +126,21 @@ The interfaces (`PublicTool`, `CategoryCounts`, `ToolSummary`, `ToolDetail`, `My
 |---|---|---|---|
 | `/` (public) | `app/page.tsx` | `PublicToolFeed` (in `<Suspense>`), `ToolSearch` in the hero | `tools.listPublic`, `tools.publicCategoryCounts` |
 | `/tools` | `app/(dashboard)/tools/page.tsx` | `ToolBoard` (in `<Suspense>`) | `tools.list` |
-| `/tools/[toolId]` | `app/(dashboard)/tools/[toolId]/page.tsx` | `ToolDetailView` → `BorrowForm` | `tools.get`, `loans.request` |
+| `/tools/[toolId]` | `app/(dashboard)/tools/[toolId]/page.tsx` | `ToolDetailView` → `BorrowForm`, `BookmarkButton` | `tools.get`, `loans.request`, `bookmarks.add` (after sign-in) |
 | `/listings` | `app/(dashboard)/listings/page.tsx` | `MyListings` | `tools.myListings` |
 | `/listings/new` | `app/(dashboard)/listings/new/page.tsx` | `NewListingForm` | `tools.create`, `files.generateUploadUrl`, `files.getUrl` (via `useUpload`) |
 | `/requests` | `app/(dashboard)/requests/page.tsx` | `MyRequests` | `loans.myRequests` |
 | `/incoming` | `app/(dashboard)/incoming/page.tsx` | `IncomingRequests` | `loans.incoming`, `loans.approve`, `loans.decline`, `loans.markReturned` |
+| `/bookmarks` | `app/(dashboard)/bookmarks/page.tsx` | `MyBookmarks` | `bookmarks.myBookmarks` (and `BookmarkButton`'s) |
 
 - Every `(dashboard)` page is a Server Component that calls `currentUser()` and `redirect('/login')` if null, then renders a Client Component that reads Convex.
-- Layout of `/`: a dark search band (`hero.tsx`: tagline, `ToolSearch`, and "Go to the board" when signed in), then `PublicToolFeed`: `CategoryNav` with available counts in a left sidebar from `lg` (a scrolling chip row below that), and beside it `QuickLinks` (a How it works button that opens the `HowItWorks` dialog, then links to Lend a tool and My requests), a heading ("Available now", the category name, or "Results for “…”" with a "Clear search" button) and a two-column-on-phones photo grid (`ToolGrid dense`). The header has a "Lend a tool" button to `/listings/new`.
+- Layout of `/`: a dark search band (`hero.tsx`: tagline, `ToolSearch`, and "Go to the board" when signed in), then `PublicToolFeed`: `CategoryNav` with available counts in a left sidebar from `lg` (a scrolling chip row below that), and beside it `QuickLinks` (a How it works button that opens the `HowItWorks` dialog, then links to Lend a tool, My requests and My bookmarks), a heading ("Available now", the category name, or "Results for “…”" with a "Clear search" button) and a two-column-on-phones photo grid (`ToolGrid dense`). The header has a "Lend a tool" button to `/listings/new`.
 - `ToolBoard` on `/tools` uses the same `CategoryNav` (without counts) beside `ToolSearch` and the grid.
 - Category and search: `useToolFilters` (`features/lending/hooks/`) keeps both in the URL, `?category=` (nuqs `parseAsStringLiteral(CATEGORIES)`; unknown values parse to `null` = all) and `?q=` (trimmed; blank removes it), and returns `args` for `tools.listPublic` / `tools.list`. `ToolSearch` only writes `?q=` on submit, not per keystroke. Used by `PublicToolFeed`, `ToolBoard` and `ToolSearch`. See [url-state.md](url-state.md).
 - `ToolGrid` sets its columns with container queries (`@container`, `@lg:` / `@2xl:` / `@4xl:`), so it fits beside the dashboard sidebar and the category list alike.
 - `ToolDetailView` shows `BorrowForm`, or a note when the tool is the caller's own (`isMine`) or the caller already has a pending request (`myPendingRequest`).
-- `ToolCard` links every card to `/tools/<id>`, including on the public feed. It has no border or card surface: the photo sits in a rounded square tile (`ToolImage` with `aspect-square`), and the name, category, availability badge (when given) and any `children` sit under it. `showCategory={false}` drops the category line; `PublicToolFeed` uses it, since its category list sits beside the grid.
-- `AppSidebar` `navItems`: Board (`/tools`), My listings, My requests, Incoming requests, Dashboard, Settings.
+- `ToolCard` links every card to `/tools/<id>`, including on the public feed. It has no border or card surface: the photo sits in a rounded square tile (`ToolImage` with `aspect-square`), and the name, category, availability badge (when given) and any `children` sit under it. `showCategory={false}` drops the category line; `PublicToolFeed` uses it, since its category list sits beside the grid. `action` puts a control over the photo's top-right corner, beside the link rather than inside it (a button can't go in a link): `PublicToolFeed`, `ToolBoard` (not on your own tools) and `MyBookmarks` pass a `BookmarkButton`.
+- `AppSidebar` `navItems`: Board (`/tools`), My listings, My requests, Bookmarks, Incoming requests, Dashboard, Settings.
 
 ### Invalid tool ids
 
@@ -140,7 +148,7 @@ The interfaces (`PublicTool`, `CategoryCounts`, `ToolSummary`, `ToolDetail`, `My
 
 ## Sign-in gate
 
-Signed-out visitors see only `/` and its public feed. Every lending route is in `proxy.ts`'s `createRouteMatcher` (`/tools(.*)`, `/listings(.*)`, `/requests(.*)`, `/incoming(.*)`).
+Signed-out visitors see only `/` and its public feed. Every lending route is in `proxy.ts`'s `createRouteMatcher` (`/tools(.*)`, `/listings(.*)`, `/requests(.*)`, `/incoming(.*)`, `/bookmarks(.*)`).
 
 1. A signed-out visitor opens a protected URL, e.g. a public card's `/tools/<id>` or `/tools?category=garden`.
 2. `auth.protect()` (with `signInUrl: '/login'`) redirects to `/login?redirect_url=<that URL>`.
@@ -149,13 +157,26 @@ Signed-out visitors see only `/` and its public feed. Every lending route is in 
 
 On `/`, signed-out visitors sign in from the header's "Sign in" link (`/login`, which falls back to `/tools`) or by opening a card. Signed-in visitors see a "Go to the board" link under the search (`components/home/hero.tsx`). `e2e/lending.spec.ts` asserts the `redirect_url` for each protected route.
 
+## Bookmarks
+
+Signed-in users bookmark tools to find them again on `/bookmarks`. `bookmarks.add({ toolId })` and `bookmarks.remove({ toolId })` require sign-in (`unauthorized` otherwise). Both are idempotent: adding twice keeps one bookmark, and removing a missing one does nothing. `add` throws `not_found` for a deleted tool. `users.deleteMe` deletes the user's bookmarks.
+
+`BookmarkButton` (`features/lending/components/`) is a round toggle, `aria-label="Bookmark <name>"` and `aria-pressed` while bookmarked (the icon fills in). It reads `bookmarks.myBookmarkIds` (skipped when signed out) and updates that query optimistically on click.
+
+A signed-out visitor who clicks it:
+1. goes to `signInToBookmarkUrl(toolId, origin)` (`features/lending/bookmarks.ts`): `/login?redirect_url=<origin>/tools/<id>?bookmark=1`;
+2. signs in (or signs up) and lands on the tool's page with `?bookmark=1`;
+3. `useBookmarkAfterSignIn` (`features/lending/hooks/`, called by `ToolDetailView`) waits until Convex sees the sign-in and the tool has loaded, then calls `bookmarks.add` once, shows a "Bookmarked <name>" toast, and drops the parameter (`history: 'replace'`), so a reload doesn't repeat it. It does nothing on the caller's own listing, which has no bookmark button.
+
+`e2e/lending.spec.ts` checks steps 1 and 2 from a home-page card.
+
 ## `useSignedInQuery` (`features/lending/hooks/useSignedInQuery.ts`)
 
 ```ts
 const tools = useSignedInQuery(api.tools.list, category ? { category } : {})
 ```
 
-`useQuery` that passes `'skip'` while `useConvexAuth().isLoading`, so it returns `undefined` (loading) until Convex auth has settled. Convex renders children before Clerk's token reaches it; a plain `useQuery` on `tools.list` / `tools.get` would first run signed out and flash an empty list or "Tool not found". Used by `ToolBoard`, `ToolDetailView`, `MyListings`, `MyRequests`, `IncomingRequests`. `PublicToolFeed` uses plain `useQuery` because `listPublic` answers the same either way.
+`useQuery` that passes `'skip'` while `useConvexAuth().isLoading`, so it returns `undefined` (loading) until Convex auth has settled. Convex renders children before Clerk's token reaches it; a plain `useQuery` on `tools.list` / `tools.get` would first run signed out and flash an empty list or "Tool not found". Used by `ToolBoard`, `ToolDetailView`, `MyListings`, `MyRequests`, `IncomingRequests`, `MyBookmarks`. `PublicToolFeed` uses plain `useQuery` because `listPublic` answers the same either way.
 
 ## Photos
 

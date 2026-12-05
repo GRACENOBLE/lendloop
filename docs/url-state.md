@@ -7,6 +7,7 @@ sources:
   - features/lending/components/PublicToolFeed.tsx
   - features/lending/components/ToolSearch.tsx
   - features/lending/hooks/useToolFilters.ts
+  - features/lending/hooks/useBookmarkAfterSignIn.ts
   - app/page.tsx
   - app/(dashboard)/tools/page.tsx
 ---
@@ -68,6 +69,10 @@ const tools = useQuery(api.tools.listPublic, args)     // PublicToolFeed
 - Every component reading these hooks needs a `<Suspense>` boundary: `app/page.tsx` wraps `PublicToolFeed`, `hero.tsx` wraps `ToolSearch`, and `app/(dashboard)/tools/page.tsx` wraps `ToolBoard`.
 - The filters survive sign-in: `/tools?category=garden` redirects to `/login?redirect_url=/tools?category=garden` and back (see [auth.md](auth.md#redirect-back-after-sign-in)).
 - Tests render with `withNuqsTestingAdapter({ searchParams, onUrlUpdate })` from `nuqs/adapters/testing` and assert `onUrlUpdate`'s `queryString`.
+
+## In this project: bookmark after sign-in
+
+`?bookmark=1` on `/tools/<id>` asks the page to bookmark the tool once the visitor is signed in (see [lending.md](lending.md#bookmarks)). `useBookmarkAfterSignIn` reads it with `useQueryState('bookmark', parseAsStringLiteral(['1']))`. `parseAsBoolean` would not do here: it only accepts `true`. After bookmarking it clears the parameter with `{ history: 'replace' }`. `ToolDetailView` renders inside the dashboard layout, which is already client-rendered under `NuqsAdapter`.
 
 ## Multiple params at once
 

@@ -61,6 +61,7 @@ The Clerk user id (`user_…`) is `identity.subject`.
 | `fcmTokens` | `userId`, `token`, `platform` (`android` \| `ios` \| `web`) | `by_token`, `by_user` |
 | `tools` | `ownerId`, `name`, `category` (`toolCategory`), `condition` (`toolCondition`), `description`, `imageId?` (`_storage`) | `by_owner`, `by_category`; search index `search_name` (`name`, filter on `category`) |
 | `loans` | `toolId`, `ownerId` (denormalized from the tool), `borrowerId`, `startDate`, `endDate` (`YYYY-MM-DD`), `status` (`loanStatus`), `decidedAt?`, `returnedAt?` | `by_tool_and_status`, `by_borrower`, `by_owner` |
+| `bookmarks` | `userId`, `toolId` | `by_user`, `by_user_and_tool` |
 
 `schema.ts` also exports the shared validators `platform`, `toolCategory`, `toolCondition` and `loanStatus`; functions use them in `args`, and modules derive TS types with `Infer<typeof …>`. See [lending.md](lending.md) for the tools/loans domain.
 
@@ -83,6 +84,8 @@ Change the schema by editing `schema.ts`. `convex dev` applies it on push and re
 | `loans` | `myRequests`, `incoming` | query | optional (`[]` when signed out) |
 | `loans` | `request({ toolId, startDate, endDate })` | mutation | required; not the tool's owner |
 | `loans` | `approve({ loanId })`, `decline({ loanId })`, `markReturned({ loanId })` | mutation | required; tool owner only |
+| `bookmarks` | `myBookmarkIds`, `myBookmarks` | query | optional (`[]` when signed out) |
+| `bookmarks` | `add({ toolId })`, `remove({ toolId })` | mutation | required |
 | `seed` | `seed` | internal mutation | not callable from clients |
 | `seed` | `toolsNeedingPhotos` | internal query | not callable from clients |
 | `seed` | `setToolImage({ toolId, storageId })` | internal mutation | not callable from clients |
@@ -100,7 +103,7 @@ Throw `ConvexError({ code, message })` for failures the client should handle. Co
 |---|---|
 | `unauthorized` | `requireIdentity` (and so `upsertCurrentUser`) when signed out |
 | `invalid_argument` | `tools.create` (name/description length, missing image), `loans.request` (dates, via `validateLoanDates`) |
-| `not_found` | `loans.request` (tool), `loans.approve`/`decline`/`markReturned` (request) |
+| `not_found` | `loans.request` and `bookmarks.add` (tool), `loans.approve`/`decline`/`markReturned` (request) |
 | `forbidden` | borrowing your own tool; owner actions by a non-owner |
 | `conflict` | duplicate pending request, wrong loan status for the action, approving a tool already on loan |
 

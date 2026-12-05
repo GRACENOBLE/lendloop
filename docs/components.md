@@ -81,10 +81,11 @@ features/lending/
     PublicToolFeed.tsx   "use client"  public feed on `/`: CategoryNav with counts + photo grid
     ToolBoard.tsx        "use client"  board on /tools: CategoryNav + ToolSearch + grid
     ToolSearch.tsx       "use client"  search box; writes ?q= on submit
-    ToolDetailView.tsx   "use client"  tool page; renders BorrowForm or a note
+    ToolDetailView.tsx   "use client"  tool page; renders BorrowForm or a note, and BookmarkButton
+    BookmarkButton.tsx   "use client"  bookmark toggle; signed out → sign in, then bookmark
     BorrowForm.tsx       "use client"  date range → loans.request
     NewListingForm.tsx   "use client"  react-hook-form + zod, photo upload → tools.create
-    MyListings.tsx, MyRequests.tsx, IncomingRequests.tsx   "use client"
+    MyListings.tsx, MyRequests.tsx, IncomingRequests.tsx, MyBookmarks.tsx   "use client"
     ToolCard.tsx, ToolGrid.tsx (+ ToolGridSkeleton; `dense`), ToolImage.tsx, CategoryNav.tsx,
     Badges.tsx (AvailabilityBadge, LoanStatusBadge), EmptyState.tsx, PageHeader.tsx
     (PageContainer, PageHeader), RequestList.tsx (+ RequestListSkeleton), ToolNotFound.tsx
@@ -92,8 +93,9 @@ features/lending/
   hooks/
     useSignedInQuery.ts  useQuery that waits for Convex auth to settle
     useToolFilters.ts    ?category= and ?q= via nuqs, plus query args
+    useBookmarkAfterSignIn.ts   bookmarks the tool on ?bookmark=1 once signed in
   labels.ts            enum orders, display labels, category icons
-  dates.ts, ids.ts, errors.ts, photo.ts   pure helpers, each with a .test.ts
+  dates.ts, ids.ts, errors.ts, photo.ts, bookmarks.ts   pure helpers, each with a .test.ts
 ```
 
 - Only components that use hooks or event handlers have `"use client"`. Presentational pieces (`ToolCard`, `ToolGrid`, `ToolImage`, `CategoryNav`, `Badges`, `EmptyState`, `PageHeader`, `RequestList`, `ToolNotFound`) have none and render inside whichever boundary uses them.

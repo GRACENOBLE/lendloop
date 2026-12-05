@@ -95,7 +95,9 @@ Add new protected sections to `createRouteMatcher`. Pages still check for a user
 2. Clerk's `<SignIn>` (and `<SignUp>`, if the user switches to `/register`) prefers `redirect_url`, so the user lands back on the exact page, e.g. `/tools/<id>` or `/tools?category=garden`.
 3. `fallbackRedirectUrl="/tools"` applies only when there is no `redirect_url`, such as the header's plain `/login` link.
 
-`e2e/lending.spec.ts` asserts the `redirect_url` for `/tools/<id>`, `/tools?category=garden`, `/listings`, `/listings/new`, `/requests` and `/incoming`.
+The bookmark button builds the same kind of link itself: a signed-out click goes to `/login?redirect_url=<origin>/tools/<id>?bookmark=1`, and the tool's page bookmarks it after sign-in (see [lending.md](lending.md#bookmarks)).
+
+`e2e/lending.spec.ts` asserts the `redirect_url` for `/tools/<id>`, `/tools?category=garden`, `/listings`, `/listings/new`, `/requests`, `/incoming` and `/bookmarks`, and for a bookmark clicked on the home page.
 
 ## Sign-in and sign-up pages
 
