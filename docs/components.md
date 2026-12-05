@@ -20,6 +20,7 @@ sources:
   - components/layout/footer.tsx
   - components/layout/NavAuth.tsx
   - components/layout/AppSidebar.tsx
+  - components/layout/SmoothScroll.tsx
   - components/data-table/index.ts
   - features/lending/components/
   - features/lending/hooks/useSignedInQuery.ts
@@ -58,6 +59,7 @@ components/
                  footer.tsx    (Footer: currently an empty <div>)
                  NavAuth.tsx   (Clerk <Show> sign-in link / <UserButton>, inside <Suspense>)
                  AppSidebar.tsx (sidebar for app/(dashboard)/layout.tsx: navItems + <UserButton showName />)
+                 SmoothScroll.tsx (root Lenis instance, mounted in app/providers.tsx; see styling.md)
                  __tests__/NavAuth.test.tsx, __tests__/AppSidebar.test.tsx
   data-table/  — DataTable (TanStack Table v8) + columns; see data-table.md
 features/

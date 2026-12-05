@@ -4,6 +4,7 @@ last_verified: 2026-12-05
 sources:
   - app/globals.css
   - components/layout/header.tsx
+  - components/layout/SmoothScroll.tsx
   - e2e/viewport-scale.spec.ts
   - postcss.config.mjs
 ---
@@ -126,6 +127,15 @@ It is the same curve as the portfolio project's `--viewport-scale` (half the vie
 - `Header` uses the same `Container` (`sm:px-8`) as the page, so its logo and buttons line up with the content at every scale.
 
 `e2e/viewport-scale.spec.ts` checks the root font size at 390, 1280, 1600, 1920 and 2560px, and that the home page never scrolls sideways.
+
+## Smooth scrolling (Lenis)
+`components/layout/SmoothScroll.tsx` wraps the whole app in `app/providers.tsx`: a root `ReactLenis` (`lenis/react`, styles from `lenis/dist/lenis.css`) that smooths wheel scrolling on the window with `lerp: 0.1`.
+
+- Touch scrolling stays native (`syncTouch` is off), and so does wheel scrolling for visitors who prefer reduced motion (Lenis's `respectReducedMotion`, on by default).
+- `allowNestedScroll: true`: elements that scroll on their own (the dashboard sidebar, select lists, long dialogs) scroll natively. To opt an element out explicitly, add `data-lenis-prevent`.
+- Radix dialogs, sheets, selects and dropdowns lock the page by setting `data-scroll-locked` on `<body>`. Lenis drives the wheel itself, so `SmoothScroll` stops Lenis while that attribute is present and starts it again when it goes.
+- Lenis caches the scroll limit. `SmoothScroll` re-measures it on the next frame after any change in `<body>`'s height (Convex data and photos arriving) and after every client-side navigation.
+- To scroll from code, use `useLenis()` and `lenis.scrollTo(target)`. A native `window.scrollTo({ behavior: 'smooth' })` fights Lenis's own animation.
 
 ## PostCSS
 Config in `postcss.config.mjs`. Uses `@tailwindcss/postcss` plugin. Do not modify unless adding a non-Tailwind PostCSS plugin.
