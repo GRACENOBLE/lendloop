@@ -22,6 +22,7 @@ sources:
   - components/layout/NavAuth.tsx
   - components/layout/AppSidebar.tsx
   - components/layout/SidebarUser.tsx
+  - components/layout/HeaderCrumbs.tsx
   - features/lending/components/HeaderToolSearch.tsx
   - hooks/use-mobile.ts
   - components/layout/SmoothScroll.tsx
@@ -68,9 +69,12 @@ components/
                  SidebarUser.tsx ("use client" footer row styled like the nav items: 32px avatar (the row's full height) + name in a
                    SidebarMenuButton, opening a dropdown with name/email, Manage account (Clerk's profile
                    modal) and Sign out; avatar only on the rail)
+                 HeaderCrumbs.tsx ("use client" shadcn Breadcrumb beside the top bar's toggle, on the pages in
+                   CRUMB_PAGES (/incoming), where the search and filter hide: sidebar group, then page)
                  SmoothScroll.tsx (root Lenis instance, mounted in app/providers.tsx, and AppScroll, the
                    signed-in card's own instance, used by app/(dashboard)/layout.tsx; see styling.md)
-                 __tests__/NavAuth.test.tsx, __tests__/AppSidebar.test.tsx, __tests__/SidebarUser.test.tsx
+                 __tests__/NavAuth.test.tsx, __tests__/AppSidebar.test.tsx, __tests__/SidebarUser.test.tsx,
+                 __tests__/HeaderCrumbs.test.tsx
   data-table/  — DataTable (TanStack Table v8) + columns; see data-table.md
 features/
   lending/     — the tool-lending board; see below and lending.md
