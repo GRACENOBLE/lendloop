@@ -113,7 +113,7 @@ Which methods appear (email, Google, …) is configured in the Clerk Dashboard, 
 ## Signed-in UI
 
 - `components/layout/NavAuth.tsx` (header): `<Show when="signed-out">` shows a Sign in link; `<Show when="signed-in">` shows `<UserButton />`. It renders on the server, so it is wrapped in `<Suspense>`.
-- `components/layout/SidebarUser.tsx` (the sidebar footer, in `AppSidebar.tsx`): the signed-in user as a row styled like the nav items, a `SidebarMenuButton` with a 20px avatar (`useUser()`'s `imageUrl`, initials as the fallback) and the name (the email when there is none). It opens a dropdown with the name and email, **Manage account** (`useClerk().openUserProfile()`: Clerk's profile modal) and **Sign out** (`useClerk().signOut({ redirectUrl: '/' })`). On the icon rail only the avatar shows. It renders nothing until Clerk has a signed-in user.
+- `components/layout/SidebarUser.tsx` (the sidebar footer, in `AppSidebar.tsx`): the signed-in user as a row styled like the nav items, a `SidebarMenuButton` with a 32px avatar filling its height (no padding around it) (`useUser()`'s `imageUrl`, initials as the fallback) and the name (the email when there is none). It opens a dropdown with the name and email, **Manage account** (`useClerk().openUserProfile()`: Clerk's profile modal) and **Sign out** (`useClerk().signOut({ redirectUrl: '/' })`). On the icon rail only the avatar shows. It renders nothing until Clerk has a signed-in user.
 - `components/home/hero.tsx` (home page, inside `<Suspense>`): signed in, a "Go to the board" link to `/tools`; signed out, nothing (visitors sign in from the header's `NavAuth` link to `/login`, which falls back to `/tools`).
 
 ## Reading the user on the server

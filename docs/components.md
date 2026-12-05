@@ -65,7 +65,7 @@ components/
                  AppSidebar.tsx ("use client" sidebar for app/(dashboard)/layout.tsx, after Gigz's: variant="inset",
                    collapsible="icon" (folds to an icon rail with tooltips, mark only), grouped navItems with the
                    current page lit, SidebarUser in the footer)
-                 SidebarUser.tsx ("use client" footer row styled like the nav items: 20px avatar + name in a
+                 SidebarUser.tsx ("use client" footer row styled like the nav items: 32px avatar (the row's full height) + name in a
                    SidebarMenuButton, opening a dropdown with name/email, Manage account (Clerk's profile
                    modal) and Sign out; avatar only on the rail)
                  SmoothScroll.tsx (root Lenis instance, mounted in app/providers.tsx, and AppScroll, the
