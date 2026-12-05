@@ -103,3 +103,4 @@ cd mobile && ./gradlew connectedAndroidTest  # instrumented tests (emulator/devi
 - No new feature without tests — every route, component, utility, use case, and Composable must ship with tests
 - One logical change per PR
 - PR title: concise description of what changed, not implementation details
+- Commit messages: `type(scope): description`, scope always required — e.g. `feat(backend): add loan request endpoint`. Types: `feat`, `fix`, `docs`, `refactor`, `test`, `chore`. Scopes: `backend`, `web`, `mobile`, `repo` (root-level files). See CONTRIBUTING.md

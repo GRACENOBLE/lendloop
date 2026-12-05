@@ -196,7 +196,7 @@ The `AGENTS.md` files at the root, `backend/`, `web/`, and `mobile/` are entry p
 
 ## Commit Messages
 
-Use the [Conventional Commits](https://www.conventionalcommits.org/) format:
+Use the [Conventional Commits](https://www.conventionalcommits.org/) format. The scope is **required**:
 
 ```
 <type>(<scope>): <short description>
@@ -215,11 +215,20 @@ Use the [Conventional Commits](https://www.conventionalcommits.org/) format:
 | `test`     | Adding or updating tests                         |
 | `chore`    | Build process, tooling, or dependency updates    |
 
+| Scope     | Use for                                                   |
+|-----------|-----------------------------------------------------------|
+| `backend` | Anything under `backend/`                                 |
+| `web`     | Anything under `web/`                                     |
+| `mobile`  | Anything under `mobile/`                                  |
+| `repo`    | Root-level files: scripts, CI, docs, agent config         |
+
+Write the description in lowercase imperative mood ("add", not "added"), with no trailing period.
+
 Examples:
 
 ```
 feat(backend): add JWT authentication middleware
 fix(web): correct layout shift on mobile viewport
 feat(mobile): add profile screen with Material3 card layout
-docs: add environment variable table to README
+docs(repo): add environment variable table to README
 ```
