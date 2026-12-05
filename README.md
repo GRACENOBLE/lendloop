@@ -1,15 +1,11 @@
 # LendLoop
 
-A production-ready fullstack starter. Clone it, rename things, and focus on your business logic — the infrastructure is already wired. Ships with a Go + Gin backend, Next.js 16 web app, Android mobile app (Kotlin + Compose), PostgreSQL, Docker Compose, hot reload, integration testing, and a full agentic development setup for AI coding assistants.
+A Next.js 16 web app with a [Convex](https://convex.dev) backend, written in TypeScript end to end. Sign-in uses Firebase Authentication.
 
 ## Table of Contents
 
-- [Features](#features)
 - [Tech Stack](#tech-stack)
 - [Getting Started](#getting-started)
-  - [Prerequisites](#prerequisites)
-  - [Quick start](#quick-start)
-  - [Manual setup](#manual-setup)
 - [Project Structure](#project-structure)
 - [Environment Variables](#environment-variables)
 - [Development commands](#development-commands)
@@ -18,35 +14,20 @@ A production-ready fullstack starter. Clone it, rename things, and focus on your
 - [Contributing](#contributing)
 - [License](#license)
 
-## Features
-
-- **Go backend** with Gin, structured into clean `cmd/` and `internal/` layers (domain → usecase → infrastructure → transport)
-- **Next.js 16 web app** with React 19, TypeScript 5, Tailwind CSS 4, tRPC, and NextAuth v5
-- **Android mobile app** with Kotlin 2.2, Jetpack Compose BOM 2026.02, and Material3
-- **PostgreSQL 16** managed via Docker Compose with goose migrations
-- **Hot reload** on both web (`pnpm dev`) and backend ([Air](https://github.com/air-verse/air))
-- **Integration tests** using [Testcontainers](https://testcontainers.com/) — no mocks, real DB
-- **Firebase Authentication** across web and Android — Google OAuth + email/password
-- **Redis + Asynq** for background job queues (opt-in)
-- **pprof** profiling endpoints restricted to loopback/private IPs
-- **Prometheus + Grafana** observability stack in Docker Compose
-- **Renovate** for automated dependency updates (Monday morning runs, minor/patch automerge)
-- **golangci-lint**, **ktlint (Spotless)**, and **ESLint** wired into CI
-- **Agentic infrastructure** — AGENTS.md, CLAUDE.md, topic docs, subagents, hooks, and slash commands ready out of the box for all three layers
-
 ## Tech Stack
 
-| Layer | Technology |
+| Area | Technology |
 |---|---|
-| Web | Next.js 16, React 19, TypeScript 5, Tailwind CSS 4 |
-| Backend | Go 1.26, Gin v1.12 |
-| Database | PostgreSQL 16 (via Docker), goose migrations, pgx v5 |
-| Auth | Firebase Authentication (web + Android) |
-| Background jobs | Redis, Asynq (opt-in) |
-| Mobile | Android, Kotlin 2.2, Jetpack Compose BOM 2026.02, Material3 |
-| Dev tools | Air (hot reload), pnpm, Docker, Gradle 9.4 |
-| Testing | Testcontainers (Go), Vitest + Testing Library (web), JUnit 4 + Compose test rules (Android) |
-| Observability | Prometheus, Grafana, Sentry |
+| Web | Next.js 16 (App Router), React 19, TypeScript 5, Tailwind CSS 4, shadcn/ui |
+| Backend | Convex: database, queries and mutations, file storage, reactive updates |
+| Auth | Firebase Authentication (Google + email/password), bridged to NextAuth v5 for server sessions and to Convex as a custom JWT provider |
+| Server-only API | tRPC v11 + React Query v5 |
+| Push notifications | Firebase Cloud Messaging; tokens stored in Convex |
+| Testing | Vitest + Testing Library, `convex-test`, Playwright |
+| Observability | Sentry |
+| Tooling | pnpm, ESLint, Renovate, GitHub Actions |
+
+Why Convex: see [ADR 0009](docs/adr/0009-convex-backend.md).
 
 ## Getting Started
 
@@ -54,12 +35,10 @@ A production-ready fullstack starter. Clone it, rename things, and focus on your
 
 | Tool | Min version | Notes |
 |---|---|---|
-| [Go](https://go.dev/dl/) | 1.26 | |
 | [Node.js](https://nodejs.org/) | 22 | |
 | [pnpm](https://pnpm.io/installation) | any | `npm i -g pnpm` |
-| [Docker Desktop](https://www.docker.com/) | 24 | Required for Postgres and integration tests |
-| [Android Studio Meerkat (2024.3+)](https://developer.android.com/studio) | — | For mobile; needs SDK API 36 + JDK 17 |
-| [Air](https://github.com/air-verse/air) | any | `go install github.com/air-verse/air@latest` |
+| A [Firebase](https://console.firebase.google.com/) project | — | Authentication enabled (Google and/or email/password) |
+| A [Convex](https://dashboard.convex.dev/) account | — | Optional for local work: an anonymous local deployment works without one |
 
 ### Quick start
 
@@ -67,41 +46,25 @@ A production-ready fullstack starter. Clone it, rename things, and focus on your
 git clone https://github.com/your-username/lendloop.git
 cd lendloop
 
-# First-time setup: installs deps, copies .env.example files, checks prerequisites
+# Checks prerequisites, installs dependencies, copies web/.env.example → web/.env.local
 ./scripts/setup.sh        # macOS / Linux
 .\scripts\setup.ps1       # Windows PowerShell
 
-# Start all three services (backend + web + mobile hot-reload) in parallel
+# First run of Convex: log in and pick or create a project.
+# Writes CONVEX_DEPLOYMENT and NEXT_PUBLIC_CONVEX_URL to web/.env.local.
+cd web && pnpm dev:convex
+# Tell Convex which Firebase project issues your users' tokens:
+npx convex env set FIREBASE_PROJECT_ID <your-firebase-project-id>
+cd ..
+
+# Fill in the Firebase and AUTH_SECRET values in web/.env.local, then start Convex + Next.js:
 ./scripts/dev.sh          # macOS / Linux
 .\scripts\dev.ps1         # Windows PowerShell
 ```
 
-### Manual setup
+The app runs at http://localhost:3000.
 
-**Backend:**
-```bash
-cd backend
-cp .env.example .env   # fill in your values
-go mod download
-make docker-run        # start Postgres
-make watch             # hot reload via Air → :8080
-```
-
-**Web:**
-```bash
-cd web
-pnpm install
-cp .env.example .env.local   # fill in Firebase + backend URL
-pnpm dev                     # → :3000
-```
-
-**Mobile:**
-
-Open `mobile/` in Android Studio. The Gradle wrapper handles all SDK downloads. Copy `google-services.json` from your Firebase project into `mobile/app/`.
-
-```bash
-cd mobile && ./gradlew installDebug   # build and install on connected device/emulator
-```
+To try Convex without an account, use `CONVEX_AGENT_MODE=anonymous pnpm dev:convex`. It runs a local deployment on your machine.
 
 ## Project Structure
 
@@ -111,222 +74,118 @@ lendloop/
 ├── CLAUDE.md                    # Claude Code workflow and conventions
 ├── CONTRIBUTING.md              # Contributor guide
 ├── RUNBOOK.md                   # Deployment and operations guide
-├── TEMPLATE_STATUS.md           # Readiness gap tracker
-├── docs/
-│   └── adr/                     # Architecture Decision Records
-├── .github/
-│   └── workflows/
-│       ├── backend-ci.yml / web-ci.yml / mobile-ci.yml  # Per-layer CI on PRs
-│       ├── labeler.yml                # Auto-labels PRs by changed path
-│       └── sync-staging.yml           # Auto-syncs `staging` to `main` on every merge
+├── docs/adr/                    # Architecture Decision Records
+├── .github/workflows/
+│   ├── web-ci.yml               # Lint, test, build, E2E on PRs
+│   ├── labeler.yml              # Auto-labels PRs by changed path
+│   └── sync-staging.yml         # Syncs `staging` to `main` on every merge
 ├── scripts/
-│   ├── dev.sh / dev.ps1               # Start all services in parallel
-│   ├── setup.sh / setup.ps1           # First-run contributor setup
-│   ├── deploy-prod.sh / deploy-prod.ps1  # Rebase production onto main and force-push (with lease) — manual
-│   └── sync-staging.sh                # Rebase staging onto main and force-push (with lease) — run by CI
-├── renovate.json                # Automated dependency updates
-├── .claude/
-│   ├── agents/                  # Specialized Claude subagents
-│   ├── commands/                # Custom slash commands
-│   └── hooks/                   # Auto-format + guard hooks
-├── backend/
-│   ├── docs/                    # Topic docs: routing, testing, migrations, auth, …
-│   ├── cmd/
-│   │   ├── api/main.go          # Entry point — wires all layers
-│   │   └── migrate/main.go      # Migration CLI (goose)
-│   ├── internal/
-│   │   ├── domain/              # Layer 1: entities (no external deps)
-│   │   ├── usecase/             # Layer 2: application logic + interfaces
-│   │   ├── infrastructure/
-│   │   │   ├── database/postgres/  # Repository implementations + Testcontainers tests
-│   │   │   ├── database/migrations/ # SQL migration files (goose)
-│   │   │   ├── cache/redis/     # Redis cache implementation
-│   │   │   ├── queue/           # Asynq task definitions and worker
-│   │   │   └── streams/         # Redis Streams producer/consumer (opt-in)
-│   │   ├── transport/
-│   │   │   ├── handlers/        # HTTP handlers + routes
-│   │   │   └── middleware/      # Logger, auth, rate limiter, pprof guard
-│   │   └── server/server.go     # Wires all layers → *http.Server
-│   ├── pkg/                     # Shared packages (logger, firebase)
-│   ├── .env.example
-│   ├── docker-compose.yml       # Postgres + Prometheus + Grafana
-│   └── Makefile
-├── web/
-│   ├── docs/                    # Topic docs: routing, auth, tRPC, data-fetching, …
-│   ├── app/                     # Next.js App Router
-│   │   ├── (auth)/              # Unauthenticated pages (login, register)
-│   │   └── (dashboard)/         # Protected pages
-│   ├── components/              # Shared UI components (DataTable, layout, common)
-│   ├── features/                # Domain-scoped feature folders
-│   ├── lib/                     # Pure utilities and non-React helpers
-│   ├── server/                  # tRPC routers and server-side logic
-│   └── .env.example
-└── mobile/
-    ├── docs/                    # Topic docs: compose-conventions, architecture, …
-    ├── app/src/main/java/com/lendloop/app/
-    │   ├── MainActivity.kt      # Single Activity entry point
-    │   ├── navigation/          # AppNavGraph, route constants
-    │   ├── ui/state/            # UiState<T> sealed class + UiStateContent composable
-    │   ├── ui/theme/            # Color, Theme, Type (Material3)
-    │   └── data/network/        # ApiClient, OkHttp interceptors
-    └── gradle/libs.versions.toml  # All dependency versions declared here
+│   ├── dev.sh / dev.ps1         # Start Convex + Next.js
+│   ├── setup.sh / setup.ps1     # First-run setup
+│   ├── deploy-prod.sh / .ps1    # Rebase `production` onto `main` and push (manual)
+│   └── sync-staging.sh          # Rebase `staging` onto `main` and push (run by CI)
+├── .claude/                     # Claude Code subagents, slash commands, hooks
+└── web/
+    ├── convex/                  # Convex backend: schema, functions, tests
+    │   └── _generated/          # Generated by the Convex CLI (committed, never edited)
+    ├── app/                     # Next.js App Router
+    │   ├── (auth)/              # Login, register
+    │   └── (dashboard)/         # Signed-in pages
+    ├── components/              # Shared UI (layout, data table, shadcn/ui)
+    ├── features/                # Feature folders (auth, …)
+    ├── lib/                     # Utilities, hooks, Convex and tRPC clients
+    ├── server/                  # tRPC routers for server-only work
+    ├── docs/                    # Topic docs: convex, data-fetching, auth, …
+    └── .env.example
 ```
 
 ## Environment Variables
 
-Copy the example files and fill in your values. Never commit `.env` or `.env.local`.
-
-```bash
-cp backend/.env.example backend/.env
-cp web/.env.example web/.env.local
-```
-
-Key backend variables (`backend/.env.example` has the full list):
+`web/.env.local` holds everything the Next.js app needs. Copy it from `web/.env.example`; never commit it.
 
 | Variable | Required | Description |
 |---|---|---|
-| `PORT` | Yes | HTTP server port (default `8080`) |
-| `ENV` | Yes | `local` / `staging` / `production` |
-| `BLUEPRINT_DB_*` | Yes | PostgreSQL connection (host, port, db, user, password, sslmode) |
-| `FIREBASE_PROJECT_ID` | Yes | Firebase project ID |
-| `FIREBASE_SERVICE_ACCOUNT_JSON` | Yes | Service account key (single-line JSON) |
-| `CORS_ALLOWED_ORIGINS` | Yes | Comma-separated allowed origins |
-| `REDIS_URL` | No | Redis URL — omit to disable caching and job queues |
-| `SENTRY_DSN` | No | Sentry DSN — omit to disable error tracking |
-| `R2_ACCOUNT_ID` | No | Cloudflare R2 — omit to disable object storage |
+| `NEXT_PUBLIC_CONVEX_URL` | Yes | Convex deployment URL. Written by `pnpm dev:convex`. |
+| `CONVEX_DEPLOYMENT` | Yes (dev) | Which deployment the Convex CLI targets. Written by `pnpm dev:convex`. |
+| `AUTH_SECRET` | Yes | NextAuth secret: `openssl rand -base64 32` |
+| `NEXT_PUBLIC_FIREBASE_*` | Yes | Firebase web app config |
+| `FIREBASE_PROJECT_ID` / `FIREBASE_SERVICE_ACCOUNT_JSON` | Yes | Firebase Admin, used by NextAuth to verify sign-ins |
+| `NEXT_PUBLIC_FIREBASE_VAPID_KEY` | No | Web push. Omit to disable push notifications. |
+| `NEXT_PUBLIC_SENTRY_DSN` | No | Omit to disable error tracking |
 
-See `RUNBOOK.md` for the full environment variable reference and production setup guide.
+Convex functions read their own environment variables, set with `npx convex env set`:
+
+| Variable | Required | Description |
+|---|---|---|
+| `FIREBASE_PROJECT_ID` | Yes | Convex accepts Firebase ID tokens issued for this project |
+
+See [RUNBOOK.md](RUNBOOK.md) for production setup.
 
 ## Development commands
 
-### Backend
+Run from `web/`, or use the root `make` targets (`make dev`, `make test`, `make lint`, `make build`).
 
 ```bash
-make docker-run      # start Postgres + Prometheus + Grafana
-make watch           # hot reload via Air
-make run             # run once, no hot reload
-make build           # compile binary
-make test            # unit + integration tests
-make itest           # integration tests only (requires Docker)
-make lint            # golangci-lint
-make swagger         # regenerate Swagger docs
-make docker-down     # stop containers
-make clean           # remove compiled binary
-
-# Migrations
-make migrate-create name=<slug>   # create timestamped migration file
-make migrate-up                   # apply all pending migrations
-make migrate-down                 # roll back last migration
-make migrate-status               # show applied vs. pending
-make migrate-version              # print current schema version
-```
-
-### Web
-
-```bash
-pnpm dev          # dev server → :3000
+pnpm dev:convex   # Convex dev deployment: pushes convex/ on save, regenerates types
+pnpm dev          # Next.js dev server → :3000
 pnpm build        # production build + TypeScript check
-pnpm start        # serve production build
+pnpm start        # serve the production build
 pnpm lint         # ESLint
-pnpm test         # Vitest unit + component tests
+pnpm test         # Vitest: web + Convex function tests
 pnpm test:watch   # Vitest watch mode (use during TDD)
+pnpm test:e2e     # Playwright
 ```
-
-### Mobile
-
-```bash
-./gradlew assembleDebug          # compile debug APK
-./gradlew installDebug           # build + install on device/emulator
-./gradlew lint                   # Android lint
-./gradlew test                   # unit tests (JVM, no device)
-./gradlew connectedAndroidTest   # instrumented tests (device/emulator required)
-./gradlew spotlessCheck          # ktlint formatting check
-./gradlew spotlessApply          # auto-fix ktlint formatting
-./gradlew clean                  # clean build outputs
-```
-
-On Windows outside Git Bash, use `.\gradlew.bat` instead of `./gradlew`.
 
 ### Deploy
 
 ```bash
-make deploy-prod   # rebase the `production` branch onto `main` and force-push (with lease) to trigger a deploy
+make deploy-prod   # rebase `production` onto `main` and push (with lease) to trigger a deploy
 ```
 
-`staging` syncs to `main` automatically on every merge via `.github/workflows/sync-staging.yml` — no manual step needed. `production` only advances when you run `make deploy-prod`.
-
-See [RUNBOOK.md](RUNBOOK.md#triggering-a-deploy) for the full deploy workflow, prerequisites, and platform setup.
+`staging` follows `main` automatically through `.github/workflows/sync-staging.yml`. See [RUNBOOK.md](RUNBOOK.md#triggering-a-deploy).
 
 ## Testing
 
-Backend tests use [Testcontainers](https://testcontainers.com/) to spin up real PostgreSQL and Redis instances — database mocking is prohibited.
+All tests run with Vitest from `web/`:
 
-```bash
-cd backend
-make test    # unit + integration tests
-make itest   # integration tests only (Docker must be running)
-```
+- **Convex functions** (`convex/*.test.ts`) run against an in-memory Convex backend with [`convex-test`](https://docs.convex.dev/testing/convex-test). No mocks of the database.
+- **Components, hooks and utilities** use `@testing-library/react` in jsdom, with `convex/react` mocked at the boundary.
+- **End-to-end** tests use Playwright (`pnpm test:e2e`).
 
-Web tests use [Vitest](https://vitest.dev/) with `@testing-library/react`:
-
-```bash
-cd web
-pnpm test         # run once
-pnpm test:watch   # watch mode
-```
-
-Mobile has two test tiers:
-
-```bash
-cd mobile
-./gradlew test                   # unit tests — JVM only, no device needed
-./gradlew connectedAndroidTest   # instrumented tests — requires emulator or device
-```
+See [`web/docs/testing.md`](web/docs/testing.md) and [`web/docs/convex.md`](web/docs/convex.md#testing).
 
 ## Working with AI Agents
 
-This template ships with a complete agentic development setup so AI assistants have the context they need to work accurately and consistently.
-
 ### For any AI coding agent
 
-A layered `AGENTS.md` system follows the [AGENTS.md open standard](https://agents.md). The closest file to the code you are editing takes precedence:
+`AGENTS.md` files follow the [AGENTS.md open standard](https://agents.md). The one closest to the code you are editing takes precedence:
 
 | File | Covers |
 |---|---|
 | [`AGENTS.md`](AGENTS.md) | Project overview, setup, cross-cutting conventions, security |
-| [`backend/AGENTS.md`](backend/AGENTS.md) | Go commands, project structure, links to topic docs |
-| [`web/AGENTS.md`](web/AGENTS.md) | pnpm commands, Next.js conventions, links to topic docs |
-| [`mobile/AGENTS.md`](mobile/AGENTS.md) | Gradle commands, Android conventions, links to topic docs |
+| [`web/AGENTS.md`](web/AGENTS.md) | pnpm commands, Next.js and Convex conventions, links to topic docs |
 
-Topic-specific documentation lives in `backend/docs/`, `web/docs/`, and `mobile/docs/`. Each file is kept in sync with the source code it describes and includes `last_verified` metadata so agents can detect when it may be stale.
+Topic docs live in [`web/docs/`](web/docs/). Each one lists the source files it describes and a `last_verified` date, so agents can tell when it may be stale.
 
 ### For Claude Code
 
-Additional infrastructure in `.claude/` provides a deeper integration:
-
 | Path | Purpose |
 |---|---|
-| [`CLAUDE.md`](CLAUDE.md) | Feature development workflow, all conventions |
-| `.claude/agents/` | Specialized subagents: `backend`, `web`, `mobile`, `reviewer`, `db-explorer`, `docs` |
-| `.claude/commands/` | Slash commands: `/project:implement`, `/project:check`, `/project:test`, `/project:new-route` |
-| `.claude/hooks/` | Auto-formats Go and TypeScript files on save; blocks dangerous commands |
+| [`CLAUDE.md`](CLAUDE.md) | Feature workflow and conventions |
+| `.claude/agents/` | Subagents: `web`, `reviewer`, `docs` |
+| `.claude/commands/` | Slash commands: `/project:implement`, `/project:check`, `/project:test` |
+| `.claude/hooks/` | Auto-formats TypeScript on save; blocks dangerous commands |
 
-The recommended workflow for any implementation:
-
-1. Check the relevant topic doc in `backend/docs/`, `web/docs/`, or `mobile/docs/` before writing code
-2. Implement against documented patterns rather than general training data
-3. Update the doc file after implementation so the next agent session starts with accurate context
+Workflow: read the relevant topic doc, implement against it, then update the doc.
 
 ### Architecture decisions
 
-Major technology choices are documented in [`docs/adr/`](docs/adr/) as Architecture Decision Records — why each technology was chosen and what trade-offs were accepted.
+Technology choices and their trade-offs are recorded in [`docs/adr/`](docs/adr/).
 
 ## Contributing
 
-Please read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
-
-For deployment and operations, see [RUNBOOK.md](RUNBOOK.md).
+Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. For deployment and operations, see [RUNBOOK.md](RUNBOOK.md).
 
 ## License
 
-This project is licensed under the MIT License — see the [LICENSE](LICENSE) file for details.
+MIT — see [LICENSE](LICENSE).
