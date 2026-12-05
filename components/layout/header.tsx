@@ -10,7 +10,7 @@ export default function Header() {
     <header className="sticky top-0 z-50 w-full bg-primary text-primary-foreground">
       {/* Same Container as the page, so the logo and buttons line up with the content. */}
       <Container className="flex h-14 items-center gap-3 sm:px-8">
-        <Logo />
+        <Logo tone="inverted" />
         <div className="flex-1" />
         <NavAuth />
         {/* Signed-out visitors are asked to sign in first, then land on the form. */}
