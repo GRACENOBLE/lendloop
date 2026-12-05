@@ -70,7 +70,7 @@ export function PublicToolFeed({ intro }: PublicToolFeedProps) {
           ) : (
             <ToolGrid dense>
               {tools.map((tool) => (
-                <ToolCard key={tool._id} tool={tool} />
+                <ToolCard key={tool._id} tool={tool} showCategory={false} />
               ))}
             </ToolGrid>
           )}

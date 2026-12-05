@@ -65,7 +65,8 @@ describe('PublicToolFeed', () => {
     const drillLink = screen.getByRole('link', { name: /cordless drill/i })
     expect(drillLink).toHaveAttribute('href', `/tools/${drill._id}`)
     expect(within(drillLink).getByRole('img', { name: 'Cordless drill' })).toHaveAttribute('src', drill.imageUrl)
-    expect(within(drillLink).getByText('Power tools')).toBeInTheDocument()
+    // The home grid leaves the category out; the category list beside it covers that.
+    expect(within(drillLink).queryByText('Power tools')).not.toBeInTheDocument()
 
     const rakeLink = screen.getByRole('link', { name: /leaf rake/i })
     expect(rakeLink).toHaveAttribute('href', `/tools/${rake._id}`)

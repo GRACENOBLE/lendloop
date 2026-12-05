@@ -11,6 +11,8 @@ interface ToolCardProps {
   /** Omitted on the public feed, which only lists available tools. */
   availability?: Availability
   isMine?: boolean
+  /** The public feed leaves it out: the category list beside the grid covers it. */
+  showCategory?: boolean
   children?: ReactNode
 }
 
@@ -18,7 +20,7 @@ interface ToolCardProps {
  * A tool in a grid: the photo in a rounded tile, with the name, category and availability
  * under it and no card around them. The whole thing links to the tool's page.
  */
-export function ToolCard({ tool, availability, isMine = false, children }: ToolCardProps) {
+export function ToolCard({ tool, availability, isMine = false, showCategory = true, children }: ToolCardProps) {
   return (
     <Link
       href={`/tools/${tool._id}`}
@@ -39,7 +41,9 @@ export function ToolCard({ tool, availability, isMine = false, children }: ToolC
       </div>
       <div className="flex flex-1 flex-col gap-0.5 px-0.5">
         <p className="truncate text-sm font-medium sm:text-base">{tool.name}</p>
-        <p className="text-xs text-muted-foreground sm:text-sm">{CATEGORY_LABELS[tool.category]}</p>
+        {showCategory && (
+          <p className="text-xs text-muted-foreground sm:text-sm">{CATEGORY_LABELS[tool.category]}</p>
+        )}
         {availability && <AvailabilityBadge availability={availability} className="mt-1.5" />}
         {children && <div className="mt-1.5 flex flex-1 flex-col">{children}</div>}
       </div>

@@ -25,6 +25,13 @@ describe('ToolBoard', () => {
     expect(screen.getByTestId('tool-grid-skeleton')).toBeInTheDocument()
   })
 
+  it('shows each card\'s category', () => {
+    mocks.query.mockReturnValue([drillSummary, rakeSummary])
+    render(<ToolBoard />, { wrapper: withNuqsTestingAdapter() })
+    const drillCard = screen.getByRole('link', { name: /cordless drill/i })
+    expect(within(drillCard).getByText('Power tools')).toBeInTheDocument()
+  })
+
   it('shows availability and marks my own tools', () => {
     mocks.query.mockReturnValue([drillSummary, rakeSummary])
     render(<ToolBoard />, { wrapper: withNuqsTestingAdapter() })
