@@ -13,7 +13,7 @@ const Hero = () => {
           at the top edge, so the header and the hero still read as one block. */}
       <div data-slot="hero-background" aria-hidden="true" className="absolute inset-0">
         <Grainient
-          colors={['#171717', '#1e1b4b', '#3730a3', '#6366f1', '#a5b4fc']}
+          colors={['#171717', '#171717', '#161427', '#1e1b4b', '#312e81']}
           angle={180}
           clickSwirl={false}
         />
