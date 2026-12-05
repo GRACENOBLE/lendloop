@@ -89,10 +89,11 @@ export function AppSidebar() {
   return (
     <Sidebar variant="inset" collapsible="icon" className="[&_[data-slot=sidebar-inner]]:bg-transparent">
       <SidebarHeader className="min-h-14 flex-row items-center pt-0">
-        {/* The mark and wordmark lead home; on the rail the wordmark hides and the mark
-            centers over the icons in a button-wide box. */}
+        {/* The mark and wordmark lead to the board, the signed-in home (/ redirects there).
+            On the rail the wordmark hides and the mark centers over the icons in a
+            button-wide box. */}
         <Link
-          href="/"
+          href="/tools"
           aria-label="LendLoop home"
           className="flex items-center gap-2 rounded-md px-2 text-foreground outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring group-data-[collapsible=icon]:w-8 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
         >

@@ -63,9 +63,9 @@ describe('AppSidebar', () => {
     expect(sidebar).toHaveAttribute('data-state', 'collapsed')
   })
 
-  it('leads home from the logo', () => {
+  it('leads to the board from the logo: signed in, the home page redirects there anyway', () => {
     renderSidebar()
-    expect(screen.getByRole('link', { name: 'LendLoop home' })).toHaveAttribute('href', '/')
+    expect(screen.getByRole('link', { name: 'LendLoop home' })).toHaveAttribute('href', '/tools')
   })
 
   it("marks the current page's item, including on pages under it", () => {
