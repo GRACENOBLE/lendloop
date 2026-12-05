@@ -1,7 +1,6 @@
 'use client'
 
 import { Bookmark01Icon, DashboardSquare02Icon, GridViewIcon, InboxIcon, PackageIcon, SentIcon, Settings01Icon } from '@hugeicons/core-free-icons'
-import { UserButton } from '@clerk/nextjs'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { Icon, type IconData } from '@/components/common/Icon'
@@ -19,6 +18,7 @@ import {
   SidebarMenuItem,
   SidebarSeparator,
 } from '@/components/ui/sidebar'
+import { SidebarUser } from './SidebarUser'
 
 type NavGroup = 'lending' | 'account'
 
@@ -112,11 +112,9 @@ export function AppSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
-      {/* On the rail only the avatar shows: the name beside it hides. */}
+      {/* The user, as a row like the nav items; on the rail only the avatar shows. */}
       <SidebarFooter className="pb-0">
-        <div className="flex min-h-8 items-center px-2 group-data-[collapsible=icon]:px-0">
-          <UserButton showName appearance={{ elements: { userButtonOuterIdentifier: 'group-data-[collapsible=icon]:hidden' } }} />
-        </div>
+        <SidebarUser />
       </SidebarFooter>
     </Sidebar>
   )

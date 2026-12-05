@@ -5,7 +5,7 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 
 const nav = vi.hoisted(() => ({ pathname: '/tools' }))
 vi.mock('next/navigation', () => ({ usePathname: () => nav.pathname }))
-vi.mock('@clerk/nextjs', () => ({ UserButton: () => <div data-testid="user-button" /> }))
+vi.mock('../SidebarUser', () => ({ SidebarUser: () => <div data-testid="sidebar-user" /> }))
 
 import { AppSidebar, isActivePath, navItems } from '../AppSidebar'
 
@@ -75,12 +75,13 @@ describe('AppSidebar', () => {
     expect(screen.getByRole('link', { name: 'My listings' })).toHaveAttribute('data-active', 'false')
   })
 
-  it('links every item and shows the user button', () => {
-    renderSidebar()
+  it('links every item and ends with the user row in the footer', () => {
+    const { container } = renderSidebar()
     for (const item of navItems) {
       expect(screen.getByRole('link', { name: item.title })).toHaveAttribute('href', item.url)
     }
-    expect(screen.getByTestId('user-button')).toBeInTheDocument()
+    const footer = container.querySelector('[data-slot="sidebar-footer"]')
+    expect(footer).toContainElement(screen.getByTestId('sidebar-user'))
   })
 
   it('spaces the menu buttons apart, expanded and collapsed', () => {
