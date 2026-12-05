@@ -1,9 +1,9 @@
-import { auth } from '@/auth'
+import { currentUser } from '@clerk/nextjs/server'
 import { redirect } from 'next/navigation'
 
 export default async function SettingsPage() {
-  const session = await auth()
-  if (!session) redirect('/login')
+  const user = await currentUser()
+  if (!user) redirect('/login')
 
   return (
     <div className="flex flex-1 flex-col gap-6 p-8">
@@ -14,10 +14,8 @@ export default async function SettingsPage() {
       <div className="rounded-lg border p-6">
         <h2 className="text-sm font-medium">Account</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          {session.user?.name && (
-            <span className="block">{session.user.name}</span>
-          )}
-          {session.user?.email}
+          {user.fullName && <span className="block">{user.fullName}</span>}
+          {user.primaryEmailAddress?.emailAddress}
         </p>
       </div>
     </div>

@@ -11,6 +11,10 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
   # Inlined at build time; the client only needs a well-formed URL in CI.
   NEXT_PUBLIC_CONVEX_URL: https://placeholder.convex.cloud
+  # Clerk development-instance keys, stored as repository secrets. Needed to build and
+  # to run E2E; without them Clerk would try to create a keyless app in CI.
+  NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+  CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
 
 jobs:
   ci:
@@ -47,10 +51,4 @@ jobs:
       - name: E2E tests
         run: pnpm test:e2e
         env:
-          AUTH_SECRET: ci-test-secret-not-used-in-prod
-          NEXT_PUBLIC_FIREBASE_API_KEY: placeholder
-          NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: placeholder.firebaseapp.com
-          NEXT_PUBLIC_FIREBASE_PROJECT_ID: placeholder
-          FIREBASE_PROJECT_ID: placeholder
-          FIREBASE_SERVICE_ACCOUNT_JSON: '{"type":"service_account"}'
           NEXT_TELEMETRY_DISABLED: 1

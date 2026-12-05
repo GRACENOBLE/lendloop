@@ -12,7 +12,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from '@/components/ui/sidebar'
-import { UserMenu } from '@/features/auth/components/UserMenu'
+import { UserButton } from '@clerk/nextjs'
 import Link from 'next/link'
 
 const navItems = [
@@ -46,7 +46,7 @@ export function AppSidebar() {
         </SidebarGroup>
       </SidebarContent>
       <SidebarFooter className="p-3">
-        <UserMenu />
+        <UserButton showName />
       </SidebarFooter>
     </Sidebar>
   )

@@ -1,38 +1,16 @@
 'use client'
 
-import { ConvexProviderWithAuth, ConvexReactClient, useConvexAuth, useMutation } from 'convex/react'
-import { onIdTokenChanged, type User } from 'firebase/auth'
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useAuth } from '@clerk/nextjs'
+import { ConvexReactClient, useConvexAuth, useMutation } from 'convex/react'
+import { ConvexProviderWithClerk } from 'convex/react-clerk'
+import { useEffect, type ReactNode } from 'react'
 import { api } from '@/convex/_generated/api'
-import { getFirebaseAuth } from '@/lib/firebase'
 
 const convexUrl = process.env.NEXT_PUBLIC_CONVEX_URL
 if (!convexUrl) {
   throw new Error('NEXT_PUBLIC_CONVEX_URL is not set. Run `pnpm dev:convex` once to create .env.local entries.')
 }
 const convex = new ConvexReactClient(convexUrl)
-
-/**
- * Adapts Firebase Auth to Convex: Convex calls fetchAccessToken whenever it needs a
- * token and receives the signed-in user's Firebase ID token.
- */
-export function useFirebaseAuthForConvex() {
-  // undefined until Firebase has restored the persisted session
-  const [user, setUser] = useState<User | null | undefined>(undefined)
-
-  useEffect(() => onIdTokenChanged(getFirebaseAuth(), setUser), [])
-
-  const fetchAccessToken = useCallback(
-    async ({ forceRefreshToken }: { forceRefreshToken: boolean }) =>
-      user ? user.getIdToken(forceRefreshToken) : null,
-    [user],
-  )
-
-  return useMemo(
-    () => ({ isLoading: user === undefined, isAuthenticated: !!user, fetchAccessToken }),
-    [user, fetchAccessToken],
-  )
-}
 
 /** Creates or refreshes the signed-in user's Convex row each time they authenticate. */
 export function StoreUserOnSignIn() {
@@ -47,11 +25,15 @@ export function StoreUserOnSignIn() {
   return null
 }
 
+/**
+ * Convex client authenticated with the Clerk session. Must render inside ClerkProvider
+ * (app/layout.tsx). Convex verifies the token against CLERK_JWT_ISSUER_DOMAIN.
+ */
 export function ConvexClientProvider({ children }: { children: ReactNode }) {
   return (
-    <ConvexProviderWithAuth client={convex} useAuth={useFirebaseAuthForConvex}>
+    <ConvexProviderWithClerk client={convex} useAuth={useAuth}>
       <StoreUserOnSignIn />
       {children}
-    </ConvexProviderWithAuth>
+    </ConvexProviderWithClerk>
   )
 }

@@ -1,38 +1,31 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
+
+const signedIn = vi.hoisted(() => ({ value: false }))
+
+vi.mock('@clerk/nextjs', () => ({
+  Show: ({ when, children }: { when: 'signed-in' | 'signed-out'; children: React.ReactNode }) =>
+    (when === 'signed-in') === signedIn.value ? <>{children}</> : null,
+  UserButton: () => <div data-testid="user-button" />,
+}))
+
 import { NavAuth } from '../NavAuth'
 
-vi.mock('@/features/auth/hooks/useSession', () => ({
-  useSession: vi.fn(),
-}))
-
-vi.mock('@/features/auth/components/UserMenu', () => ({
-  UserMenu: () => <div data-testid="user-menu" />,
-}))
-
-vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn() }),
-}))
-
-import { useSession } from '@/features/auth/hooks/useSession'
-const mockUseSession = vi.mocked(useSession)
-
 describe('NavAuth', () => {
-  it('shows a loading skeleton while session is loading', () => {
-    mockUseSession.mockReturnValue({ isLoading: true, isAuthenticated: false, user: null })
-    const { container } = render(<NavAuth />)
-    expect(container.querySelector('.animate-pulse')).toBeInTheDocument()
+  beforeEach(() => {
+    signedIn.value = false
   })
 
-  it('renders UserMenu when authenticated', () => {
-    mockUseSession.mockReturnValue({ isLoading: false, isAuthenticated: true, user: { email: 'a@b.com' } })
+  it('renders a sign-in link when signed out', () => {
     render(<NavAuth />)
-    expect(screen.getByTestId('user-menu')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /sign in/i })).toHaveAttribute('href', '/login')
+    expect(screen.queryByTestId('user-button')).not.toBeInTheDocument()
   })
 
-  it('renders a sign-in link when unauthenticated', () => {
-    mockUseSession.mockReturnValue({ isLoading: false, isAuthenticated: false, user: null })
+  it('renders the Clerk user button when signed in', () => {
+    signedIn.value = true
     render(<NavAuth />)
-    expect(screen.getByRole('link', { name: /sign in/i })).toBeInTheDocument()
+    expect(screen.getByTestId('user-button')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /sign in/i })).not.toBeInTheDocument()
   })
 })

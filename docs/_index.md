@@ -15,6 +15,6 @@ The `docs` agent reads this index first to locate the right file.
 | Observability (Sentry error tracking) | [observability.md](observability.md) | `sentry.client.config.ts`, `sentry.server.config.ts`, `sentry.edge.config.ts`, `next.config.ts`, `.env.example` |
 | Firebase Cloud Messaging — permission, token, service worker, useFCM hook | [fcm.md](fcm.md) | `lib/fcm.ts`, `lib/useFCM.ts`, `convex/notifications.ts`, `public/firebase-messaging-sw.js` |
 | File storage (Convex) — upload URL, uploadToConvex, useUpload hook | [storage.md](storage.md) | `convex/files.ts`, `lib/storage.ts`, `lib/useUpload.ts` |
-| Authentication (NextAuth v5) — providers, session, proxy, forms, hooks | [auth.md](auth.md) | `auth.ts`, `proxy.ts`, `features/auth/` |
+| Authentication (Clerk) — provider, proxy, sign-in pages, server helpers, tRPC context | [auth.md](auth.md) | `proxy.ts`, `app/layout.tsx`, `app/(auth)/`, `components/layout/NavAuth.tsx` |
 | DataTable component (TanStack Table v8) — sorting, filtering, pagination, column definitions | [data-table.md](data-table.md) | `components/data-table/DataTable.tsx`, `components/data-table/columns.ts`, `components/data-table/index.ts`, `app/demo/page.tsx`, `app/demo/DemoTable.tsx` |
 | URL search-param state (nuqs) — useQueryState, parsers, server cache | [url-state.md](url-state.md) | `app/providers.tsx` |

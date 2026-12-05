@@ -1,19 +1,20 @@
-"use client"
-
-import Link from "next/link"
-import { useSession } from "@/features/auth/hooks/useSession"
-import { UserMenu } from "@/features/auth/components/UserMenu"
-import { Button } from "@/components/ui/button"
+import Link from 'next/link'
+import { Suspense } from 'react'
+import { Show, UserButton } from '@clerk/nextjs'
+import { Button } from '@/components/ui/button'
 
 export function NavAuth() {
-  const { isAuthenticated, isLoading } = useSession()
-
-  if (isLoading) return <div className="h-8 w-8 rounded-full bg-muted animate-pulse" />
-  if (isAuthenticated) return <UserMenu />
-
+  // <Show> reads the request when rendered on the server, so keep it inside Suspense.
   return (
-    <Button asChild variant="ghost" size="sm">
-      <Link href="/login">Sign in</Link>
-    </Button>
+    <Suspense>
+      <Show when="signed-out">
+        <Button asChild variant="ghost" size="sm">
+          <Link href="/login">Sign in</Link>
+        </Button>
+      </Show>
+      <Show when="signed-in">
+        <UserButton />
+      </Show>
+    </Suspense>
   )
 }

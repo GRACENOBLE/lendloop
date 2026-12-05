@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 
-vi.mock('@/auth', () => ({
-  auth: vi.fn().mockResolvedValue(null),
+vi.mock('@clerk/nextjs/server', () => ({
+  auth: vi.fn().mockResolvedValue({ userId: null }),
 }))
 
 vi.mock('next/headers', () => ({
@@ -19,7 +19,6 @@ describe('createServerCaller', () => {
   it('returns a caller with the expected router shape', async () => {
     const caller = await createServerCaller()
     expect(typeof caller.auth.session).toBe('function')
-    expect(typeof caller.auth.signOut).toBe('function')
   })
 
   it('propagates request headers into the tRPC context', async () => {

@@ -2,11 +2,12 @@ import { beforeEach, describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { ProfileCard } from '../dashboard/ProfileCard'
 import { LiveProfileCard } from '../dashboard/LiveProfileCard'
+import { profileFromClerkUser } from '../dashboard/profileFromClerkUser'
 
 /**
  * DashboardPage is an async Server Component, which Vitest (jsdom) cannot render.
- * We test its pieces: ProfileCard (display) and LiveProfileCard (Convex profile with
- * session fallback). The full page is covered by Playwright E2E.
+ * We test its pieces: profileFromClerkUser (server fallback), ProfileCard (display) and
+ * LiveProfileCard (Convex profile with fallback). The full page is covered by Playwright E2E.
  */
 
 const useQuery = vi.hoisted(() => vi.fn())
@@ -61,5 +62,28 @@ describe('LiveProfileCard', () => {
     render(<LiveProfileCard fallback={sessionProfile} />)
     expect(screen.getByText('Bob Updated')).toBeInTheDocument()
     expect(screen.queryByText('Bob From Session')).not.toBeInTheDocument()
+  })
+})
+
+describe('profileFromClerkUser', () => {
+  it('uses the full name, primary email and Clerk id', () => {
+    expect(
+      profileFromClerkUser({
+        id: 'user_123',
+        fullName: 'Ada Lovelace',
+        primaryEmailAddress: { emailAddress: 'ada@example.com' },
+      }),
+    ).toEqual({ uid: 'user_123', email: 'ada@example.com', displayName: 'Ada Lovelace' })
+  })
+
+  it('falls back to the email, then "User", for the display name', () => {
+    expect(
+      profileFromClerkUser({ id: 'u', fullName: null, primaryEmailAddress: { emailAddress: 'x@y.z' } }).displayName,
+    ).toBe('x@y.z')
+    expect(profileFromClerkUser({ id: 'u', fullName: null, primaryEmailAddress: null })).toEqual({
+      uid: 'u',
+      email: null,
+      displayName: 'User',
+    })
   })
 })

@@ -1,64 +1,45 @@
-import { act, render, renderHook, waitFor } from '@testing-library/react'
+import { render, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => {
   process.env.NEXT_PUBLIC_CONVEX_URL = 'https://test.convex.cloud'
   return {
-    idTokenListener: null as null | ((user: unknown) => void),
-    unsubscribe: vi.fn(),
     useConvexAuth: vi.fn(),
     storeUser: vi.fn(),
+    providerProps: null as null | Record<string, unknown>,
   }
 })
 
-vi.mock('firebase/auth', () => ({
-  onIdTokenChanged: (_auth: unknown, listener: (user: unknown) => void) => {
-    mocks.idTokenListener = listener
-    return mocks.unsubscribe
-  },
-}))
-vi.mock('@/lib/firebase', () => ({ getFirebaseAuth: () => ({}) }))
+vi.mock('@clerk/nextjs', () => ({ useAuth: () => ({}) }))
 vi.mock('convex/react', () => ({
   ConvexReactClient: class {},
-  ConvexProviderWithAuth: ({ children }: { children: React.ReactNode }) => children,
   useConvexAuth: mocks.useConvexAuth,
   useMutation: () => mocks.storeUser,
 }))
+vi.mock('convex/react-clerk', () => ({
+  ConvexProviderWithClerk: ({ children, ...props }: { children: React.ReactNode }) => {
+    mocks.providerProps = props
+    return children
+  },
+}))
 
-import { StoreUserOnSignIn, useFirebaseAuthForConvex } from '../ConvexClientProvider'
+import { useAuth } from '@clerk/nextjs'
+import { ConvexClientProvider, StoreUserOnSignIn } from '../ConvexClientProvider'
 
 beforeEach(() => {
   vi.clearAllMocks()
-  mocks.idTokenListener = null
+  mocks.providerProps = null
 })
 
-describe('useFirebaseAuthForConvex', () => {
-  it('is loading until Firebase reports the session', () => {
-    const { result } = renderHook(() => useFirebaseAuthForConvex())
-    expect(result.current).toMatchObject({ isLoading: true, isAuthenticated: false })
-  })
-
-  it('reports signed out and returns no token without a user', async () => {
-    const { result } = renderHook(() => useFirebaseAuthForConvex())
-    act(() => mocks.idTokenListener!(null))
-    expect(result.current).toMatchObject({ isLoading: false, isAuthenticated: false })
-    expect(await result.current.fetchAccessToken({ forceRefreshToken: false })).toBeNull()
-  })
-
-  it('returns the Firebase ID token, forcing a refresh when Convex asks', async () => {
-    const getIdToken = vi.fn(async (force?: boolean) => (force ? 'fresh-token' : 'cached-token'))
-    const { result } = renderHook(() => useFirebaseAuthForConvex())
-    act(() => mocks.idTokenListener!({ getIdToken }))
-
-    expect(result.current.isAuthenticated).toBe(true)
-    expect(await result.current.fetchAccessToken({ forceRefreshToken: false })).toBe('cached-token')
-    expect(await result.current.fetchAccessToken({ forceRefreshToken: true })).toBe('fresh-token')
-  })
-
-  it('unsubscribes from Firebase on unmount', () => {
-    const { unmount } = renderHook(() => useFirebaseAuthForConvex())
-    unmount()
-    expect(mocks.unsubscribe).toHaveBeenCalled()
+describe('ConvexClientProvider', () => {
+  it("authenticates Convex with Clerk's useAuth", () => {
+    mocks.useConvexAuth.mockReturnValue({ isAuthenticated: false, isLoading: false })
+    render(
+      <ConvexClientProvider>
+        <p>child</p>
+      </ConvexClientProvider>,
+    )
+    expect(mocks.providerProps?.useAuth).toBe(useAuth)
   })
 })
 

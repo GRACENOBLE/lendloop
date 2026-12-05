@@ -1,307 +1,129 @@
 ---
 topic: auth
-last_verified: 2026-06-24
+last_verified: 2026-12-05
 sources:
-  - auth.ts
-  - lib/firebase.ts
-  - lib/firebase-admin.ts
-  - app/api/auth/[...nextauth]/route.ts
   - proxy.ts
+  - app/layout.tsx
+  - app/(auth)/login/[[...login]]/page.tsx
+  - app/(auth)/register/[[...register]]/page.tsx
+  - app/(dashboard)/dashboard/page.tsx
+  - app/(dashboard)/dashboard/profileFromClerkUser.ts
+  - app/(dashboard)/settings/page.tsx
+  - components/layout/NavAuth.tsx
+  - components/layout/AppSidebar.tsx
+  - lib/convex/ConvexClientProvider.tsx
+  - convex/auth.config.ts
   - server/trpc.ts
   - server/routers/auth.ts
-  - app/providers.tsx
-  - features/auth/types.ts
-  - features/auth/validation.ts
-  - features/auth/components/LoginForm.tsx
-  - features/auth/components/RegisterForm.tsx
-  - features/auth/components/GoogleSignInButton.tsx
-  - features/auth/components/UserMenu.tsx
-  - features/auth/hooks/useSession.ts
-  - features/auth/hooks/useSignOut.ts
-  - app/(auth)/login/page.tsx
-  - app/(auth)/register/page.tsx
-  - app/(dashboard)/dashboard/page.tsx
 ---
 
-# Authentication
+# Authentication (Clerk)
 
-Firebase-first auth with NextAuth v5 (Auth.js) for session management.
+Clerk owns sign-up, sign-in, sessions and the user profile UI. The app reads the session from Clerk on the server, and Convex verifies Clerk session tokens for data access.
 
-**Flow overview:**
-1. Client signs in with Firebase Auth (Google popup or email/password).
-2. Client retrieves a Firebase ID token (`user.getIdToken()`).
-3. Client calls NextAuth's Credentials provider with `{ idToken }`.
-4. `auth.ts` verifies the token with Firebase Admin SDK (`verifyIdToken`), extracts claims, and returns a NextAuth user.
-5. NextAuth issues a JWT session cookie.
+| Where | How it knows who the user is |
+|---|---|
+| `proxy.ts` | `clerkMiddleware` — redirects signed-out visitors away from protected routes |
+| Server Components, route handlers | `await auth()` (user id) or `await currentUser()` (full profile) from `@clerk/nextjs/server` |
+| Client Components | `useAuth()`, `useUser()`, `<Show>`, `<UserButton />` from `@clerk/nextjs` |
+| Convex functions | `ctx.auth.getUserIdentity()` — the Clerk token, verified by Convex (see [convex.md](convex.md#auth)) |
+| tRPC | `ctx.userId` from `createTRPCContext` (Clerk `auth()`) |
 
 ## Packages
 
-```json
-"next-auth": "beta",
-"firebase": "^12.x",
-"firebase-admin": "^14.x",
-"react-hook-form": "^7.x",
-"@hookform/resolvers": "^5.x"
+- `@clerk/nextjs` (Core 3) — provider, components, server helpers, middleware
+- `@clerk/ui` — the `shadcn` theme so Clerk's components match the app
+
+## Setup
+
+`.env.local`:
+
+```
+NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_test_...
+CLERK_SECRET_KEY=sk_test_...
 ```
 
-## Config (`auth.ts`)
+Pull them with `pnpm dlx clerk@latest env pull` once the project is linked to its Clerk application (`pnpm dlx clerk@latest link`), or copy them from the Clerk Dashboard. Never import `CLERK_SECRET_KEY` into client code.
 
-Lives at the web root. Exports four named values used throughout the app:
+For Convex, activate the **Convex integration** in the Clerk Dashboard (or create a JWT template named `convex`) and set the Frontend API URL on each Convex deployment:
 
-```ts
-export const { handlers, auth, signIn, signOut } = NextAuth({ ... })
+```bash
+npx convex env set CLERK_JWT_ISSUER_DOMAIN https://<your-app>.clerk.accounts.dev
 ```
 
-- **`handlers`** — `{ GET, POST }` for the route handler.
-- **`auth()`** — async function; call in Server Components, Server Actions, and proxy to read the session.
-- **`signIn(provider, options)`** — trigger sign-in from server context.
-- **`signOut(options)`** — trigger sign-out from server context.
+## Provider (`app/layout.tsx`)
 
-### Provider
-
-Single **Credentials** provider that accepts `{ idToken: string }`.
-
-`authorize()`:
-1. Validates `idToken` is a non-empty string with Zod.
-2. Calls `verifyFirebaseToken(idToken)` (Firebase Admin SDK) — verifies signature, expiry, audience, and issuer.
-3. Returns `{ id, email, name, image }` from the decoded claims, or `null` on any failure.
-
-### Session strategy
-
-```ts
-session: { strategy: 'jwt' }
-```
-
-### Custom sign-in page
-
-```ts
-pages: { signIn: '/login' }
-```
-
-## Firebase Admin SDK (`lib/firebase-admin.ts`)
-
-Initialises the Admin app once (singleton) and exports `verifyFirebaseToken`:
-
-```ts
-export async function verifyFirebaseToken(idToken: string) {
-  return getAuth(getAdminApp()).verifyIdToken(idToken)
-}
-```
-
-Initialization precedence:
-1. `FIREBASE_SERVICE_ACCOUNT_JSON` (full service account JSON string) — works everywhere.
-2. `FIREBASE_PROJECT_ID` alone — works on GCP with Application Default Credentials.
-
-## Firebase Client SDK (`lib/firebase.ts`)
-
-Exports `getFirebaseAuth()` for use in client components. Initialises the Firebase app once using `NEXT_PUBLIC_FIREBASE_*` env vars.
-
-## Route handler (`app/api/auth/[...nextauth]/route.ts`)
-
-```ts
-import { handlers } from "@/auth"
-export const { GET, POST } = handlers
-```
-
-All NextAuth HTTP endpoints (`/api/auth/callback/*`, `/api/auth/session`, etc.) are handled here.
-
-## Route protection
-
-### Proxy (`proxy.ts`)
-
-```ts
-import { auth } from "@/auth"
-
-export default auth((req: NextAuthRequest) => {
-  if (!req.auth) {
-    const loginUrl = new URL("/login", req.url)
-    loginUrl.searchParams.set("callbackUrl", req.nextUrl.pathname + req.nextUrl.search)
-    return NextResponse.redirect(loginUrl)
-  }
-})
-
-export const config = {
-  matcher: ["/dashboard/:path*", "/settings/:path*"],
-}
-```
-
-Unauthenticated requests to `/dashboard/*` or `/settings/*` are redirected to `/login?callbackUrl=<original-path-and-query>`.
-
-### Additional guard in Server Components
-
-Protected pages call `auth()` directly and redirect if no session is returned:
-
-```ts
-// app/(dashboard)/dashboard/page.tsx
-const session = await auth()
-if (!session) redirect('/login')
-```
-
-## Reading the session
-
-### In a Server Component
-
-```ts
-import { auth } from '@/auth'
-
-const session = await auth()
-// session is Session | null
-```
-
-### In a Client Component
-
-Use the `useSession` hook from `features/auth/hooks/useSession`:
-
-```ts
-import { useSession } from '@/features/auth/hooks/useSession'
-
-const { user, isAuthenticated, isLoading } = useSession()
-```
-
-Returns `{ user: AuthUser | null, isAuthenticated: boolean, isLoading: boolean }`.
-Internally wraps `useSession` from `next-auth/react` and casts to the local `AuthSession` type.
-
-## SessionProvider (`app/providers.tsx`)
-
-`<SessionProvider>` from `next-auth/react` wraps `<TRPCProvider>`:
+`ClerkProvider` sits inside `<body>` (required by Core 3) and wraps the client `Providers`, so `ConvexClientProvider` can use Clerk's `useAuth`:
 
 ```tsx
-export function Providers({ children }: { children: React.ReactNode }) {
-  return (
-    <SessionProvider>
-      <TRPCProvider>{children}</TRPCProvider>
-      <Toaster richColors position="top-right" />
-    </SessionProvider>
-  )
-}
+<body>
+  <ClerkProvider signInUrl="/login" signUpUrl="/register" appearance={{ theme: shadcn }}>
+    <Providers>{children}</Providers>
+  </ClerkProvider>
+</body>
 ```
 
-Required for `useSession()` to work in Client Components.
+`app/globals.css` imports `@clerk/ui/themes/shadcn.css` for the theme.
 
-## Types (`features/auth/types.ts`)
+## Route protection (`proxy.ts`)
 
 ```ts
-export interface AuthUser {
-  id?: string | null
-  name?: string | null
-  email?: string | null
-  image?: string | null
-}
+const isProtectedRoute = createRouteMatcher(['/dashboard(.*)', '/settings(.*)'])
 
-export interface AuthSession {
-  user: AuthUser
-  expires: string
-}
+export default clerkMiddleware(
+  async (auth, req) => {
+    if (isProtectedRoute(req)) await auth.protect()
+  },
+  { signInUrl: '/login', signUpUrl: '/register' },
+)
 ```
 
-## Validation (`features/auth/validation.ts`)
+`auth.protect()` redirects signed-out visitors to `/login`, which returns them to the page they asked for after sign-in. Add new protected sections to `createRouteMatcher`. Pages still check for a user themselves (`if (!user) redirect('/login')`) so they stay safe if the matcher changes.
 
-Zod v4 schemas:
+## Sign-in and sign-up pages
 
-- **`loginSchema`** — `{ email: z.email(), password: string (min 1) }`.
-- **`registerSchema`** — `{ name: string (min 2), email: z.email(), password: string (min 8), confirmPassword: string }` with `.refine` for password match.
-- Exports inferred types `LoginFormValues` and `RegisterFormValues`.
+Clerk's prebuilt components on optional catch-all routes, so Clerk can use sub-paths for its steps (verification, SSO callbacks):
 
-Used with `standardSchemaResolver` from `@hookform/resolvers/standard-schema` (required for Zod v4).
-
-## Auth components (`features/auth/components/`)
-
-All are `'use client'` components. Errors are surfaced via Sonner toasts, not inline error state.
-
-### `LoginForm`
-
-`react-hook-form` with `standardSchemaResolver(loginSchema)`. On submit:
-1. `signInWithEmailAndPassword(getFirebaseAuth(), email, password)` via Firebase.
-2. Retrieves ID token from the credential.
-3. `signIn('credentials', { idToken, redirect: false })` via NextAuth.
-4. Pushes to `/dashboard` on success; shows `toast.error` on failure.
-
-### `RegisterForm`
-
-Same form setup with `registerSchema`. On submit:
-1. `createUserWithEmailAndPassword(getFirebaseAuth(), email, password)`.
-2. `updateProfile(user, { displayName: name })`.
-3. Retrieves ID token.
-4. `signIn('credentials', { idToken, redirect: false })`.
-5. Pushes to `/dashboard` on success.
-Handles `auth/email-already-in-use` with a specific toast message.
-
-### `GoogleSignInButton`
-
-On click:
-1. `signInWithPopup(getFirebaseAuth(), new GoogleAuthProvider())`.
-2. Retrieves ID token.
-3. `signIn('credentials', { idToken, redirect: false })`.
-4. Pushes to `/dashboard` on success.
-Popup-dismissed errors (`auth/popup-closed-by-user`, `auth/cancelled-popup-request`) are silently ignored. Button is disabled while in-flight.
-
-### `UserMenu`
-
-Reads `{ user, isAuthenticated }` from `useSession()`. Returns `null` when not authenticated. Renders an `Avatar` inside a `DropdownMenu` showing the user's name, email, and a "Sign out" item that calls `useSignOut().signOut`.
-
-## Auth hooks (`features/auth/hooks/`)
-
-### `useSession`
-
-Wraps `useSession` from `next-auth/react`. Returns `UseSessionReturn`:
-
-```ts
-{ user: AuthUser | null, isAuthenticated: boolean, isLoading: boolean }
-```
-
-### `useSignOut`
-
-Signs out of both NextAuth and Firebase in parallel, then navigates to `/login`:
-
-```ts
-await Promise.all([
-  nextAuthSignOut({ redirect: false }),
-  firebaseSignOut(getFirebaseAuth()),
-])
-router.push('/login')
-```
-
-## Pages
-
-| Route | File | Type |
+| Route | File | Component |
 |---|---|---|
-| `/login` | `app/(auth)/login/page.tsx` | Server Component |
-| `/register` | `app/(auth)/register/page.tsx` | Server Component |
-| `/dashboard` | `app/(dashboard)/dashboard/page.tsx` | Server Component |
-| `/settings` | `app/(dashboard)/settings/page.tsx` | Server Component |
+| `/login` | `app/(auth)/login/[[...login]]/page.tsx` | `<SignIn path="/login" signUpUrl="/register" fallbackRedirectUrl="/dashboard" />` |
+| `/register` | `app/(auth)/register/[[...register]]/page.tsx` | `<SignUp path="/register" signInUrl="/login" fallbackRedirectUrl="/dashboard" />` |
 
-Login and Register pages are layout-less Server Components that render a centered `Card` containing `GoogleSignInButton`, a divider, the form, and a link to the other page.
+Which methods appear (email, Google, …) is configured in the Clerk Dashboard, not in code.
 
-## Environment variables
+## Signed-in UI
 
-| Variable | Description |
-|---|---|
-| `AUTH_SECRET` | Secret used to sign JWTs. Generate with `openssl rand -base64 32`. |
-| `FIREBASE_PROJECT_ID` | Firebase project ID (server-side). Used when `FIREBASE_SERVICE_ACCOUNT_JSON` is absent and ADC is available (GCP). |
-| `FIREBASE_SERVICE_ACCOUNT_JSON` | Full service account JSON as a single-line string. Required outside GCP for `verifyIdToken`. |
-| `NEXT_PUBLIC_FIREBASE_API_KEY` | Firebase web API key. |
-| `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN` | Firebase auth domain. |
-| `NEXT_PUBLIC_FIREBASE_PROJECT_ID` | Firebase project ID (client-side). |
-| `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET` | Firebase storage bucket. |
-| `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID` | Firebase messaging sender ID. |
-| `NEXT_PUBLIC_FIREBASE_APP_ID` | Firebase app ID. |
+- `components/layout/NavAuth.tsx` (header): `<Show when="signed-out">` shows a Sign in link; `<Show when="signed-in">` shows `<UserButton />`. It renders on the server, so it is wrapped in `<Suspense>`.
+- `components/layout/AppSidebar.tsx`: `<UserButton showName />` in the sidebar footer. Sign-out and profile management live in its menu.
+
+## Reading the user on the server
+
+```tsx
+import { currentUser } from '@clerk/nextjs/server'
+
+export default async function SettingsPage() {
+  const user = await currentUser()
+  if (!user) redirect('/login')
+  return <p>{user.primaryEmailAddress?.emailAddress}</p>
+}
+```
+
+The dashboard turns the Clerk user into its profile fallback with `profileFromClerkUser` and swaps in the live Convex profile on the client ([data-fetching.md](data-fetching.md#server-components)). Use `auth()` instead of `currentUser()` when only the user id is needed: it reads the session without a Clerk API call.
+
+## tRPC
+
+`createTRPCContext` puts the Clerk user id on the context; `protectedProcedure` throws `UNAUTHORIZED` when it is null and narrows `ctx.userId` to `string`:
+
+```ts
+export async function createTRPCContext({ req }: { req: NextRequest }) {
+  const { userId } = await auth()
+  return { req, userId }
+}
+```
 
 ## Testing
 
-`createTRPCContext` calls `auth()` internally. Any test that instantiates a context must mock `@/auth`:
-
-```ts
-vi.mock('@/auth', () => ({
-  auth: vi.fn(),
-}))
-
-import { auth } from '@/auth'
-const mockAuth = vi.mocked(auth)
-
-// provide a session:
-mockAuth.mockResolvedValue(validSession)
-// or simulate unauthenticated:
-mockAuth.mockResolvedValue(null)
-```
-
-See `server/routers/__tests__/auth.test.ts` for the full test pattern.
+- Components: mock `@clerk/nextjs` (`Show`, `UserButton`, `useAuth`) — see `components/layout/__tests__/NavAuth.test.tsx`.
+- tRPC: mock `@clerk/nextjs/server`'s `auth` to resolve `{ userId }` — see `server/routers/__tests__/auth.test.ts`.
+- Convex functions: `t.withIdentity({ subject: 'user_123', ... })` simulates a verified Clerk token.
+- E2E (`e2e/auth.spec.ts`) checks the redirects and that the Clerk pages render. Full sign-in flows need `@clerk/testing` and a Clerk test user.
