@@ -55,6 +55,8 @@ The Clerk user id (`user_…`) is `identity.subject`.
 | `users` | `clerkUserId`, `name`, `email?`, `photoUrl?` | `by_clerk_user_id` |
 | `fcmTokens` | `userId`, `token`, `platform` (`android` \| `ios` \| `web`) | `by_token`, `by_user` |
 
+Index names are snake_case `by_<field>` (`by_clerk_user_id`, `by_token`, `by_user`). Name a multi-field index `by_<field>_and_<field>` after its fields in order. None exists yet.
+
 Change the schema by editing `schema.ts`. `convex dev` applies it on push and rejects changes that existing documents don't match.
 
 ## Functions

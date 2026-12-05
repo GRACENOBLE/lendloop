@@ -1,6 +1,6 @@
 ---
 topic: styling
-last_verified: 2026-06-23
+last_verified: 2026-12-05
 sources:
   - app/globals.css
   - postcss.config.mjs
@@ -12,12 +12,15 @@ sources:
 Tailwind CSS v4. No `tailwind.config.js` — v4 uses CSS-first configuration.
 
 ## Imports
-`app/globals.css` imports three stylesheets in this order:
+`app/globals.css` imports four stylesheets in this order:
 ```css
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+@import "@clerk/ui/themes/shadcn.css";
 ```
+
+The last one styles Clerk's components to match the `shadcn` theme passed to `ClerkProvider` in `app/layout.tsx` (see [auth.md](auth.md)).
 
 `globals.css` must be imported in `app/layout.tsx`.
 

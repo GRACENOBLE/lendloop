@@ -1,8 +1,9 @@
 ---
 topic: components
-last_verified: 2026-06-23
+last_verified: 2026-12-05
 sources:
   - components/ui/button.tsx
+  - components/common/Logo.tsx
   - components/common/container.tsx
   - components/common/h1.tsx
   - components/common/h2.tsx
@@ -10,6 +11,11 @@ sources:
   - components/common/loader.tsx
   - components/home/hero.tsx
   - components/home/about.tsx
+  - components/layout/header.tsx
+  - components/layout/footer.tsx
+  - components/layout/NavAuth.tsx
+  - components/layout/AppSidebar.tsx
+  - components/data-table/index.ts
   - lib/utils.ts
 ---
 
@@ -31,15 +37,24 @@ Do not add `"use client"` to layouts, pages, or wrapper components just because 
 ## Directory structure
 ```
 components/
-  ui/       — shadcn primitives (avatar, badge, button, card, dialog, dropdown-menu,
-               input, label, separator, skeleton, sonner)
-  common/   — cross-feature reusable UI (container, h1, h2, h3, loader)
-  home/     — feature-scoped components (hero, about)
-  layout/   — layout wrappers (navbar, footer, etc.)
+  ui/          — shadcn primitives: avatar, badge, button, card, dialog, dropdown-menu,
+                 form, input, label, separator, sheet, sidebar, skeleton, sonner, tooltip
+  common/      — cross-feature reusable UI: Logo, container, h1, h2, h3, loader
+  home/        — home page sections: hero, about (both currently empty <section>s)
+  layout/      — header.tsx    (Header: Logo + NavAuth; used by app/page.tsx)
+                 footer.tsx    (Footer: currently an empty <div>)
+                 NavAuth.tsx   (Clerk <Show> sign-in link / <UserButton>, inside <Suspense>)
+                 AppSidebar.tsx (sidebar for app/(dashboard)/layout.tsx: navItems + <UserButton showName />)
+                 __tests__/NavAuth.test.tsx
+  data-table/  — DataTable (TanStack Table v8) + columns; see data-table.md
 lib/
-  utils.ts  — cn() utility and other non-React helpers
-types/      — shared TypeScript type definitions
+  utils.ts     — cn() utility and other non-React helpers
+types/         — shared TypeScript type definitions
 ```
+
+New primitives (select, tabs, popover, calendar, …) are added with the shadcn CLI, not written by hand.
+
+`Logo` (`components/common/Logo.tsx`) is a named export: a `next/link` to `/` with an optional `className`.
 
 Route files (`page.tsx`, `layout.tsx`, `loading.tsx`, `error.tsx`) live in `app/` only.
 

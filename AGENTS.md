@@ -55,7 +55,7 @@ app/                        # Next.js App Router — routes only (no business lo
   (auth)/                   # route group for unauthenticated pages (login, register…)
   (dashboard)/              # route group for authenticated/protected pages
 components/
-  layout/                   # AppShell, Sidebar, Navbar, Footer
+  layout/                   # header, footer, NavAuth (Clerk sign-in/UserButton), AppSidebar (dashboard)
   common/                   # reusable cross-feature UI (Avatar, Badge, Spinner…)
   home/                     # landing / home page components
   ui/                       # shadcn primitives — populated by CLI, do not hand-create
@@ -97,7 +97,7 @@ Read the relevant doc before implementing. These are kept in sync with the code 
 ### Framework
 - **Vitest** + **@testing-library/react** + **jsdom** for unit and component tests.
 - `next/image` and other Next.js built-ins are aliased to lightweight mocks in `vitest.config.ts`.
-- Server Component rendering requires Playwright E2E (not yet set up) — test logic separately.
+- Server Component rendering is covered by Playwright E2E (`e2e/`, `playwright.config.ts`, `pnpm test:e2e`) — test logic separately in Vitest.
 
 ### What to test
 - All functions in `lib/` must have Vitest unit tests.
