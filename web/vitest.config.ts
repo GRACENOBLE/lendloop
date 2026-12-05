@@ -9,6 +9,8 @@ export default defineConfig({
     setupFiles: ['./vitest.setup.ts'],
     globals: true,
     exclude: ['**/node_modules/**', '**/e2e/**'],
+    // convex-test must be bundled by Vitest so it can load the Convex runtime.
+    server: { deps: { inline: ['convex-test'] } },
   },
   resolve: {
     alias: {
