@@ -1,7 +1,5 @@
-import Link from "next/link"
 import Container from "@/components/common/container"
 import { Logo } from "@/components/common/Logo"
-import { Button } from "@/components/ui/button"
 import { NavAuth } from "./NavAuth"
 
 export default function Header() {
@@ -12,11 +10,8 @@ export default function Header() {
       <Container className="flex h-14 items-center gap-3 sm:px-8">
         <Logo tone="inverted" />
         <div className="flex-1" />
+        {/* Sign in and "Lend a tool", or "Go to the board" and the avatar when signed in. */}
         <NavAuth />
-        {/* Signed-out visitors are asked to sign in first, then land on the form. */}
-        <Button asChild size="sm" variant="secondary">
-          <Link href="/listings/new">Lend a tool</Link>
-        </Button>
       </Container>
     </header>
   )

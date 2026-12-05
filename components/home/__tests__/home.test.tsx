@@ -52,10 +52,10 @@ describe('Hero', () => {
     expect(background?.querySelector('[data-testid="glyph-field"]')).toHaveAttribute('data-color', '#34d399')
   })
 
-  it('links to the board when signed in', () => {
+  it('leaves "Go to the board" to the header, signed in or not', () => {
     signedIn.value = true
     renderHero()
-    expect(screen.getByRole('link', { name: /go to the board/i })).toHaveAttribute('href', '/tools')
+    expect(screen.queryByRole('link', { name: /go to the board/i })).not.toBeInTheDocument()
   })
 })
 

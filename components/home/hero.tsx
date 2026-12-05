@@ -1,9 +1,6 @@
-import { Show } from '@clerk/nextjs'
-import Link from 'next/link'
 import { Suspense } from 'react'
 import Container from '@/components/common/container'
 import GlyphField from '@/components/common/GlyphField'
-import { Button } from '@/components/ui/button'
 import { ToolSearch } from '@/features/lending/components/ToolSearch'
 
 const Hero = () => {
@@ -25,15 +22,6 @@ const Hero = () => {
         {/* ToolSearch reads ?q= from the URL, which needs a Suspense boundary. */}
         <Suspense fallback={<div className="mt-10 h-[3.25rem] w-full max-w-2xl rounded-xl bg-background sm:mt-12" />}>
           <ToolSearch className="mt-10 max-w-2xl ring-0 sm:mt-12" />
-        </Suspense>
-        {/* Signed-out visitors sign in from the header. <Show> reads the request when
-            rendered on the server, so keep it inside Suspense. */}
-        <Suspense>
-          <Show when="signed-in">
-            <Button asChild variant="secondary" className="mt-6">
-              <Link href="/tools">Go to the board</Link>
-            </Button>
-          </Show>
         </Suspense>
       </Container>
     </section>
