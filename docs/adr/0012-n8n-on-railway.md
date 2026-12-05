@@ -13,10 +13,10 @@ Use n8n, self-hosted as the official Docker image (`n8nio/n8n`, pinned version) 
 
 - A Railway Postgres service is n8n's database, reached over Railway's private network.
 - A volume at `/home/node/.n8n` keeps n8n's local files across deploys.
-- A fixed `N8N_ENCRYPTION_KEY` is set as a service variable and backed up outside Railway.
+- A fixed `N8N_ENCRYPTION_KEY` is set as a service variable. A copy must also be kept outside Railway, in a password manager. Until that copy exists, losing the Railway variable loses every stored credential.
 - A Railway domain serves the editor and webhooks, with `N8N_PROXY_HOPS=1` behind Railway's proxy.
 
-n8n talks to the app the same way any external service would: Convex HTTP actions or functions called with a deploy key, and webhooks.
+n8n reaches the app only through narrow entry points built for it: Convex HTTP actions that check a shared secret, and webhooks. The secret is stored as an n8n credential and as a Convex environment variable. n8n never holds a Convex deploy key or admin key, because those can push backend code or bypass function auth, and anyone who can edit workflows can use any credential the workflows use.
 
 ## Consequences
 
