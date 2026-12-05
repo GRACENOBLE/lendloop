@@ -1,12 +1,10 @@
 ---
 topic: trpc
-last_verified: 2026-06-27
+last_verified: 2026-12-05
 sources:
   - server/trpc.ts
   - server/routers/_app.ts
-  - server/routers/health.ts
   - server/routers/auth.ts
-  - server/routers/notifications.ts
   - app/api/trpc/[trpc]/route.ts
   - lib/trpc/client.tsx
   - lib/trpc/server.ts
@@ -18,6 +16,8 @@ sources:
 # tRPC
 
 tRPC v11 with React Query v5, wired into Next.js App Router.
+
+**App data lives in Convex** (`convex/`, used through `convex/react`). Use tRPC for server-only work that needs the NextAuth session or server secrets and doesn't belong in Convex.
 
 ## Package setup
 
@@ -58,9 +58,7 @@ export async function createTRPCContext({ req }: { req: NextRequest }): Promise<
 
 ```ts
 export const appRouter = router({
-  health: healthRouter,
   auth: authRouter,
-  notifications: notificationsRouter,
 })
 
 export type AppRouter = typeof appRouter
@@ -68,21 +66,11 @@ export type AppRouter = typeof appRouter
 
 `AppRouter` is the single type exported to the client.
 
-### `health` router (`server/routers/health.ts`)
-
-Uses `publicProcedure`. Fetches `GET ${BACKEND_URL}/health` (defaults to `http://localhost:8080`) and returns `{ status: string; database: string }`. Throws a plain `Error` if the backend responds with a non-2xx status.
-
 ### `auth` router (`server/routers/auth.ts`)
 
 Uses `protectedProcedure`.
 - `session` — query, returns `{ authenticated: true, user: ctx.session?.user ?? null }`.
 - `signOut` — mutation, returns `{ success: true }`.
-
-### `notifications` router (`server/routers/notifications.ts`)
-
-Uses `protectedProcedure` with Zod input validation. Current stubs:
-- `registerFcmToken` — mutation, input `{ token: z.string().min(1) }`, returns `{ registered: true, token }`.
-- `list` — query, returns `[]`.
 
 ## HTTP handler (`app/api/trpc/[trpc]/route.ts`)
 
@@ -140,20 +128,21 @@ export const createServerCaller = cache(async () => {
 ```tsx
 import { createServerCaller } from '@/lib/trpc/server'
 
-export default async function HealthPage() {
+export default async function AccountPage() {
   const caller = await createServerCaller()
-  const health = await caller.health.query()
-  return <p>Backend status: {health.status}</p>
+  const { user } = await caller.auth.session()
+  return <p>Signed in as {user?.email}</p>
 }
 ```
 
 ## Provider wiring (`app/providers.tsx` + `app/layout.tsx`)
 
-`app/providers.tsx` is a thin `'use client'` wrapper. From outermost to innermost: `NuqsAdapter` (URL search-param state), `SessionProvider` (next-auth session), `TRPCProvider` (React Query + tRPC). A `Toaster` is rendered as a sibling of `TRPCProvider` inside `SessionProvider`:
+`app/providers.tsx` is a thin `'use client'` wrapper. From outermost to innermost: `NuqsAdapter` (URL search-param state), `SessionProvider` (next-auth session), `ConvexClientProvider` (Convex client authenticated with Firebase), `TRPCProvider` (React Query + tRPC). A `Toaster` is rendered as a sibling inside `SessionProvider`:
 
 ```tsx
 'use client'
 import { TRPCProvider } from '@/lib/trpc/client'
+import { ConvexClientProvider } from '@/lib/convex/ConvexClientProvider'
 import { SessionProvider } from 'next-auth/react'
 import { NuqsAdapter } from 'nuqs/adapters/next/app'
 import { Toaster } from '@/components/ui/sonner'
@@ -162,7 +151,9 @@ export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <NuqsAdapter>
       <SessionProvider>
-        <TRPCProvider>{children}</TRPCProvider>
+        <ConvexClientProvider>
+          <TRPCProvider>{children}</TRPCProvider>
+        </ConvexClientProvider>
         <Toaster richColors position="top-right" />
       </SessionProvider>
     </NuqsAdapter>
@@ -186,10 +177,10 @@ export function Providers({ children }: { children: React.ReactNode }) {
 // No 'use client' — runs on the server
 import { createServerCaller } from '@/lib/trpc/server'
 
-export default async function StatusPage() {
+export default async function AccountPage() {
   const caller = await createServerCaller()
-  const health = await caller.health.query()
-  return <p>{health.status}</p>
+  const { user } = await caller.auth.session()
+  return <p>{user?.name}</p>
 }
 ```
 
@@ -199,12 +190,12 @@ export default async function StatusPage() {
 'use client'
 import { trpc } from '@/lib/trpc/client'
 
-export function HealthWidget() {
-  const { data, isLoading, isError } = trpc.health.query.useQuery()
+export function SessionBadge() {
+  const { data, isLoading, isError } = trpc.auth.session.useQuery()
 
   if (isLoading) return <p>Loading…</p>
-  if (isError) return <p>Unavailable</p>
-  return <p>Status: {data.status} / DB: {data.database}</p>
+  if (isError) return <p>Signed out</p>
+  return <p>{data.user?.email}</p>
 }
 ```
 
@@ -246,9 +237,7 @@ export const postsRouter = router({
 import { postsRouter } from './posts'
 
 export const appRouter = router({
-  health: healthRouter,
   auth: authRouter,
-  notifications: notificationsRouter,
   posts: postsRouter,   // add here
 })
 ```

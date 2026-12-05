@@ -57,6 +57,4 @@ jobs:
           NEXT_PUBLIC_FIREBASE_PROJECT_ID: placeholder
           FIREBASE_PROJECT_ID: placeholder
           FIREBASE_SERVICE_ACCOUNT_JSON: '{"type":"service_account"}'
-          BACKEND_URL: http://localhost:8080
-          NEXT_PUBLIC_BACKEND_URL: http://localhost:8080
           NEXT_TELEMETRY_DISABLED: 1

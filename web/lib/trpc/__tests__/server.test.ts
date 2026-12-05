@@ -18,10 +18,8 @@ const { createServerCaller } = await import('../server')
 describe('createServerCaller', () => {
   it('returns a caller with the expected router shape', async () => {
     const caller = await createServerCaller()
-    expect(typeof caller.health.query).toBe('function')
     expect(typeof caller.auth.session).toBe('function')
     expect(typeof caller.auth.signOut).toBe('function')
-    expect(typeof caller.notifications.list).toBe('function')
   })
 
   it('propagates request headers into the tRPC context', async () => {
