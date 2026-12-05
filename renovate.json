@@ -13,10 +13,6 @@
     {
       "matchManagers": ["npm"],
       "groupName": "Web npm dependencies"
-    },
-    {
-      "matchManagers": ["gradle", "gradle-wrapper"],
-      "groupName": "Android Gradle dependencies"
     }
   ],
   "ignorePaths": [

@@ -6,10 +6,6 @@
   - changed-files:
     - any-glob-to-any-file: ["web/**"]
 
-"area: mobile":
-  - changed-files:
-    - any-glob-to-any-file: ["mobile/**"]
-
 "area: infra":
   - changed-files:
     - any-glob-to-any-file: [".github/**"]
@@ -19,6 +15,3 @@
     - any-glob-to-any-file:
       - "web/package.json"
       - "web/pnpm-lock.yaml"
-      - "mobile/gradle/libs.versions.toml"
-      - "mobile/build.gradle.kts"
-      - "mobile/app/build.gradle.kts"

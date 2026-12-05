@@ -52,27 +52,6 @@ else
   fail "pnpm not found. Install with: npm install -g pnpm"
 fi
 
-# java ≥ 17
-if command -v java &>/dev/null; then
-  JAVA_VERSION=$(java -version 2>&1 | grep -oP '(?<=version ")\d+' | head -1)
-  if [[ "$JAVA_VERSION" -ge 17 ]]; then
-    pass "java $JAVA_VERSION (≥ 17)"
-  else
-    fail "java $JAVA_VERSION found — need ≥ 17. Install from https://adoptium.net/"
-  fi
-else
-  fail "java not found. Install from https://adoptium.net/"
-fi
-
-# Android SDK (ANDROID_HOME)
-if [[ -n "${ANDROID_HOME:-}" ]] && [[ -d "$ANDROID_HOME" ]]; then
-  pass "Android SDK at \$ANDROID_HOME=$ANDROID_HOME"
-else
-  fail "ANDROID_HOME is not set or points to a missing directory."
-  info "Install Android Studio and set ANDROID_HOME to your SDK path."
-  info "Typical path: \$HOME/Android/Sdk  (Linux/macOS)"
-fi
-
 # Abort if any hard prerequisite failed
 if [[ "$ERRORS" -gt 0 ]]; then
   echo ""

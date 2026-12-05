@@ -47,40 +47,6 @@ try {
     Fail "pnpm not found. Install with: npm install -g pnpm"
 }
 
-# java >= 17
-try {
-    $javaOut = & java -version 2>&1 | Select-Object -First 1
-    if ($javaOut -match '"(\d+)') {
-        $javaMajor = [int]$Matches[1]
-        if ($javaMajor -ge 17) {
-            Pass "java $javaMajor (>= 17)"
-        } else {
-            Fail "java $javaMajor found -- need >= 17. Install from https://adoptium.net/"
-        }
-    } else {
-        Fail "Could not parse java version. Install from https://adoptium.net/"
-    }
-} catch {
-    Fail "java not found. Install from https://adoptium.net/"
-}
-
-# Android SDK (ANDROID_HOME or well-known default)
-$androidHome = $env:ANDROID_HOME
-if (-not $androidHome -or -not (Test-Path $androidHome)) {
-    $androidHome = "$env:LOCALAPPDATA\Android\Sdk"
-}
-if (Test-Path $androidHome) {
-    Pass "Android SDK at $androidHome"
-    if (-not $env:ANDROID_HOME) {
-        Info "ANDROID_HOME is not set -- tools like the Gradle wrapper will still work, but you may want to add it:"
-        Info "  [System.Environment]::SetEnvironmentVariable('ANDROID_HOME', '$androidHome', 'User')"
-    }
-} else {
-    Fail "Android SDK not found at ANDROID_HOME or $env:LOCALAPPDATA\Android\Sdk"
-    Info "Install Android Studio -- it sets up the SDK automatically."
-    Info "Then optionally set ANDROID_HOME to: $env:LOCALAPPDATA\Android\Sdk"
-}
-
 # Abort on failures
 if ($Errors -gt 0) {
     Write-Host ""

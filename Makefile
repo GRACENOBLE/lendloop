@@ -2,7 +2,7 @@
         dev-web \
         test test-web test-e2e \
         build build-web \
-        lint lint-web lint-mobile \
+        lint lint-web \
         tidy
 
 # ── Setup ──────────────────────────────────────────────────────────────────────
@@ -48,12 +48,7 @@ build: build-web
 lint-web:
 	cd web && pnpm lint
 
-GRADLEW := $(if $(filter Windows_NT,$(OS)),gradlew.bat,./gradlew)
-
-lint-mobile:
-	cd mobile && $(GRADLEW) lint
-
-lint: lint-web lint-mobile
+lint: lint-web
 
 tidy:
 	cd web && pnpm install
