@@ -18,6 +18,7 @@ Operational guide for deploying and maintaining LendLoop in staging and producti
 - [Rollback procedures](#rollback-procedures)
 - [Monitoring](#monitoring)
 - [Common operations](#common-operations)
+- [n8n (workflow automation)](#n8n-workflow-automation)
 
 ---
 
@@ -284,3 +285,55 @@ npx convex import --prod --replace-all backup.zip                   # restore, r
 ```
 
 Data can also be browsed and edited in the dashboard's **Data** tab. Edit production data there only in an emergency, and record what changed.
+
+---
+
+## n8n (workflow automation)
+
+n8n runs self-hosted on Railway, separate from the web app and Convex. See [ADR 0012](docs/adr/0012-n8n-on-railway.md).
+
+| | |
+|---|---|
+| Railway project | `lendloop-n8n` (workspace *Development*) |
+| Editor and webhooks | https://n8n-production-f858a4d0.up.railway.app |
+| Image | `n8nio/n8n:3.4.4`, pinned |
+| Database | Railway Postgres service `Postgres`, private network |
+| Volume | `n8n-volume` at `/home/node/.n8n` |
+| Health | `/healthz` (process up), `/healthz/readiness` (database connected and migrated) |
+
+### Service variables (`n8n`)
+
+| Variable | Value |
+|---|---|
+| `DB_TYPE` | `postgresdb` |
+| `DB_POSTGRESDB_HOST` / `_PORT` / `_DATABASE` / `_USER` / `_PASSWORD` | References to `${{Postgres.PGHOST}}`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD` |
+| `N8N_ENCRYPTION_KEY` | Random 32-byte hex. Encrypts stored credentials. **Never change it** on an existing database, and keep a copy outside Railway (a password manager): without it, every saved credential is lost. |
+| `N8N_HOST` | `${{RAILWAY_PUBLIC_DOMAIN}}` |
+| `N8N_PROTOCOL` / `N8N_PORT` | `https` / `5678` (the Railway domain routes to 5678) |
+| `N8N_WEBHOOK_URL`, `N8N_EDITOR_BASE_URL` | `https://${{RAILWAY_PUBLIC_DOMAIN}}/` |
+| `N8N_PROXY_HOPS` | `1` (behind Railway's proxy) |
+| `GENERIC_TIMEZONE`, `TZ` | `Africa/Addis_Ababa` |
+| `RAILWAY_RUN_UID` | `0`: runs n8n as **root** instead of the image's `node` user, because Railway mounts volumes owned by root and `node` can't write to them. A compromised n8n process therefore has root in its container. |
+
+### Operations
+
+Run these from a directory linked to the project (`railway link --project lendloop-n8n`). Don't link the LendLoop repo itself: a stray `railway up` there would deploy the app into this project.
+
+```bash
+railway logs --service n8n                      # runtime logs
+railway service redeploy --service n8n --yes    # redeploy the current deployment as-is
+railway variable list --service n8n             # inspect configuration
+railway connect Postgres                        # psql into n8n's database
+```
+
+**Changing configuration:** changes made in the Railway dashboard (image, variables, volumes) are staged, not live. Review the staged changes and click **Deploy** to apply them. `railway variable set` deploys straight away unless you pass `--skip-deploys`. `railway service redeploy` does not apply staged changes.
+
+**Upgrading:** read n8n's release notes and breaking changes for the target version, then back up the database. Change the service image tag (Railway → `n8n` → Settings → Source), then deploy the staged change. Confirm that `railway logs --service n8n` shows `Version: <new version>`. Don't downgrade after an upgrade has run its migrations.
+
+**Backups:** Railway Postgres → Backups (enable scheduled backups), plus a copy of `N8N_ENCRYPTION_KEY`. Workflows can also be exported from the editor or with `n8n export:workflow --all` over `railway ssh`.
+
+### Known limitations
+
+- Code nodes run JavaScript only. The image has no Python, so Python Code nodes fail. Adding them needs an external task-runner service (`N8N_RUNNERS_MODE=external`).
+- The task runner runs in internal mode, which n8n has deprecated. Move to an external runner before n8n removes internal mode.
+- One main process with no queue mode. That's fine for low volume; scale with Redis and workers if executions back up.
