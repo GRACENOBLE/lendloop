@@ -5,7 +5,9 @@ sources:
   - components/ui/button.tsx
   - components/ui/select.tsx
   - components/ui/textarea.tsx
+  - components/common/Icon.tsx
   - components/common/Logo.tsx
+  - components.json
   - components/common/container.tsx
   - components/common/h1.tsx
   - components/common/h2.tsx
@@ -46,7 +48,7 @@ components/
   ui/          — shadcn primitives: avatar, badge, button, card, dialog, dropdown-menu,
                  form, input, label, select, separator, sheet, sidebar, skeleton, sonner,
                  textarea, tooltip
-  common/      — cross-feature reusable UI: Logo, container, h1, h2, h3, loader
+  common/      — cross-feature reusable UI: Icon, Logo, container, h1, h2, h3, loader
   home/        — home page sections: hero (dark band: tagline, ToolSearch, "Go to the board"
                  when signed in), quick-links (How it works, Lend a tool, My requests),
                  about ("How it works" at #how-it-works: list, request, return)
@@ -157,13 +159,35 @@ function Button({
 export { Button, buttonVariants }
 ```
 
+## Icons (Hugeicons)
+Icons come from [Hugeicons](https://hugeicons.com): the free set in `@hugeicons/core-free-icons`, drawn by `@hugeicons/react`. `components.json` has `"iconLibrary": "hugeicons"`, so components added with the shadcn CLI use them too. lucide-react is not installed.
+
+Hugeicons icons are data, not components. Render them with `Icon` (`components/common/Icon.tsx`), a thin wrapper over `HugeiconsIcon`:
+
+```tsx
+import { Search01Icon } from '@hugeicons/core-free-icons'
+import { Icon, type IconData } from '@/components/common/Icon'
+
+<Icon icon={Search01Icon} className="size-4 text-muted-foreground" />
+
+// Passing an icon around: type it as IconData and render it with <Icon icon={…} />.
+function Note({ icon }: { icon: IconData }) {
+  return <Icon icon={icon} className="size-5" />
+}
+```
+
+- `Icon` is `aria-hidden` by default, because every icon here sits next to text (lucide did the same). For an icon that stands alone, pass `aria-hidden={false}`, `role="img"` and an `aria-label`; for an icon-only button, keep it hidden and give the button an `sr-only` label, as `dialog.tsx` does.
+- Size with `size-*` classes and color with `text-*`; icons draw in `currentColor`. Hugeicons' default stroke is 1.5; `ToolImage` uses 1.25 for its large placeholder.
+- The shadcn primitives in `components/ui/` render `Icon` too (close, check, chevrons, sidebar toggle, toast icons).
+- Find names by searching the icon site or `node_modules/@hugeicons/core-free-icons/dist/types/`. Many have numbered variants (`ArrowRight01Icon`, `Settings01Icon`); pick one and reuse it for the same meaning.
+
 ## `components/common/` — hand-crafted cross-feature components
 These are hand-written and use `cn()` with Tailwind classes directly. They do not use `cva`.
 
 `Container` — constrains max width and centers content:
 ```tsx
 const Container = ({ children, className }: { children: React.ReactNode; className?: string }) => (
-  <div className={cn("mx-auto max-w-7xl", className)}>{children}</div>
+  <div className={cn("mx-auto max-w-7xl px-4", className)}>{children}</div>
 )
 ```
 
