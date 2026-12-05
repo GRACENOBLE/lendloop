@@ -110,6 +110,13 @@ See [lending.md](lending.md) for what each view does.
 
 The mark is two fill paths (the arms) and a cut path drawn over them in the surface color (`stroke-background` or `stroke-primary`), which separates the fingers and wrists. To place it on another surface, add a tone whose cut color matches that surface.
 
+The app icons use the same mark, light on a `#171717` tile like the header, through Next.js's file conventions in `app/`:
+- `icon.svg`: the browser tab icon, on a rounded tile.
+- `favicon.ico`: 16, 32 and 48px, for browsers without SVG icons.
+- `apple-icon.png`: 180px on a full square, since iOS rounds the corners itself.
+
+They are static files. If the mark changes, regenerate the PNG and ICO from `icon.svg`, e.g. with `rsvg-convert` and ImageMagick.
+
 Route files (`page.tsx`, `layout.tsx`, `loading.tsx`, `error.tsx`) live in `app/` only.
 
 ## `cn()` utility
