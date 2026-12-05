@@ -118,6 +118,27 @@
   --sidebar-ring: oklch(0.556 0 0);
 }
 
+/* Wide screens. Layouts are authored for screens up to 1280px (80rem, the
+   Container's max-w-7xl); past that the max-width container alone would only add
+   empty margin, so the page scales up instead. Same curve as the portfolio's
+   --viewport-scale: it grows at half the viewport's rate (1.125x at 1600px, 1.25x at
+   1920px) and holds at 1.3x from about 2100px. Browsers without length division in
+   calc() keep 100%, i.e. no scaling.
+
+   Unlike the portfolio, this scales the root font size rather than zooming a
+   wrapper: everything sized in rem (Tailwind spacing, text, max widths, container
+   queries) grows together, including portalled popovers, dialogs and Clerk's UI,
+   while vh/svh units (the dashboard sidebar's h-svh) and media-query breakpoints
+   keep meaning the real viewport. The scale is written out here rather than kept in
+   a custom property: on <html>, rem is the browser default, but anywhere else it is
+   this scaled size, so the same expression would give a different answer. The
+   percentage keeps the visitor's own browser font-size setting. */
+@supports (width: calc(100vw / 80rem * 1px)) {
+  html {
+    font-size: calc(100% * clamp(1, 0.5 + 100vw / 160rem, 1.3));
+  }
+}
+
 .toaster {
   --normal-bg: var(--popover);
   --normal-text: var(--popover-foreground);
