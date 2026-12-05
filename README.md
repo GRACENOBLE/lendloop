@@ -73,6 +73,8 @@ The app runs at http://localhost:3000.
 
 To try Convex without an account, use `CONVEX_AGENT_MODE=anonymous pnpm dev:convex`. It runs a local deployment on your machine.
 
+To make yourself an admin (remove any listing, see every loan, mark Trusted Lenders), sign in once, then run `npx convex run users:setRole '{"email":"you@example.com","role":"admin"}'`. See [docs/roles.md](docs/roles.md).
+
 ## Project Structure
 
 ```

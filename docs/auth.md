@@ -14,6 +14,7 @@ sources:
   - e2e/lending.spec.ts
   - lib/convex/ConvexClientProvider.tsx
   - convex/auth.config.ts
+  - convex/lib/auth.ts
   - server/trpc.ts
   - server/routers/auth.ts
 ---
@@ -77,6 +78,7 @@ const isProtectedRoute = createRouteMatcher([
   '/requests(.*)',
   '/incoming(.*)',
   '/bookmarks(.*)',
+  '/admin(.*)',
 ])
 
 const isHome = createRouteMatcher(['/'])
@@ -109,7 +111,11 @@ Add new protected sections to `createRouteMatcher`. Pages still check for a user
 
 The bookmark button builds the same kind of link itself: a signed-out click goes to `/login?redirect_url=<origin>/tools/<id>?bookmark=1`, and the tool's page bookmarks it after sign-in (see [lending.md](lending.md#bookmarks)).
 
-`e2e/lending.spec.ts` asserts the `redirect_url` for `/tools/<id>`, `/tools?category=garden`, `/listings`, `/listings/new`, `/requests`, `/incoming` and `/bookmarks`, and for a bookmark clicked on the home page.
+`e2e/lending.spec.ts` asserts the `redirect_url` for `/tools/<id>`, `/tools?category=garden`, `/listings`, `/listings/new`, `/requests`, `/incoming`, `/bookmarks`, `/admin/loans` and `/admin/lenders`, and for a bookmark clicked on the home page.
+
+## Roles
+
+Clerk says who the user is; Convex decides what they may do. The role (`admin` or `user`) is a field on the Convex `users` row, checked in each function with `requireAdmin` / `isAdmin` (`convex/lib/auth.ts`), not a Clerk claim. `proxy.ts` only asks for sign-in on `/admin`; the role check happens in the admin pages' queries. See [roles.md](roles.md) and [ADR 0013](adr/0013-roles-in-convex.md).
 
 ## Sign-in and sign-up pages
 

@@ -1,6 +1,6 @@
 ---
 topic: routing
-last_verified: 2026-12-05
+last_verified: 2026-12-06
 sources:
   - app/layout.tsx
   - app/page.tsx
@@ -20,6 +20,10 @@ sources:
   - app/(dashboard)/tools/[toolId]/error.tsx
   - app/(dashboard)/listings/page.tsx
   - app/(dashboard)/listings/new/page.tsx
+  - app/(dashboard)/listings/[toolId]/edit/page.tsx
+  - app/(dashboard)/admin/page.tsx
+  - app/(dashboard)/admin/loans/page.tsx
+  - app/(dashboard)/admin/lenders/page.tsx
   - app/(dashboard)/requests/page.tsx
   - app/(dashboard)/incoming/page.tsx
   - components/layout/AppSidebar.tsx
@@ -82,15 +86,19 @@ app/
     tools/[toolId]/error.tsx  → error boundary for the tool page
     listings/page.tsx         → /listings           (the caller's tools)
     listings/new/page.tsx     → /listings/new       (list a tool)
+    listings/[toolId]/edit/page.tsx → /listings/:toolId/edit (the owner edits a listing; + error.tsx)
     requests/page.tsx         → /requests           (the caller's borrow requests)
     incoming/page.tsx         → /incoming           (requests on the caller's tools)
+    admin/page.tsx            → /admin              (redirects to /admin/loans)
+    admin/loans/page.tsx      → /admin/loans        (admins: every loan)
+    admin/lenders/page.tsx    → /admin/lenders      (admins: lenders, Trusted Lender switches)
 ```
 
-`app/page.tsx` (`/`) is public: a search band, then categories beside the public tool feed (`?category=`, `?q=`). Everything under `(dashboard)` is signed-in only. `AppSidebar` links to Board (`/tools`), My listings, My requests, Bookmarks, Incoming requests, Dashboard and Settings. The lending routes are described in [lending.md](lending.md#routes-and-views).
+`app/page.tsx` (`/`) is public: a search band, then categories beside the public tool feed (`?category=`, `?q=`). Everything under `(dashboard)` is signed-in only. `AppSidebar` links to Board (`/tools`), My listings, My requests, Bookmarks, Incoming requests, Dashboard and Settings, and for admins All loans and Lenders ([roles.md](roles.md)). The lending routes are described in [lending.md](lending.md#routes-and-views).
 
 ### Protection and redirect-back
 
-`proxy.ts` protects `/dashboard(.*)`, `/settings(.*)`, `/tools(.*)`, `/listings(.*)`, `/requests(.*)`, `/incoming(.*)` and `/bookmarks(.*)` with Clerk's `auth.protect()`. A signed-out request is redirected to `/login?redirect_url=<requested URL>` (query string included, e.g. `/tools?category=garden`), and Clerk sends the user back there after sign-in or sign-up. Without a `redirect_url`, `<SignIn>` / `<SignUp>` fall back to `/tools` (`fallbackRedirectUrl`).
+`proxy.ts` protects `/dashboard(.*)`, `/settings(.*)`, `/tools(.*)`, `/listings(.*)`, `/requests(.*)`, `/incoming(.*)`, `/bookmarks(.*)` and `/admin(.*)` with Clerk's `auth.protect()`. A signed-out request is redirected to `/login?redirect_url=<requested URL>` (query string included, e.g. `/tools?category=garden`), and Clerk sends the user back there after sign-in or sign-up. Without a `redirect_url`, `<SignIn>` / `<SignUp>` fall back to `/tools` (`fallbackRedirectUrl`).
 
 Every `(dashboard)` page also calls `currentUser()` from `@clerk/nextjs/server` and redirects to `/login` when it is null. The sign-in and sign-up routes are optional catch-alls so Clerk can use sub-paths for its steps. See [auth.md](auth.md).
 

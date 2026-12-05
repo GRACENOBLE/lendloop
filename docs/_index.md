@@ -8,6 +8,7 @@ The `docs` agent reads this index first to locate the right file.
 | App Router structure & route conventions | [routing.md](routing.md) | `app/layout.tsx`, `app/page.tsx`, `app/(auth)/`, `app/(dashboard)/`, `proxy.ts`, `next.config.ts` |
 | Convex backend — schema, auth, functions, testing | [convex.md](convex.md) | `convex/`, `lib/convex/ConvexClientProvider.tsx` |
 | Tool-lending board — tools, loans, public vs signed-in data, routes, sign-in gate, photos, errors, seeding | [lending.md](lending.md) | `convex/tools.ts`, `convex/loans.ts`, `convex/lib/lending.ts`, `convex/seed.ts`, `features/lending/`, `app/(dashboard)/{tools,listings,requests,incoming}/`, `proxy.ts` |
+| Roles and permissions — admin vs user, who may do what, making an admin, admin pages | [roles.md](roles.md) | `convex/lib/auth.ts`, `convex/users.ts`, `convex/tools.ts`, `convex/loans.ts`, `features/admin/`, `app/(dashboard)/admin/` |
 | Data fetching patterns — Convex queries/mutations, session data, tRPC | [data-fetching.md](data-fetching.md) | `convex/users.ts`, `app/(dashboard)/dashboard/`, `lib/trpc/`, `features/lending/hooks/useSignedInQuery.ts` |
 | tRPC v11 + React Query v5 — routers, context, client/server usage | [trpc.md](trpc.md) | `server/trpc.ts`, `server/routers/_app.ts`, `lib/trpc/client.tsx`, `lib/trpc/server.ts`, `app/providers.tsx` |
 | Styling with Tailwind CSS v4 | [styling.md](styling.md) | `app/globals.css`, `postcss.config.mjs` |

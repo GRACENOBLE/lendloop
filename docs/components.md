@@ -80,12 +80,14 @@ components/
   data-table/  — DataTable (TanStack Table v8) + columns; see data-table.md
 features/
   lending/     — the tool-lending board; see below and lending.md
+  admin/       — the admins' pages; see below and roles.md
 lib/
   utils.ts     — cn() utility and other non-React helpers
+  initials.ts  — initialsOf(name, email) for avatar fallbacks (SidebarUser, Lenders)
 types/         — shared TypeScript type definitions
 ```
 
-New primitives (tabs, popover, calendar, …) are added with the shadcn CLI, not written by hand. `select.tsx` (Radix `Select` from `radix-ui`, `"use client"`; exports `Select`, `SelectTrigger`, `SelectValue`, `SelectContent`, `SelectItem`, `SelectGroup`, `SelectLabel`, `SelectSeparator`, `SelectScrollUpButton`, `SelectScrollDownButton`) and `textarea.tsx` (`Textarea`, a styled `<textarea>`) were added this way for `NewListingForm`.
+New primitives (tabs, popover, calendar, …) are added with the shadcn CLI, not written by hand. `select.tsx` (Radix `Select` from `radix-ui`, `"use client"`; exports `Select`, `SelectTrigger`, `SelectValue`, `SelectContent`, `SelectItem`, `SelectGroup`, `SelectLabel`, `SelectSeparator`, `SelectScrollUpButton`, `SelectScrollDownButton`) and `textarea.tsx` (`Textarea`, a styled `<textarea>`) were added this way for `ListingForm`, and `alert-dialog.tsx` (Radix `AlertDialog`: confirm before removing a listing) and `switch.tsx` (Radix `Switch`: the admins' Trusted Lender toggle) for roles. The shadcn registry writes `import { cn } from "cn"` into new files; change it to `@/lib/utils` and don't keep the `cn` npm package it installs.
 
 ## `features/<feature>/` — feature folders
 
@@ -100,13 +102,15 @@ features/lending/
     CategoryFilter.tsx   "use client"  filter button with a count badge; dropdown menu of category checkboxes
     ToolSearch.tsx       "use client"  the home page's search box; writes ?q= on submit, or calls onSearch
     ToolSearchCombobox.tsx "use client" top bar search: shadcn Combobox suggesting tools (tools.suggest) as you type
-    ToolDetailView.tsx   "use client"  tool page; renders BorrowForm or a note, and BookmarkButton
+    ToolDetailView.tsx   "use client"  tool page; renders BorrowForm or a note, BookmarkButton and ListingActions
+    ListingActions.tsx   "use client"  Edit listing (owner) and Remove listing with a confirm (owner or admin)
+    EditListing.tsx      "use client"  /listings/<id>/edit: ListingForm for the owner, a note for anyone else
     BookmarkButton.tsx   "use client"  bookmark toggle; signed out → sign in, then bookmark
     BorrowForm.tsx       "use client"  date range → loans.request
-    NewListingForm.tsx   "use client"  react-hook-form + zod, photo upload → tools.create
+    ListingForm.tsx      "use client"  react-hook-form + zod, photo upload → tools.create, or with `tool`, tools.update
     MyListings.tsx, MyRequests.tsx, IncomingRequests.tsx, MyBookmarks.tsx   "use client"
     ToolCard.tsx, ToolGrid.tsx (+ ToolGridSkeleton; `dense`), ToolImage.tsx, CategoryNav.tsx,
-    Badges.tsx (AvailabilityBadge, LoanStatusBadge), EmptyState.tsx, PageHeader.tsx
+    Badges.tsx (AvailabilityBadge, LoanStatusBadge, TrustedLenderBadge), EmptyState.tsx, PageHeader.tsx
     (PageContainer; signed-in pages show no visible title, just an sr-only h1), RequestList.tsx (+ RequestListSkeleton), ToolNotFound.tsx
     __tests__/           component tests + fixtures.ts
   hooks/
@@ -115,6 +119,14 @@ features/lending/
     useBookmarkAfterSignIn.ts   bookmarks the tool on ?bookmark=1 once signed in
   labels.ts            enum orders, display labels, category icons
   dates.ts, ids.ts, errors.ts, photo.ts, bookmarks.ts   pure helpers, each with a .test.ts
+
+features/admin/          — admins' pages (see roles.md)
+  components/
+    AdminOnly.tsx        "use client"  children for admins; a skeleton while loading, a note for others
+    AllLoans.tsx         "use client"  loans.all with a status Select
+    Lenders.tsx          "use client"  users.lenders, a Trusted Lender Switch per row
+  hooks/
+    useRole.ts           the caller's role from users.me (undefined while loading)
 ```
 
 - Only components that use hooks or event handlers have `"use client"`. Presentational pieces (`ToolCard`, `ToolGrid`, `ToolImage`, `CategoryNav`, `Badges`, `EmptyState`, `PageContainer`, `RequestList`, `ToolNotFound`) have none and render inside whichever boundary uses them.

@@ -9,6 +9,7 @@ sources:
   - convex/bookmarks.ts
   - convex/seed.ts
   - convex/seedImages.ts
+  - convex/lib/auth.ts
   - proxy.ts
   - app/page.tsx
   - app/(auth)/login/[[...login]]/page.tsx
@@ -19,6 +20,8 @@ sources:
   - app/(dashboard)/tools/[toolId]/error.tsx
   - app/(dashboard)/listings/page.tsx
   - app/(dashboard)/listings/new/page.tsx
+  - app/(dashboard)/listings/[toolId]/edit/page.tsx
+  - app/(dashboard)/listings/[toolId]/edit/error.tsx
   - app/(dashboard)/requests/page.tsx
   - app/(dashboard)/incoming/page.tsx
   - app/(dashboard)/bookmarks/page.tsx
@@ -57,9 +60,11 @@ Neighbors list tools they own; other signed-in neighbors ask to borrow them for 
 
 | Table | Fields | Indexes |
 |---|---|---|
-| `tools` | `ownerId` (`users`), `name`, `category`, `condition`, `description`, `imageId?` (`_storage`) | `by_owner`, `by_category`; search index `search_name` (`name`, filter on `category`) |
-| `loans` | `toolId`, `ownerId` (denormalized from the tool), `borrowerId`, `startDate`, `endDate` (`YYYY-MM-DD`), `status`, `decidedAt?`, `returnedAt?` | `by_tool_and_status`, `by_borrower`, `by_owner` |
-| `bookmarks` | `userId`, `toolId`; at most one per user and tool | `by_user` (a user's bookmarks in the order made), `by_user_and_tool` |
+| `tools` | `ownerId` (`users`), `name`, `category`, `condition`, `description`, `imageId?` (`_storage`; one tool per file) | `by_owner`, `by_category`, `by_image`; search index `search_name` (`name`, filter on `category`) |
+| `loans` | `toolId`, `ownerId` (denormalized from the tool), `borrowerId`, `startDate`, `endDate` (`YYYY-MM-DD`), `status`, `decidedAt?`, `returnedAt?` | `by_tool_and_status`, `by_borrower`, `by_owner`, `by_status` (admins' All loans) |
+| `bookmarks` | `userId`, `toolId`; at most one per user and tool | `by_user` (a user's bookmarks in the order made), `by_user_and_tool`, `by_tool` (removing a tool) |
+
+Who may do what (users, owners, borrowers, admins) is in [roles.md](roles.md).
 
 Validators exported from `schema.ts` and reused by functions and the UI types:
 
@@ -75,10 +80,11 @@ A `loans` row is a borrow request; it is a loan once approved. `ownerId` is copi
 
 ```
 pending ──approve──▶ approved ──markReturned──▶ returned
-   └────decline────▶ declined
+   ├────decline────▶ declined
+   └────cancel─────▶ (deleted)
 ```
 
-Only the tool's owner (`loan.ownerId === caller`) can approve, decline or mark returned. Each action requires the expected current status (`ownedLoan` in `convex/loans.ts`), otherwise `conflict`. Approving one request does not change other pending requests on the same tool.
+Only the tool's owner (`loan.ownerId === caller`) can approve, decline or mark returned; admins can't act on other people's loans. Only the borrower can withdraw (`loans.cancel`) a request, and only while it is pending: it is deleted, not given a status. Each action requires the expected current status (`ownedLoan` in `convex/loans.ts`), otherwise `conflict`. Approving one request does not change other pending requests on the same tool.
 
 ### Availability (`toolAvailability` in `convex/lib/lending.ts`)
 
@@ -101,9 +107,11 @@ The client mirrors these in `validateLoanRange` (`features/lending/dates.ts`), b
 
 - Caller must be signed in; the owner is the caller.
 - `name` (1–80 chars) and `description` (1–280 chars) are trimmed, then length-checked (`invalid_argument`).
-- `imageId`, when given, must exist in `_storage` (`invalid_argument`, `image not found`).
+- `imageId`, when given, must exist in `_storage` (`invalid_argument`, `image not found`) and not be another tool's photo (`invalid_argument`, `image is in use by another listing`).
 
-`NewListingForm` checks the same limits with a zod schema (`NAME_MAX`, `DESCRIPTION_MAX` are repeated there).
+`tools.update` applies the same rules, for the owner only. Its `imageId` is optional: left out keeps the photo, `null` removes it, a new upload replaces it; a removed or replaced photo's file is deleted. `tools.remove` (owner unless on loan, or any admin) deletes the tool's loans, bookmarks and photo with it. Details in [roles.md](roles.md#removing-a-listing).
+
+`ListingForm` checks the same limits with a zod schema (`NAME_MAX`, `DESCRIPTION_MAX` are repeated there).
 
 ## Public vs signed-in data
 
@@ -113,10 +121,11 @@ The client mirrors these in `validateLoanRange` (`features/lending/dates.ts`), b
 | `tools.publicCategoryCounts` | none | `CategoryCounts`: `{ total, byCategory }`, available tools per category (every category present, `0` when empty), counted within the newest 500 tools. Counts only |
 | `tools.list({ categories?, search? })` | signed in; `[]` when signed out | `ToolSummary[]`: adds `condition`, `description`, `availability`, `isMine`. All tools, at most 100 |
 | `tools.suggest({ search, categories? })` | signed in; `[]` when signed out or the search is blank | `PublicTool[]`: the best 6 name matches, on loan or not, for the top bar's typeahead. The search index matches the last word as a prefix, so "cordless dri" finds "Cordless drill" |
-| `tools.get({ toolId })` | signed in; `null` when signed out or missing | `ToolDetail`: adds `ownerName` and `myPendingRequest` |
+| `tools.get({ toolId })` | signed in; `null` when signed out or missing | `ToolDetail`: adds `ownerName`, `ownerTrusted`, `canRemove` (owner or admin) and `myPendingRequest` |
 | `tools.myListings` | signed in; `[]` otherwise | `MyListing[]`: the caller's tools plus `pendingRequestCount` |
 | `loans.myRequests` | signed in; `[]` otherwise | `MyRequest[]`: caller's requests as borrower, newest first, with tool name/category/photo and `ownerName` |
 | `loans.incoming` | signed in; `[]` otherwise | `IncomingRequest[]`: requests on the caller's tools, newest first, with `borrowerName` |
+| `loans.all({ status? })` | admins; `forbidden` otherwise | `AdminLoan[]`: every loan, newest first, at most 200; see [roles.md](roles.md) |
 | `bookmarks.myBookmarkIds` | signed in; `[]` otherwise | `Id<'tools'>[]`: the tools the caller bookmarked (at most 500), for the bookmark buttons |
 | `bookmarks.myBookmarks` | signed in; `[]` otherwise | `ToolSummary[]`: the caller's bookmarked tools, most recently bookmarked first; deleted tools skipped |
 
@@ -126,7 +135,7 @@ Both lists order newest first. With a non-blank `search` (trimmed, cut to 100 ch
 
 `myRequests` and `incoming` skip loans whose tool was deleted. `userName` returns `'Former neighbor'` for a deleted user.
 
-The interfaces (`PublicTool`, `CategoryCounts`, `ToolSummary`, `ToolDetail`, `MyListing`, `MyRequest`, `IncomingRequest`) and types (`ToolCategory`, `ToolCondition`, `LoanStatus`) are exported from `convex/tools.ts` / `convex/loans.ts` and imported by the UI.
+The interfaces (`PublicTool`, `CategoryCounts`, `ToolSummary`, `ToolDetail`, `MyListing`, `MyRequest`, `IncomingRequest`, `AdminLoan`) and types (`ToolCategory`, `ToolCondition`, `LoanStatus`) are exported from `convex/tools.ts` / `convex/loans.ts` and imported by the UI.
 
 ## Routes and views
 
@@ -134,10 +143,11 @@ The interfaces (`PublicTool`, `CategoryCounts`, `ToolSummary`, `ToolDetail`, `My
 |---|---|---|---|
 | `/` (public) | `app/page.tsx` | `PublicToolFeed` (in `<Suspense>`), `ToolSearch` in the hero | `tools.listPublic`, `tools.publicCategoryCounts` |
 | `/tools` | `app/(dashboard)/tools/page.tsx` | `ToolBoard` (in `<Suspense>`) | `tools.list` |
-| `/tools/[toolId]` | `app/(dashboard)/tools/[toolId]/page.tsx` | `ToolDetailView` → `BorrowForm`, `BookmarkButton` | `tools.get`, `loans.request`, `bookmarks.add` (after sign-in) |
+| `/tools/[toolId]` | `app/(dashboard)/tools/[toolId]/page.tsx` | `ToolDetailView` → `BorrowForm`, `BookmarkButton`, `ListingActions` | `tools.get`, `loans.request`, `bookmarks.add` (after sign-in), `tools.remove` |
 | `/listings` | `app/(dashboard)/listings/page.tsx` | `MyListings` | `tools.myListings` |
-| `/listings/new` | `app/(dashboard)/listings/new/page.tsx` | `NewListingForm` | `tools.create`, `files.generateUploadUrl`, `files.getUrl` (via `useUpload`) |
-| `/requests` | `app/(dashboard)/requests/page.tsx` | `MyRequests` | `loans.myRequests` |
+| `/listings/new` | `app/(dashboard)/listings/new/page.tsx` | `ListingForm` | `tools.create`, `files.generateUploadUrl`, `files.getUrl` (via `useUpload`) |
+| `/listings/[toolId]/edit` | `app/(dashboard)/listings/[toolId]/edit/page.tsx` | `EditListing` → `ListingForm` | `tools.get`, `tools.update`, upload as above |
+| `/requests` | `app/(dashboard)/requests/page.tsx` | `MyRequests` | `loans.myRequests`, `loans.cancel` |
 | `/incoming` | `app/(dashboard)/incoming/page.tsx` | `IncomingRequests` | `loans.incoming`, `loans.approve`, `loans.decline`, `loans.markReturned` |
 | `/bookmarks` | `app/(dashboard)/bookmarks/page.tsx` | `MyBookmarks` | `bookmarks.myBookmarks` (and `BookmarkButton`'s) |
 
@@ -149,9 +159,10 @@ The interfaces (`PublicTool`, `CategoryCounts`, `ToolSummary`, `ToolDetail`, `My
 - `ToolBoard` on `/tools` is the grid alone: no category list and no search box. It reads the `?category=` and `?q=` the top bar writes. Its empty states name the picked categories ("No garden or kitchen tools yet.", via `Intl.ListFormat` disjunction), with "Clear filters" or "Clear search".
 - Category and search: `useToolFilters` (`features/lending/hooks/`) keeps both in the URL: `?category=`, comma-separated, any number (nuqs `parseAsArrayOf(parseAsStringLiteral(CATEGORIES))`; unknown values are dropped), and `?q=` (trimmed; blank removes it). It returns `args` for `tools.listPublic` / `tools.list`. `ToolSearch` (the home page's box) and `ToolSearchCombobox` (the top bar's) only write `?q=` on submit, not per keystroke; the combobox's suggestions don't touch the URL. Used by `PublicToolFeed` (one category at a time, via `category`/`setCategory`), `ToolBoard`, `ToolSearch`, `ToolSearchCombobox` and `HeaderToolSearch` (any number, via `categories`/`toggleCategory`/`clearCategories`). See [url-state.md](url-state.md).
 - `ToolGrid` sets its columns with container queries (`@container`, `@lg:` / `@2xl:` / `@4xl:` / `@5xl:`), so it fits beside the dashboard sidebar and the home page's category list alike: up to four by the grid's width; `dense` (the home feed) stops there. The signed-in grids take a fifth column by the screen's width instead: `min-[1720px]:@4xl:grid-cols-5`, so a ~1600px-wide laptop shows four and a 1920px or wider monitor five. The grid's own width can't separate them: a laptop with the sidebar folded has a wider grid (≈82rem) than a 1920px monitor with it open (≈79rem, beside the 14rem sidebar). The signed-in grid pages (`/tools`, `/listings`, `/bookmarks`) use `PageContainer className="max-w-none"`, so the grid fills the card's width but for its padding. `PageContainer` pads its sides like the top bar (`px-4`), so content lines up with the toggle and search, with only a small top gap (`pt-2`) under the bar.
-- `ToolDetailView` shows `BorrowForm`, or a note when the tool is the caller's own (`isMine`) or the caller already has a pending request (`myPendingRequest`).
+- `ToolDetailView` shows `BorrowForm`, or a note when the tool is the caller's own (`isMine`) or the caller already has a pending request (`myPendingRequest`). Under it, `ListingActions` offers the owner Edit listing and Remove listing, and an admin Remove listing; a Trusted Lender badge follows "Lent by …" when `ownerTrusted`. The admin pages (`/admin/loans`, `/admin/lenders`) are in [roles.md](roles.md#ui).
+- `/listings/<id>/edit` checks the id shape like the tool page, and has its own `error.tsx`. `ListingForm` fills in the listing and shows its current photo with Remove photo; choosing a new photo replaces it. Save changes returns to the tool's page.
 - `ToolCard` links every card to `/tools/<id>`, including on the public feed. It has no border or card surface: the photo sits in a rounded square tile (`ToolImage` with `aspect-square`), and the name and any `children` sit under it, with no category line on any grid. The availability badge (when given) and "Yours" (`isMine`) sit over the photo's top-left corner (`data-testid="tool-card-badges"`), on solid frosted backgrounds (`bg-background/90 backdrop-blur-sm`) so they read over any photo. `AvailabilityBadge` sets `text-[0.6875rem] leading-none` so the label centers in the 20px pill, and its dot is `shrink-0` and `size-[round(0.375rem,1px)]` so it stays round: Chrome snaps a box's edges to whole pixels, so at a fractional size (0.375rem is ~7.4px on a scaled-up wide screen) the dot could paint 8×7. Rounded to whole pixels, width and height snap alike. It is green (`bg-success`) when available, grey on loan. `action` puts a control over the photo's top-right corner, beside the link rather than inside it (a button can't go in a link): `PublicToolFeed`, `ToolBoard` (not on your own tools) and `MyBookmarks` pass a `BookmarkButton`.
-- `AppSidebar` `navItems`, each with a `group`: Lending (Board `/tools`, My listings, My requests, Bookmarks, Incoming requests) and Account (Dashboard, Settings). The current page's item is lit (`isActivePath`: the page or any page under it, so `/tools/<id>` lights Board).
+- `AppSidebar` `navItems`, each with a `group`: Lending (Board `/tools`, My listings, My requests, Bookmarks, Incoming requests), Account (Dashboard, Settings) and, for admins only, Admin (All loans, Lenders). The current page's item is lit (`isActivePath`: the page or any page under it, so `/tools/<id>` lights Board).
 
 ### Invalid tool ids
 
@@ -159,7 +170,7 @@ The interfaces (`PublicTool`, `CategoryCounts`, `ToolSummary`, `ToolDetail`, `My
 
 ## Sign-in gate
 
-Signed-out visitors see only `/` and its public feed. Every lending route is in `proxy.ts`'s `createRouteMatcher` (`/tools(.*)`, `/listings(.*)`, `/requests(.*)`, `/incoming(.*)`, `/bookmarks(.*)`).
+Signed-out visitors see only `/` and its public feed. Every lending route is in `proxy.ts`'s `createRouteMatcher` (`/tools(.*)`, `/listings(.*)`, `/requests(.*)`, `/incoming(.*)`, `/bookmarks(.*)`), as are the admin pages (`/admin(.*)`).
 
 1. A signed-out visitor opens a protected URL, e.g. a public card's `/tools/<id>` or `/tools?category=garden`.
 2. `auth.protect()` (with `signInUrl: '/login'`) redirects to `/login?redirect_url=<that URL>`.
@@ -191,7 +202,7 @@ const tools = useSignedInQuery(api.tools.list, { categories: ['garden'] })
 
 ## Photos
 
-- Uploaded from `NewListingForm` with `useUpload` (`lib/useUpload.ts`) as soon as a file is chosen; `photoProblem` (`features/lending/photo.ts`) first rejects non-`image/*` files and files over `MAX_PHOTO_BYTES` (5 MB).
+- Uploaded from `ListingForm` with `useUpload` (`lib/useUpload.ts`) as soon as a file is chosen; `photoProblem` (`features/lending/photo.ts`) first rejects non-`image/*` files and files over `MAX_PHOTO_BYTES` (5 MB).
 - The resulting `storageId` is sent as `imageId` to `tools.create` only if the upload succeeded and the photo was not removed. Submit is disabled while uploading.
 - Queries resolve `imageUrl` with `ctx.storage.getUrl` (`toolImageUrl`); `null` when there is no photo.
 - `ToolImage` (`features/lending/components/ToolImage.tsx`) renders the photo with `next/image` `fill unoptimized` in a 4:3 frame (the className can change the ratio; `ToolCard` makes it square), or the category's Hugeicons icon (`CATEGORY_ICONS`, typed `IconData`) when `src` is null.
@@ -214,8 +225,8 @@ Queries do not throw for signed-out callers; they return `[]` or `null`.
 
 UI handling:
 
-- Mutations: `catch (err) { toast.error(errorMessage(err, fallback)) }` (sonner). `errorMessage` (`features/lending/errors.ts`) returns the `ConvexError`'s `data.message` with the first letter capitalized, or the fallback (default `'Something went wrong. Please try again.'`) for any other error, so internal details never reach the screen. Used in `BorrowForm`, `NewListingForm`, `IncomingRequests`.
-- Client-side validation messages render inline (`<p role="alert">` in `BorrowForm` and for photo errors; `<FormMessage>` in `NewListingForm`).
+- Mutations: `catch (err) { toast.error(errorMessage(err, fallback)) }` (sonner). `errorMessage` (`features/lending/errors.ts`) returns the `ConvexError`'s `data.message` with the first letter capitalized, or the fallback (default `'Something went wrong. Please try again.'`) for any other error, so internal details never reach the screen. Used in `BorrowForm`, `ListingForm`, `ListingActions`, `MyRequests`, `IncomingRequests` and the admin pages.
+- Client-side validation messages render inline (`<p role="alert">` in `BorrowForm` and for photo errors; `<FormMessage>` in `ListingForm`).
 - Query errors on the tool page: the route's `error.tsx` (see Invalid tool ids).
 
 ## Shared helpers (`features/lending/`)

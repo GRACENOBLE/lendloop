@@ -1,6 +1,6 @@
 ---
 topic: storage
-last_verified: 2026-12-05
+last_verified: 2026-12-06
 sources:
   - convex/files.ts
   - lib/storage.ts
@@ -8,7 +8,7 @@ sources:
   - convex/schema.ts
   - convex/tools.ts
   - convex/lib/lending.ts
-  - features/lending/components/NewListingForm.tsx
+  - features/lending/components/ListingForm.tsx
   - features/lending/components/ToolImage.tsx
   - features/lending/photo.ts
 ---
@@ -70,14 +70,16 @@ The hook must be rendered inside `ConvexClientProvider` (already in `app/provide
 
 `tools.imageId` (`v.optional(v.id('_storage'))`) holds the `storageId` of a tool's photo.
 
-1. `NewListingForm` checks the file with `photoProblem` (`image/*`, at most 5 MB) and calls `useUpload().upload(file)` as soon as it is chosen; the preview uses `publicUrl`.
+1. `ListingForm` checks the file with `photoProblem` (`image/*`, at most 5 MB) and calls `useUpload().upload(file)` as soon as it is chosen; the preview uses `publicUrl`.
 2. On submit it passes `imageId: storageId` to `tools.create`, only when the upload succeeded and the photo wasn't removed.
-3. `tools.create` checks the file exists with `ctx.db.system.get('_storage', imageId)` and throws `ConvexError({ code: 'invalid_argument', message: 'image not found' })` otherwise.
+3. `tools.create` checks the file exists with `ctx.db.system.get('_storage', imageId)` and throws `ConvexError({ code: 'invalid_argument', message: 'image not found' })` otherwise. It also refuses a file another tool already uses (`image is in use by another listing`, via the `tools.by_image` index), since a file belongs to one tool.
 4. Tool queries return `imageUrl` from `toolImageUrl` (`convex/lib/lending.ts`), which calls `ctx.storage.getUrl(tool.imageId)`; `null` when the tool has no photo.
 
 `ToolImage` renders these URLs with `next/image` `unoptimized`, so the browser loads them straight from Convex and `next.config.ts` needs no `remotePatterns` entry for the Convex host. See [lending.md](lending.md#photos).
 
-Removing a photo in the form, or abandoning the form, leaves the uploaded file in storage; nothing deletes unreferenced files.
+When editing, `tools.update` takes `imageId: <new id>` to replace the photo, `null` to remove it, or nothing to keep it, and deletes the old file (`ctx.storage.delete`) when it is replaced or removed. `tools.remove` deletes the tool's file with the tool.
+
+Removing a freshly uploaded photo in the form, or abandoning the form, leaves that upload in storage; nothing deletes files no tool references.
 
 ## Tests
 - `convex/files.test.ts` — auth check and URL lookup with `convex-test`

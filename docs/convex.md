@@ -50,20 +50,23 @@ In functions, use the helpers in `convex/lib/auth.ts`:
 | `requireIdentity(ctx)` | Throws a `ConvexError` with code `unauthorized` when signed out |
 | `getCurrentUser(ctx)` | The caller's `users` row, or `null` |
 | `upsertCurrentUser(ctx, name?)` | Create or refresh the caller's row from token claims; returns its id |
+| `requireUser(ctx)` | Mutations: `upsertCurrentUser`, then the row itself, to read its role |
+| `requireAdmin(ctx)` | The caller's row if they are an admin; `unauthorized` when signed out, `forbidden` otherwise |
+| `roleOf(user)`, `isAdmin(user)` | The role (`'user'` when unset or for `null`), and whether it is `'admin'` |
 
-The Clerk user id (`user_…`) is `identity.subject`.
+The Clerk user id (`user_…`) is `identity.subject`. Roles (`users.role`) are stored and checked in Convex, never taken from arguments; see [roles.md](roles.md) for who may do what and how to make someone an admin.
 
 ## Schema (`convex/schema.ts`)
 
 | Table | Fields | Indexes |
 |---|---|---|
-| `users` | `clerkUserId`, `name`, `email?`, `photoUrl?` | `by_clerk_user_id` |
+| `users` | `clerkUserId`, `name`, `email?`, `photoUrl?`, `role?` (`role`: `admin` \| `user`; unset means `user`), `trustedLender?` | `by_clerk_user_id`, `by_email` |
 | `fcmTokens` | `userId`, `token`, `platform` (`android` \| `ios` \| `web`) | `by_token`, `by_user` |
-| `tools` | `ownerId`, `name`, `category` (`toolCategory`), `condition` (`toolCondition`), `description`, `imageId?` (`_storage`) | `by_owner`, `by_category`; search index `search_name` (`name`, filter on `category`) |
-| `loans` | `toolId`, `ownerId` (denormalized from the tool), `borrowerId`, `startDate`, `endDate` (`YYYY-MM-DD`), `status` (`loanStatus`), `decidedAt?`, `returnedAt?` | `by_tool_and_status`, `by_borrower`, `by_owner` |
-| `bookmarks` | `userId`, `toolId` | `by_user`, `by_user_and_tool` |
+| `tools` | `ownerId`, `name`, `category` (`toolCategory`), `condition` (`toolCondition`), `description`, `imageId?` (`_storage`) | `by_owner`, `by_category`, `by_image`; search index `search_name` (`name`, filter on `category`) |
+| `loans` | `toolId`, `ownerId` (denormalized from the tool), `borrowerId`, `startDate`, `endDate` (`YYYY-MM-DD`), `status` (`loanStatus`), `decidedAt?`, `returnedAt?` | `by_tool_and_status`, `by_borrower`, `by_owner`, `by_status` |
+| `bookmarks` | `userId`, `toolId` | `by_user`, `by_user_and_tool`, `by_tool` |
 
-`schema.ts` also exports the shared validators `platform`, `toolCategory`, `toolCondition` and `loanStatus`; functions use them in `args`, and modules derive TS types with `Infer<typeof …>`. See [lending.md](lending.md) for the tools/loans domain.
+`schema.ts` also exports the shared validators `platform`, `role`, `toolCategory`, `toolCondition` and `loanStatus`; functions use them in `args`, and modules derive TS types with `Infer<typeof …>`. See [lending.md](lending.md) for the tools/loans domain.
 
 Index names are snake_case `by_<field>` (`by_clerk_user_id`, `by_token`, `by_user`). Name a multi-field index `by_<field>_and_<field>` after its fields in order, e.g. `loans.by_tool_and_status` (`['toolId', 'status']`), queried as `.withIndex('by_tool_and_status', (q) => q.eq('toolId', id).eq('status', 'approved'))`. Name a full-text search index `search_<field>` after its search field, e.g. `tools.search_name`, queried as `.withSearchIndex('search_name', (q) => q.search('name', term).eq('category', category))`; results come in relevance order, so `.order()` does not apply.
 
@@ -75,15 +78,22 @@ Change the schema by editing `schema.ts`. `convex dev` applies it on push and re
 |---|---|---|---|
 | `users` | `me` | query | optional (returns `null` when signed out) |
 | `users` | `store`, `updateMe({ name })`, `deleteMe` | mutation | required |
+| `users` | `lenders` | query | admin only |
+| `users` | `setTrustedLender({ userId, trusted })` | mutation | admin only |
+| `users` | `setRole({ email, role })` | internal mutation | not callable from clients; run from the CLI or dashboard |
 | `notifications` | `registerFcmToken({ token, platform })` | mutation | required |
 | `files` | `generateUploadUrl` | mutation | required |
 | `files` | `getUrl({ storageId })` | query | none |
 | `tools` | `listPublic({ categories?, search? })`, `publicCategoryCounts` | query | none (no owner details; counts only) |
 | `tools` | `list({ categories?, search? })`, `suggest({ search, categories? })`, `get({ toolId })`, `myListings` | query | optional (`[]` / `null` when signed out) |
 | `tools` | `create({ name, category, condition, description, imageId? })` | mutation | required |
+| `tools` | `update({ toolId, name, category, condition, description, imageId? })` | mutation | required; owner only |
+| `tools` | `remove({ toolId })` | mutation | required; owner (not while on loan) or admin |
 | `loans` | `myRequests`, `incoming` | query | optional (`[]` when signed out) |
 | `loans` | `request({ toolId, startDate, endDate })` | mutation | required; not the tool's owner |
 | `loans` | `approve({ loanId })`, `decline({ loanId })`, `markReturned({ loanId })` | mutation | required; tool owner only |
+| `loans` | `cancel({ loanId })` | mutation | required; borrower only, while pending |
+| `loans` | `all({ status? })` | query | admin only |
 | `bookmarks` | `myBookmarkIds`, `myBookmarks` | query | optional (`[]` when signed out) |
 | `bookmarks` | `add({ toolId })`, `remove({ toolId })` | mutation | required |
 | `seed` | `seed` | internal mutation | not callable from clients |
@@ -101,11 +111,11 @@ Throw `ConvexError({ code, message })` for failures the client should handle. Co
 
 | Code | Where |
 |---|---|
-| `unauthorized` | `requireIdentity` (and so `upsertCurrentUser`) when signed out |
-| `invalid_argument` | `tools.create` (name/description length, missing image), `loans.request` (dates, via `validateLoanDates`) |
-| `not_found` | `loans.request` and `bookmarks.add` (tool), `loans.approve`/`decline`/`markReturned` (request) |
-| `forbidden` | borrowing your own tool; owner actions by a non-owner |
-| `conflict` | duplicate pending request, wrong loan status for the action, approving a tool already on loan |
+| `unauthorized` | `requireIdentity` (and so `upsertCurrentUser`, `requireUser`, `requireAdmin`) when signed out |
+| `invalid_argument` | `tools.create` / `tools.update` (name/description length, missing image, image used by another tool), `loans.request` (dates, via `validateLoanDates`) |
+| `not_found` | `loans.request`, `bookmarks.add`, `tools.update` / `remove` (tool), `loans.approve`/`decline`/`markReturned`/`cancel` (request), `users.setTrustedLender` (user), `users.setRole` (email) |
+| `forbidden` | borrowing your own tool; owner actions by a non-owner; editing or removing someone else's listing; withdrawing someone else's request; admin-only functions (`requireAdmin`) for non-admins |
+| `conflict` | duplicate pending request, wrong loan status for the action, approving a tool already on loan, an owner removing a tool on loan, `users.setRole` matching several users |
 
 The lending UI shows `data.message` through `errorMessage` in `features/lending/errors.ts` ([lending.md](lending.md#errors)).
 
@@ -131,6 +141,8 @@ Older modules (`users.ts`, `notifications.ts`, `lib/auth.ts`) still use the id-o
 npx convex run seed:seed         # three users, twelve tools, two loans
 npx convex run seed:seedPhotos   # photos for the seeded tools
 ```
+
+`users:setRole` is internal too: `npx convex run users:setRole '{"email":"you@example.com","role":"admin"}'` makes a signed-in-once user an admin ([roles.md](roles.md#making-someone-an-admin)).
 
 | Function | Kind | What it does |
 |---|---|---|
