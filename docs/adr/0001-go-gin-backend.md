@@ -1,6 +1,6 @@
 # ADR 0001 — Go 1.25 + Gin for the backend API
 
-**Status:** Accepted  
+**Status:** Superseded by [0009](0009-convex-backend.md)  
 **Date:** 2026-06-25
 
 ## Context

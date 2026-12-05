@@ -1,6 +1,6 @@
 # ADR 0008 — Cloudflare R2 for object storage
 
-**Status:** Accepted  
+**Status:** Superseded by [0009](0009-convex-backend.md)  
 **Date:** 2026-06-25
 
 ## Context

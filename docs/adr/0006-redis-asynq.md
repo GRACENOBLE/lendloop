@@ -1,6 +1,6 @@
 # ADR 0006 — Redis + Asynq for background jobs and event streaming
 
-**Status:** Accepted  
+**Status:** Superseded by [0009](0009-convex-backend.md)  
 **Date:** 2026-06-25
 
 ## Context

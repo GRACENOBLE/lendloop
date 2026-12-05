@@ -1,6 +1,6 @@
 # ADR 0007 — Testcontainers for backend integration tests
 
-**Status:** Accepted  
+**Status:** Superseded by [0009](0009-convex-backend.md)  
 **Date:** 2026-06-25
 
 ## Context

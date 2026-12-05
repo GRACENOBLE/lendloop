@@ -1,6 +1,6 @@
 # ADR 0005 — Android + Kotlin + Jetpack Compose + Material3
 
-**Status:** Accepted  
+**Status:** Superseded by [0010](0010-web-only.md)  
 **Date:** 2026-06-25
 
 ## Context

@@ -1,6 +1,8 @@
 # ADR 0004 — Firebase Authentication (cross-platform)
 
-**Status:** Accepted  
+> **Amended by [ADR 0009](0009-convex-backend.md):** Convex now verifies Firebase ID tokens in place of the Go backend, and the web app sends a real token instead of `X-User-Id`. The Android app is gone (ADR 0010).
+
+**Status:** Accepted, amended by [0009](0009-convex-backend.md)  
 **Date:** 2026-06-25
 
 ## Context
