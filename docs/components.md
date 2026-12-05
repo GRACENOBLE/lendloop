@@ -5,6 +5,7 @@ sources:
   - components/ui/button.tsx
   - components/ui/select.tsx
   - components/ui/textarea.tsx
+  - components/common/Grainient.tsx
   - components/common/Icon.tsx
   - components/common/Logo.tsx
   - components.json
@@ -14,7 +15,6 @@ sources:
   - components/common/h3.tsx
   - components/common/loader.tsx
   - components/home/hero.tsx
-  - components/home/hero-bloom.tsx
   - components/home/quick-links.tsx
   - components/home/how-it-works.tsx
   - components/layout/header.tsx
@@ -50,7 +50,7 @@ components/
   ui/          — shadcn primitives: avatar, badge, button, card, dialog, dropdown-menu,
                  form, input, label, select, separator, sheet, sidebar, skeleton, sonner,
                  textarea, tooltip
-  common/      — cross-feature reusable UI: Icon, Logo, container, h1, h2, h3, loader
+  common/      — cross-feature reusable UI: Grainient, Icon, Logo, container, h1, h2, h3, loader
   home/        — home page sections: hero (dark band: tagline, ToolSearch, "Go to the board"
                  when signed in), quick-links (How it works button, Lend a tool, My requests),
                  how-it-works (HowItWorks: dialog with the list, request, return steps,
@@ -213,8 +213,10 @@ const Container = ({ children, className }: { children: React.ReactNode; classNa
 
 `Loader` — accepts a required `className` prop and renders a `div` with those classes applied via `cn()`.
 
+`Grainient` (default export, client) — an animated, grainy gradient from React Bits (`npx shadcn@latest add https://reactbits.dev/r/Grainient-TS-TW.json`, the TypeScript + Tailwind variant), drawn with WebGL2 on a canvas that fills its parent. Props set the palette (`colors`, up to 8), `type` (`linear`/`radial`), `angle`, `speed`, `flow`, `grainAmount` and more; it follows the pointer (`interactive`) and swirls on click (`clickSwirl`). It pauses off screen and in hidden tabs, holds still under `prefers-reduced-motion`, and stays an empty box without WebGL2. It differs from upstream in one place: the latest props are copied into its settings ref in an effect, not during render (the `react-hooks/refs` lint rule). Tests stub `HTMLCanvasElement.getContext`, since jsdom has no WebGL; components that use it mock the module.
+
 ## `components/home/` — home page sections
-Components specific to the home page (`hero.tsx`, `hero-bloom.tsx`, `quick-links.tsx`, `how-it-works.tsx`). Scoped to avoid polluting `common/`. `hero-bloom.tsx` is the hero's decorative bloom: an inline SVG fan of silk-ribbon petals (one crescent path, each tip curling back like a loop) rising from the bottom center, `aria-hidden` and `pointer-events-none`. The hero is `relative isolate overflow-hidden` so the bloom is clipped to its rounded corners, and its content sits above it with `relative`. Its colors are fixed blues and violets, not theme tokens. The home page's tool feed comes from `features/lending/components/PublicToolFeed.tsx`.
+Components specific to the home page (`hero.tsx`, `quick-links.tsx`, `how-it-works.tsx`). Scoped to avoid polluting `common/`. The hero's background is `Grainient` in an `aria-hidden` `absolute inset-0` wrapper (`data-slot="hero-background"`); the hero is `relative isolate overflow-hidden` so it is clipped to the rounded corners, and the content sits above it with `relative`. Its palette is fixed hex colors (dark `#171717`, indigo, lavender), not theme tokens, at `angle={180}` so the top edge is the header's dark color and the two read as one block; `clickSwirl` is off so clicking the search doesn't swirl it. The home page's tool feed comes from `features/lending/components/PublicToolFeed.tsx`.
 
 ## TypeScript rules
 - No `any`. Use proper interfaces or `unknown`.
