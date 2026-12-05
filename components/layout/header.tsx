@@ -1,4 +1,5 @@
 import Link from "next/link"
+import Container from "@/components/common/container"
 import { Logo } from "@/components/common/Logo"
 import { Button } from "@/components/ui/button"
 import { NavAuth } from "./NavAuth"
@@ -6,7 +7,8 @@ import { NavAuth } from "./NavAuth"
 export default function Header() {
   return (
     <header className="sticky top-0 z-50 w-full border-b border-border bg-background/95 backdrop-blur supports-backdrop-filter:bg-background/60">
-      <div className="container mx-auto flex h-14 items-center gap-3 px-4">
+      {/* Same Container as the page, so the logo and buttons line up with the content. */}
+      <Container className="flex h-14 items-center gap-3 sm:px-8">
         <Logo />
         <div className="flex-1" />
         <NavAuth />
@@ -14,7 +16,7 @@ export default function Header() {
         <Button asChild size="sm">
           <Link href="/listings/new">Lend a tool</Link>
         </Button>
-      </div>
+      </Container>
     </header>
   )
 }
