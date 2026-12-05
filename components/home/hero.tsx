@@ -16,8 +16,8 @@ const Hero = () => {
           Borrow what you need. Lend what you don&apos;t.
         </h1>
         {/* ToolSearch reads ?q= from the URL, which needs a Suspense boundary. */}
-        <Suspense fallback={<div className="mt-8 h-[3.25rem] w-full max-w-2xl rounded-xl bg-background" />}>
-          <ToolSearch className="mt-8 max-w-2xl ring-0" />
+        <Suspense fallback={<div className="mt-10 h-[3.25rem] w-full max-w-2xl rounded-xl bg-background sm:mt-12" />}>
+          <ToolSearch className="mt-10 max-w-2xl ring-0 sm:mt-12" />
         </Suspense>
         {/* Signed-out visitors sign in from the header. <Show> reads the request when
             rendered on the server, so keep it inside Suspense. */}
