@@ -28,7 +28,7 @@ test.describe('lending pages require sign-in', () => {
     await expectSignInReturningTo(page, '/tools?category=garden')
   })
 
-  for (const path of ['/listings', '/listings/new', '/requests', '/incoming', '/bookmarks']) {
+  for (const path of ['/listings', '/listings/new', '/requests', '/incoming', '/bookmarks', '/admin/loans', '/admin/lenders']) {
     test(`${path} redirects to /login`, async ({ page }) => {
       await page.goto(path)
       await expectSignInReturningTo(page, path)
