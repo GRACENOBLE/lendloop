@@ -1,6 +1,5 @@
 import { Suspense } from "react";
 import Container from "@/components/common/container";
-import About from "@/components/home/about";
 import Hero from "@/components/home/hero";
 import QuickLinks from "@/components/home/quick-links";
 import Footer from "@/components/layout/footer";
@@ -20,7 +19,6 @@ const page = () => {
             <PublicToolFeed intro={<QuickLinks />} />
           </Suspense>
         </Container>
-        <About />
       </main>
       <Footer />
     </div>

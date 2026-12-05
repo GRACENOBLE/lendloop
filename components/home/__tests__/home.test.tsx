@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { withNuqsTestingAdapter } from 'nuqs/adapters/testing'
 
 const signedIn = vi.hoisted(() => ({ value: false }))
@@ -10,7 +11,6 @@ vi.mock('@clerk/nextjs', () => ({
 }))
 
 import Hero from '../hero'
-import About from '../about'
 import QuickLinks from '../quick-links'
 
 const renderHero = () => render(<Hero />, { wrapper: withNuqsTestingAdapter() })
@@ -48,27 +48,39 @@ describe('Hero', () => {
 })
 
 describe('QuickLinks', () => {
-  it('links to how it works and to listing a tool', () => {
+  it('links to listing a tool and to my requests', () => {
     render(<QuickLinks />)
-    expect(screen.getByRole('link', { name: /how it works/i })).toHaveAttribute('href', '#how-it-works')
     expect(screen.getByRole('link', { name: /lend a tool/i })).toHaveAttribute('href', '/listings/new')
     expect(screen.getByRole('link', { name: /my requests/i })).toHaveAttribute('href', '/requests')
   })
+
+  it('opens "How it works" in a dialog rather than linking to a section', async () => {
+    render(<QuickLinks />)
+    expect(screen.queryByRole('link', { name: /how it works/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: /how it works/i }))
+
+    expect(screen.getByRole('dialog', { name: /how it works/i })).toBeInTheDocument()
+  })
 })
 
-describe('About', () => {
-  it('is the how-it-works anchor', () => {
-    const { container } = render(<About />)
-    expect(container.querySelector('#how-it-works')).toBeInTheDocument()
-  })
+describe('HowItWorks dialog', () => {
+  it('explains the three steps', async () => {
+    render(<QuickLinks />)
+    await userEvent.click(screen.getByRole('button', { name: /how it works/i }))
 
-  it('explains the three steps', () => {
-    render(<About />)
-    expect(screen.getByRole('heading', { name: /how it works/i })).toBeInTheDocument()
     const steps = screen.getAllByRole('listitem')
     expect(steps).toHaveLength(3)
     expect(steps[0]).toHaveTextContent(/list/i)
     expect(steps[1]).toHaveTextContent(/request/i)
     expect(steps[2]).toHaveTextContent(/return/i)
+  })
+
+  it('closes from its close button', async () => {
+    render(<QuickLinks />)
+    await userEvent.click(screen.getByRole('button', { name: /how it works/i }))
+    await userEvent.click(screen.getByRole('button', { name: /close/i }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 })

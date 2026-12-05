@@ -30,13 +30,13 @@ describe('Home page', () => {
     expect(container.firstChild).toBeInTheDocument()
   })
 
-  it('shows the hero with search, the public feed with categories, and how it works', () => {
+  it('shows the hero with search, the public feed with categories, and a How it works button', () => {
     renderHome()
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/borrow what you need/i)
     expect(screen.getByRole('searchbox', { name: /search tools/i })).toBeInTheDocument()
     expect(screen.getByRole('group', { name: 'Categories' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Available now' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: /how it works/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /how it works/i })).toBeInTheDocument()
   })
 
   it('offers "Lend a tool" in the header', () => {
