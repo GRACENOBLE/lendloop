@@ -1,4 +1,5 @@
 import Image from 'next/image'
+import { Icon } from '@/components/common/Icon'
 import type { ToolCategory } from '@/convex/tools'
 import { cn } from '@/lib/utils'
 import { CATEGORY_ICONS } from '../labels'
@@ -21,7 +22,6 @@ interface ToolImageProps {
  * `remotePatterns` or `dangerouslyAllowLocalIP` entry is needed.
  */
 export function ToolImage({ src, category, alt, className, iconClassName }: ToolImageProps) {
-  const Icon = CATEGORY_ICONS[category]
   return (
     <div className={cn('relative aspect-[4/3] overflow-hidden bg-muted', className)}>
       {src ? (
@@ -31,7 +31,7 @@ export function ToolImage({ src, category, alt, className, iconClassName }: Tool
           data-testid="tool-image-placeholder"
           className="flex size-full items-center justify-center text-muted-foreground/50"
         >
-          <Icon aria-hidden className={cn('size-10', iconClassName)} strokeWidth={1.5} />
+          <Icon icon={CATEGORY_ICONS[category]} className={cn('size-10', iconClassName)} strokeWidth={1.25} />
         </div>
       )}
     </div>

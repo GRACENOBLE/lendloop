@@ -1,7 +1,8 @@
 'use client'
 
-import { ArrowLeft, Clock, Inbox } from 'lucide-react'
+import { ArrowLeft02Icon, Clock01Icon, InboxIcon } from '@hugeicons/core-free-icons'
 import Link from 'next/link'
+import { Icon, type IconData } from '@/components/common/Icon'
 import { Skeleton } from '@/components/ui/skeleton'
 import { api } from '@/convex/_generated/api'
 import { useSignedInQuery } from '../hooks/useSignedInQuery'
@@ -59,7 +60,7 @@ export function ToolDetailView({ toolId }: { toolId: Id<'tools'> }) {
 function BorrowSection({ tool }: { tool: ToolDetail }) {
   if (tool.isMine) {
     return (
-      <Note icon={Inbox} title="This is your listing">
+      <Note icon={InboxIcon} title="This is your listing">
         Neighbors&apos; requests for it show up in{' '}
         <Link href="/incoming" className="font-medium text-foreground underline underline-offset-4">
           Incoming requests
@@ -71,7 +72,7 @@ function BorrowSection({ tool }: { tool: ToolDetail }) {
   if (tool.myPendingRequest) {
     const { startDate, endDate } = tool.myPendingRequest
     return (
-      <Note icon={Clock} title="Your request is pending">
+      <Note icon={Clock01Icon} title="Your request is pending">
         <span className="block font-medium text-foreground">{formatDateRange(startDate, endDate)}</span>
         The owner will approve or decline it. Follow it in{' '}
         <Link href="/requests" className="font-medium text-foreground underline underline-offset-4">
@@ -85,17 +86,17 @@ function BorrowSection({ tool }: { tool: ToolDetail }) {
 }
 
 function Note({
-  icon: Icon,
+  icon,
   title,
   children,
 }: {
-  icon: typeof Inbox
+  icon: IconData
   title: string
   children: React.ReactNode
 }) {
   return (
     <div className="flex gap-4 rounded-2xl border bg-card p-5">
-      <Icon aria-hidden className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
+      <Icon icon={icon} className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
       <div className="space-y-1">
         <p className="font-medium">{title}</p>
         <p className="text-sm text-muted-foreground">{children}</p>
@@ -110,7 +111,7 @@ function BackToBoard() {
       href="/tools"
       className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
     >
-      <ArrowLeft aria-hidden className="size-4" />
+      <Icon icon={ArrowLeft02Icon} className="size-4" />
       Board
     </Link>
   )

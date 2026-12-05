@@ -1,7 +1,7 @@
 'use client'
 
 import { useQuery } from 'convex/react'
-import { PackageOpen, SearchX } from 'lucide-react'
+import { PackageOpenIcon, SearchRemoveIcon } from '@hugeicons/core-free-icons'
 import { useId, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { api } from '@/convex/_generated/api'
@@ -52,13 +52,13 @@ export function PublicToolFeed({ intro }: PublicToolFeedProps) {
           ) : tools.length === 0 ? (
             search ? (
               <EmptyState
-                icon={SearchX}
+                icon={SearchRemoveIcon}
                 title={`No available tools match “${search}”${categoryLabel ? ` in ${categoryLabel.toLowerCase()}` : ''}.`}
                 description="Try another word, or check back once your neighbors list more."
               />
             ) : (
               <EmptyState
-                icon={PackageOpen}
+                icon={PackageOpenIcon}
                 title={
                   categoryLabel
                     ? `No ${categoryLabel.toLowerCase()} tools available right now.`

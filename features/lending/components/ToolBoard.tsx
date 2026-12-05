@@ -1,6 +1,6 @@
 'use client'
 
-import { PackageOpen, SearchX } from 'lucide-react'
+import { PackageOpenIcon, SearchRemoveIcon } from '@hugeicons/core-free-icons'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { api } from '@/convex/_generated/api'
@@ -31,7 +31,7 @@ export function ToolBoard() {
         ) : tools.length === 0 ? (
           search ? (
             <EmptyState
-              icon={SearchX}
+              icon={SearchRemoveIcon}
               title={`No tools match “${search}”${categoryLabel ? ` in ${categoryLabel.toLowerCase()}` : ''}.`}
               description="Try another word, or list the tool yourself if you have one."
               action={
@@ -42,7 +42,7 @@ export function ToolBoard() {
             />
           ) : (
             <EmptyState
-              icon={PackageOpen}
+              icon={PackageOpenIcon}
               title={
                 categoryLabel ? `No ${categoryLabel.toLowerCase()} tools yet.` : 'No tools listed yet — be the first.'
               }

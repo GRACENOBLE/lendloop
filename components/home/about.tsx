@@ -1,19 +1,20 @@
-import { HandHelping, Package, Undo2 } from 'lucide-react'
+import { HandHelpingIcon, PackageIcon, Undo02Icon } from '@hugeicons/core-free-icons'
 import Container from '@/components/common/container'
+import { Icon } from '@/components/common/Icon'
 
 const steps = [
   {
-    icon: Package,
+    icon: PackageIcon,
     title: 'List a tool',
     body: 'Add the drill, ladder or tent that sits in your garage most of the year. It takes a minute.',
   },
   {
-    icon: HandHelping,
+    icon: HandHelpingIcon,
     title: 'Request to borrow',
     body: 'Find what you need, pick your dates, and the owner approves or declines.',
   },
   {
-    icon: Undo2,
+    icon: Undo02Icon,
     title: 'Return it',
     body: 'Bring it back when you are done. The owner marks it returned and it is free for the next neighbor.',
   },
@@ -28,7 +29,7 @@ const About = () => {
           {steps.map((step, i) => (
             <li key={step.title} className="flex flex-col items-center text-center">
               <div className="flex size-12 items-center justify-center rounded-full bg-muted">
-                <step.icon aria-hidden className="size-5" />
+                <Icon icon={step.icon} className="size-5" />
               </div>
               <p className="mt-4 text-xs font-medium tracking-wide text-muted-foreground uppercase">
                 Step {i + 1}

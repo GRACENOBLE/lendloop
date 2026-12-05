@@ -1,13 +1,13 @@
 import {
-  Box,
-  CookingPot,
-  Drill,
-  Hammer,
-  Sprout,
-  SprayCan,
-  Tent,
-  type LucideIcon,
-} from 'lucide-react'
+  CookingPotIcon,
+  DrillIcon,
+  HammerIcon,
+  PackageIcon,
+  Plant02Icon,
+  SprayCanIcon,
+  TentIcon,
+} from '@hugeicons/core-free-icons'
+import type { IconData } from '@/components/common/Icon'
 import type { LoanStatus } from '@/convex/loans'
 import type { ToolCategory, ToolCondition, ToolSummary } from '@/convex/tools'
 
@@ -35,14 +35,14 @@ export const CATEGORY_LABELS: Record<ToolCategory, string> = {
 }
 
 /** Shown in place of a photo when a tool has none. */
-export const CATEGORY_ICONS: Record<ToolCategory, LucideIcon> = {
-  power_tools: Drill,
-  hand_tools: Hammer,
-  garden: Sprout,
-  kitchen: CookingPot,
-  camping: Tent,
-  cleaning: SprayCan,
-  other: Box,
+export const CATEGORY_ICONS: Record<ToolCategory, IconData> = {
+  power_tools: DrillIcon,
+  hand_tools: HammerIcon,
+  garden: Plant02Icon,
+  kitchen: CookingPotIcon,
+  camping: TentIcon,
+  cleaning: SprayCanIcon,
+  other: PackageIcon,
 }
 
 export const CONDITIONS = ['like_new', 'good', 'fair', 'worn'] as const satisfies readonly ToolCondition[]

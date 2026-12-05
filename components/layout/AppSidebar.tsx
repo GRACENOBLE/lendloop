@@ -1,4 +1,5 @@
-import { Inbox, LayoutDashboard, LayoutGrid, Package, Send, Settings } from 'lucide-react'
+import { DashboardSquare02Icon, GridViewIcon, InboxIcon, PackageIcon, SentIcon, Settings01Icon } from '@hugeicons/core-free-icons'
+import { Icon } from '@/components/common/Icon'
 import { Logo } from '@/components/common/Logo'
 import {
   Sidebar,
@@ -16,12 +17,12 @@ import { UserButton } from '@clerk/nextjs'
 import Link from 'next/link'
 
 export const navItems = [
-  { title: 'Board', url: '/tools', icon: LayoutGrid },
-  { title: 'My listings', url: '/listings', icon: Package },
-  { title: 'My requests', url: '/requests', icon: Send },
-  { title: 'Incoming requests', url: '/incoming', icon: Inbox },
-  { title: 'Dashboard', url: '/dashboard', icon: LayoutDashboard },
-  { title: 'Settings', url: '/settings', icon: Settings },
+  { title: 'Board', url: '/tools', icon: GridViewIcon },
+  { title: 'My listings', url: '/listings', icon: PackageIcon },
+  { title: 'My requests', url: '/requests', icon: SentIcon },
+  { title: 'Incoming requests', url: '/incoming', icon: InboxIcon },
+  { title: 'Dashboard', url: '/dashboard', icon: DashboardSquare02Icon },
+  { title: 'Settings', url: '/settings', icon: Settings01Icon },
 ]
 
 export function AppSidebar() {
@@ -39,7 +40,7 @@ export function AppSidebar() {
                 <SidebarMenuItem key={item.title}>
                   <SidebarMenuButton asChild>
                     <Link href={item.url}>
-                      <item.icon />
+                      <Icon icon={item.icon} />
                       <span>{item.title}</span>
                     </Link>
                   </SidebarMenuButton>

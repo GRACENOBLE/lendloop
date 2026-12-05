@@ -1,6 +1,6 @@
 'use client'
 
-import { Package } from 'lucide-react'
+import { PackageIcon } from '@hugeicons/core-free-icons'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { api } from '@/convex/_generated/api'
@@ -17,7 +17,7 @@ export function MyListings() {
   if (listings.length === 0) {
     return (
       <EmptyState
-        icon={Package}
+        icon={PackageIcon}
         title="You haven't listed anything yet."
         description="That ladder or drill you rarely use could save a neighbor a trip to the store."
         action={

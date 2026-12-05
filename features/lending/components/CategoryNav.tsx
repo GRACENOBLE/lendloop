@@ -1,4 +1,5 @@
-import { ChevronRight, LayoutGrid, type LucideIcon } from 'lucide-react'
+import { ArrowRight01Icon, GridViewIcon } from '@hugeicons/core-free-icons'
+import { Icon, type IconData } from '@/components/common/Icon'
 import type { CategoryCounts, ToolCategory } from '@/convex/tools'
 import { cn } from '@/lib/utils'
 import { CATEGORIES, CATEGORY_ICONS, CATEGORY_LABELS } from '../labels'
@@ -14,7 +15,7 @@ interface CategoryNavProps {
 interface Item {
   value: ToolCategory | null
   label: string
-  icon: LucideIcon
+  icon: IconData
   count: number | undefined
 }
 
@@ -24,7 +25,7 @@ interface Item {
  */
 export function CategoryNav({ value, onChange, counts, className }: CategoryNavProps) {
   const items: Item[] = [
-    { value: null, label: 'All tools', icon: LayoutGrid, count: counts?.total },
+    { value: null, label: 'All tools', icon: GridViewIcon, count: counts?.total },
     ...CATEGORIES.map((category) => ({
       value: category,
       label: CATEGORY_LABELS[category],
@@ -36,7 +37,7 @@ export function CategoryNav({ value, onChange, counts, className }: CategoryNavP
   return (
     <div role="group" aria-label="Categories" className={className}>
       <ul className="relative -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] lg:mx-0 lg:flex-col lg:gap-0.5 lg:overflow-visible lg:rounded-xl lg:border lg:bg-card lg:p-1.5">
-        {items.map(({ value: itemValue, label, icon: Icon, count }) => (
+        {items.map(({ value: itemValue, label, icon, count }) => (
           <li key={label} className="shrink-0">
             <button
               type="button"
@@ -50,7 +51,7 @@ export function CategoryNav({ value, onChange, counts, className }: CategoryNavP
               )}
             >
               <span className="hidden size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground group-aria-pressed:bg-background group-aria-pressed:text-foreground lg:flex">
-                <Icon aria-hidden className="size-4" />
+                <Icon icon={icon} className="size-4" />
               </span>
               <span className="min-w-0 flex-1 lg:flex lg:flex-col">
                 <span className="font-medium">{label}</span>
@@ -61,7 +62,7 @@ export function CategoryNav({ value, onChange, counts, className }: CategoryNavP
                   </span>
                 )}
               </span>
-              <ChevronRight aria-hidden className="hidden size-4 shrink-0 text-muted-foreground lg:block" />
+              <Icon icon={ArrowRight01Icon} className="hidden size-4 shrink-0 text-muted-foreground lg:block" />
             </button>
           </li>
         ))}

@@ -1,7 +1,7 @@
 'use client'
 
 import { useMutation } from 'convex/react'
-import { Inbox } from 'lucide-react'
+import { InboxIcon } from '@hugeicons/core-free-icons'
 import Link from 'next/link'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -23,7 +23,7 @@ export function IncomingRequests() {
   if (requests.length === 0) {
     return (
       <EmptyState
-        icon={Inbox}
+        icon={InboxIcon}
         title="No requests yet."
         description="When a neighbor asks to borrow one of your tools, it shows up here."
       />

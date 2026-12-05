@@ -1,7 +1,8 @@
 'use client'
 
-import { Search } from 'lucide-react'
+import { Search01Icon } from '@hugeicons/core-free-icons'
 import { useId, useState } from 'react'
+import { Icon } from '@/components/common/Icon'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { useToolFilters } from '../hooks/useToolFilters'
@@ -33,7 +34,7 @@ export function ToolSearch({ className }: { className?: string }) {
       <label htmlFor={id} className="sr-only">
         Search tools
       </label>
-      <Search aria-hidden className="ml-2 size-4 shrink-0 text-muted-foreground" />
+      <Icon icon={Search01Icon} className="ml-2 size-4 shrink-0 text-muted-foreground" />
       <input
         id={id}
         type="search"

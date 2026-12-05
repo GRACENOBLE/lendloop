@@ -1,6 +1,6 @@
 'use client'
 
-import { Send } from 'lucide-react'
+import { SentIcon } from '@hugeicons/core-free-icons'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { api } from '@/convex/_generated/api'
@@ -19,7 +19,7 @@ export function MyRequests() {
   if (requests.length === 0) {
     return (
       <EmptyState
-        icon={Send}
+        icon={SentIcon}
         title="You haven't asked to borrow anything yet."
         description="Find something on the board and pick the dates you need it."
         action={

@@ -2,13 +2,14 @@
 
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation } from 'convex/react'
-import { ImagePlus, LoaderCircle, X } from 'lucide-react'
+import { Cancel01Icon, ImageAdd01Icon, Loading03Icon } from '@hugeicons/core-free-icons'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useId, useRef, useState, type ChangeEvent } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { toast } from 'sonner'
 import { z } from 'zod'
+import { Icon } from '@/components/common/Icon'
 import { Button } from '@/components/ui/button'
 import {
   Form,
@@ -216,7 +217,7 @@ export function NewListingForm() {
                 />
               ) : (
                 <div className="flex aspect-[4/3] items-center justify-center rounded-xl border bg-muted text-sm text-muted-foreground">
-                  <LoaderCircle aria-hidden className="mr-2 size-4 animate-spin" />
+                  <Icon icon={Loading03Icon} className="mr-2 size-4 animate-spin" />
                   Uploading…
                 </div>
               )}
@@ -228,7 +229,7 @@ export function NewListingForm() {
                 disabled={photo.isUploading}
                 className="absolute top-2 right-2 shadow-sm"
               >
-                <X aria-hidden />
+                <Icon icon={Cancel01Icon} />
                 Remove photo
               </Button>
             </div>
@@ -238,7 +239,7 @@ export function NewListingForm() {
               onClick={() => photoInput.current?.click()}
               className="flex w-full max-w-sm flex-col items-center gap-2 rounded-xl border border-dashed px-6 py-10 text-center text-sm text-muted-foreground transition-colors outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50"
             >
-              <ImagePlus aria-hidden className="size-6" />
+              <Icon icon={ImageAdd01Icon} className="size-6" />
               <span>
                 <span className="font-medium text-foreground">Add a photo</span> — JPG, PNG or WebP, up to 5 MB
               </span>
