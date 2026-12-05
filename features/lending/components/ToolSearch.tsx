@@ -7,8 +7,16 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { useToolFilters } from '../hooks/useToolFilters'
 
-/** A search box for tool names; submitting writes `?q=` to the URL. */
-export function ToolSearch({ className }: { className?: string }) {
+interface ToolSearchProps {
+  className?: string
+  /** A slim box for a header bar: no Search button (Enter submits), muted, no ring. */
+  compact?: boolean
+  /** What submitting does; by default it writes `?q=` to the current URL. */
+  onSearch?: (value: string) => void
+}
+
+/** A search box for tool names; submitting writes `?q=` to the URL, or calls `onSearch`. */
+export function ToolSearch({ className, compact = false, onSearch }: ToolSearchProps) {
   const id = useId()
   const { search, setSearch } = useToolFilters()
   const [value, setValue] = useState(search)
@@ -24,10 +32,14 @@ export function ToolSearch({ className }: { className?: string }) {
       role="search"
       onSubmit={(event) => {
         event.preventDefault()
-        void setSearch(value)
+        if (onSearch) onSearch(value)
+        else void setSearch(value)
       }}
       className={cn(
-        'flex w-full items-center gap-1 rounded-xl bg-background p-1.5 text-foreground shadow-sm ring-1 ring-border focus-within:ring-2 focus-within:ring-ring',
+        'flex w-full items-center gap-1 text-foreground',
+        compact
+          ? 'rounded-lg bg-muted focus-within:ring-2 focus-within:ring-ring/50'
+          : 'rounded-xl bg-background p-1.5 shadow-sm ring-1 ring-border focus-within:ring-2 focus-within:ring-ring',
         className,
       )}
     >
@@ -40,13 +52,18 @@ export function ToolSearch({ className }: { className?: string }) {
         type="search"
         value={value}
         onChange={(event) => setValue(event.target.value)}
-        placeholder="What do you need to borrow?"
+        placeholder={compact ? 'Search tools' : 'What do you need to borrow?'}
         maxLength={100}
-        className="h-10 min-w-0 flex-1 bg-transparent px-2 text-base outline-none placeholder:text-muted-foreground"
+        className={cn(
+          'min-w-0 flex-1 bg-transparent px-2 outline-none placeholder:text-muted-foreground',
+          compact ? 'h-9 text-sm' : 'h-10 text-base',
+        )}
       />
-      <Button type="submit" className="h-10 rounded-lg px-4">
-        Search
-      </Button>
+      {!compact && (
+        <Button type="submit" className="h-10 rounded-lg px-4">
+          Search
+        </Button>
+      )}
     </form>
   )
 }

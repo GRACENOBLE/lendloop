@@ -12,9 +12,11 @@ import { EmptyState } from './EmptyState'
 import { BookmarkButton } from './BookmarkButton'
 import { ToolCard } from './ToolCard'
 import { ToolGrid, ToolGridSkeleton } from './ToolGrid'
-import { ToolSearch } from './ToolSearch'
 
-/** Every tool for signed-in neighbors, filtered by `?category=` and `?q=` in the URL. */
+/**
+ * Every tool for signed-in neighbors, filtered by `?category=` and `?q=` in the URL. The
+ * search box is in the top bar (`HeaderToolSearch`); this reads the same `?q=`.
+ */
 export function ToolBoard() {
   const { category, search, args, setCategory, setSearch } = useToolFilters()
   const tools = useSignedInQuery(api.tools.list, args)
@@ -26,7 +28,6 @@ export function ToolBoard() {
         <CategoryNav value={category} onChange={(next) => void setCategory(next)} />
       </aside>
       <div className="min-w-0 space-y-6">
-        <ToolSearch />
         {tools === undefined ? (
           <ToolGridSkeleton />
         ) : tools.length === 0 ? (

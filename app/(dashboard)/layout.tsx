@@ -1,8 +1,10 @@
 import { cookies } from 'next/headers'
 import Link from 'next/link'
+import { Suspense } from 'react'
 import { AppSidebar } from '@/components/layout/AppSidebar'
 import { Button } from '@/components/ui/button'
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar'
+import { HeaderToolSearch } from '@/features/lending/components/HeaderToolSearch'
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const cookieStore = await cookies()
@@ -19,9 +21,15 @@ export default async function DashboardLayout({ children }: { children: React.Re
           the icon rail and pushes the icons off center; drop it so the strip is the rail. */}
       <SidebarInset className="flex min-h-0 min-w-0 flex-col overflow-hidden bg-background md:peer-data-[variant=inset]:rounded-2xl md:peer-data-[variant=inset]:shadow-none md:peer-data-[variant=inset]:peer-data-[state=collapsed]:ml-0">
         <header className="flex h-14 shrink-0 items-center justify-between gap-3 bg-background px-4 md:rounded-t-2xl">
-          {/* Folds the sidebar to its icon rail on desktop, opens it as a sheet on phones. */}
-          <SidebarTrigger className="-ml-1" />
-          <Button asChild size="sm">
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            {/* Folds the sidebar to its icon rail on desktop, opens it as a sheet on phones. */}
+            <SidebarTrigger className="-ml-1 shrink-0" />
+            {/* Searches the board from any page. It reads ?q=, so it needs Suspense. */}
+            <Suspense fallback={<div className="h-9 w-full max-w-md rounded-lg bg-muted" />}>
+              <HeaderToolSearch className="max-w-md" />
+            </Suspense>
+          </div>
+          <Button asChild size="sm" className="shrink-0">
             <Link href="/listings/new">List a tool</Link>
           </Button>
         </header>

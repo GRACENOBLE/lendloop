@@ -88,7 +88,8 @@ describe('ToolBoard', () => {
     mocks.query.mockReturnValue([])
     render(<ToolBoard />, { wrapper: withNuqsTestingAdapter({ searchParams: '?category=garden&q=rake' }) })
     expect(mocks.query).toHaveBeenLastCalledWith('tools:list', { category: 'garden', search: 'rake' })
-    expect(screen.getByRole('searchbox', { name: /search tools/i })).toHaveValue('rake')
+    // The search box itself is in the top bar (HeaderToolSearch).
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
   })
 
   it('says when nothing matches the search and can clear it', async () => {
