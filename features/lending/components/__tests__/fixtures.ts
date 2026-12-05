@@ -38,6 +38,8 @@ export const rakeSummary: ToolSummary = {
 export const drillDetail: ToolDetail = {
   ...drillSummary,
   ownerName: 'Alice Neighbor',
+  ownerTrusted: false,
+  canRemove: false,
   myPendingRequest: null,
 }
 

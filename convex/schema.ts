@@ -62,6 +62,8 @@ export default defineSchema({
   })
     .index('by_owner', ['ownerId'])
     .index('by_category', ['category'])
+    // A photo belongs to one tool, so removing the tool can delete the file.
+    .index('by_image', ['imageId'])
     .searchIndex('search_name', { searchField: 'name', filterFields: ['category'] }),
 
   // A borrow request; it becomes a loan once the owner approves it.
@@ -88,5 +90,7 @@ export default defineSchema({
     // by_user lists a user's bookmarks in the order they were made;
     // by_user_and_tool finds one bookmark.
     .index('by_user', ['userId'])
-    .index('by_user_and_tool', ['userId', 'toolId']),
+    .index('by_user_and_tool', ['userId', 'toolId'])
+    // Removing a tool removes its bookmarks.
+    .index('by_tool', ['toolId']),
 })

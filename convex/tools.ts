@@ -1,7 +1,7 @@
 import { ConvexError, v, type Infer } from 'convex/values'
 import type { Doc, Id } from './_generated/dataModel'
-import { mutation, query, type QueryCtx } from './_generated/server'
-import { getCurrentUser, upsertCurrentUser } from './lib/auth'
+import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server'
+import { getCurrentUser, isAdmin, requireUser, upsertCurrentUser } from './lib/auth'
 import { toolAvailability, toolImageUrl, userName, type Availability } from './lib/lending'
 import { toolCategory, toolCondition } from './schema'
 
@@ -25,6 +25,10 @@ export interface ToolSummary extends PublicTool {
 
 export interface ToolDetail extends ToolSummary {
   ownerName: string
+  /** The owner was marked a Trusted Lender by an admin. */
+  ownerTrusted: boolean
+  /** The caller may remove this listing: its owner, or an admin. `isMine` alone allows editing. */
+  canRemove: boolean
   myPendingRequest: { _id: Id<'loans'>; startDate: string; endDate: string } | null
 }
 
@@ -218,9 +222,12 @@ export const get = query({
       if (mine) myPendingRequest = { _id: mine._id, startDate: mine.startDate, endDate: mine.endDate }
     }
 
+    const owner = await ctx.db.get('users', tool.ownerId)
     return {
       ...(await summarize(ctx, tool, me?._id)),
       ownerName: await userName(ctx, tool.ownerId),
+      ownerTrusted: owner?.trustedLender ?? false,
+      canRemove: tool.ownerId === me?._id || isAdmin(me),
       myPendingRequest,
     }
   },
@@ -249,6 +256,29 @@ export const myListings = query({
   },
 })
 
+/**
+ * A photo must exist and belong to no other tool: removing or re-photographing a tool
+ * deletes its file, so a shared file would vanish from the other listing.
+ */
+async function requireFreeImage(ctx: MutationCtx, imageId: Id<'_storage'>, toolId?: Id<'tools'>) {
+  if (!(await ctx.db.system.get('_storage', imageId))) {
+    throw new ConvexError({ code: 'invalid_argument', message: 'image not found' })
+  }
+  const holder = await ctx.db
+    .query('tools')
+    .withIndex('by_image', (q) => q.eq('imageId', imageId))
+    .first()
+  if (holder && holder._id !== toolId) {
+    throw new ConvexError({ code: 'invalid_argument', message: 'image is in use by another listing' })
+  }
+}
+
+async function loadTool(ctx: MutationCtx, toolId: Id<'tools'>): Promise<Doc<'tools'>> {
+  const tool = await ctx.db.get('tools', toolId)
+  if (!tool) throw new ConvexError({ code: 'not_found', message: 'tool not found' })
+  return tool
+}
+
 function requireLength(field: string, value: string, max: number) {
   if (value.length < 1 || value.length > max) {
     throw new ConvexError({
@@ -273,9 +303,7 @@ export const create = mutation({
     const description = args.description.trim()
     requireLength('name', name, NAME_MAX)
     requireLength('description', description, DESCRIPTION_MAX)
-    if (args.imageId && !(await ctx.db.system.get('_storage', args.imageId))) {
-      throw new ConvexError({ code: 'invalid_argument', message: 'image not found' })
-    }
+    if (args.imageId) await requireFreeImage(ctx, args.imageId)
     return ctx.db.insert('tools', {
       ownerId,
       name,
@@ -284,5 +312,81 @@ export const create = mutation({
       description,
       ...(args.imageId ? { imageId: args.imageId } : {}),
     })
+  },
+})
+
+/**
+ * The owner edits their listing. Admins can't edit other people's listings, only remove them.
+ * `imageId`: leave it out to keep the photo, pass `null` to remove it, or a new upload to
+ * replace it. A replaced or removed photo's file is deleted.
+ */
+export const update = mutation({
+  args: {
+    toolId: v.id('tools'),
+    name: v.string(),
+    category: toolCategory,
+    condition: toolCondition,
+    description: v.string(),
+    imageId: v.optional(v.union(v.id('_storage'), v.null())),
+  },
+  handler: async (ctx, { toolId, imageId, ...args }): Promise<null> => {
+    const me = await requireUser(ctx)
+    const tool = await loadTool(ctx, toolId)
+    if (tool.ownerId !== me._id) {
+      throw new ConvexError({ code: 'forbidden', message: 'only the owner can edit this listing' })
+    }
+    const name = args.name.trim()
+    const description = args.description.trim()
+    requireLength('name', name, NAME_MAX)
+    requireLength('description', description, DESCRIPTION_MAX)
+    if (imageId) await requireFreeImage(ctx, imageId, toolId)
+
+    await ctx.db.patch('tools', toolId, {
+      name,
+      category: args.category,
+      condition: args.condition,
+      description,
+      // undefined in a patch removes the field.
+      ...(imageId !== undefined ? { imageId: imageId ?? undefined } : {}),
+    })
+    if (imageId !== undefined && tool.imageId && tool.imageId !== imageId) {
+      await ctx.storage.delete(tool.imageId)
+    }
+    return null
+  },
+})
+
+/**
+ * Removes a listing with its requests and loans, bookmarks and photo. Its owner may remove it
+ * unless it is on loan; an admin may remove any listing, on loan or not.
+ */
+export const remove = mutation({
+  args: { toolId: v.id('tools') },
+  handler: async (ctx, { toolId }): Promise<null> => {
+    const me = await requireUser(ctx)
+    const tool = await loadTool(ctx, toolId)
+    const admin = isAdmin(me)
+    if (tool.ownerId !== me._id && !admin) {
+      throw new ConvexError({ code: 'forbidden', message: 'only the owner or an admin can remove this listing' })
+    }
+    if (!admin && (await toolAvailability(ctx, toolId)) === 'on_loan') {
+      throw new ConvexError({
+        code: 'conflict',
+        message: 'this tool is on loan; mark it returned before removing it',
+      })
+    }
+
+    const loans = await ctx.db
+      .query('loans')
+      .withIndex('by_tool_and_status', (q) => q.eq('toolId', toolId))
+      .collect()
+    const bookmarks = await ctx.db
+      .query('bookmarks')
+      .withIndex('by_tool', (q) => q.eq('toolId', toolId))
+      .collect()
+    await Promise.all([...loans, ...bookmarks].map((doc) => ctx.db.delete(doc._id)))
+    if (tool.imageId) await ctx.storage.delete(tool.imageId)
+    await ctx.db.delete('tools', toolId)
+    return null
   },
 })
