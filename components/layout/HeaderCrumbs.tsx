@@ -11,8 +11,8 @@ import {
 } from '@/components/ui/breadcrumb'
 import { groupLabels, isActivePath, navItems } from './AppSidebar'
 
-/** Pages whose top bar shows a breadcrumb in place of the tool search and filter. */
-const CRUMB_PAGES = ['/incoming']
+/** Pages (and the pages under them) whose top bar shows a breadcrumb in place of the tool search and filter. */
+const CRUMB_PAGES = ['/incoming', '/admin']
 
 export interface Crumb {
   label: string

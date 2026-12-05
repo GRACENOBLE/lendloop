@@ -50,8 +50,10 @@ describe('proxy', () => {
   it('still asks for sign-in on protected pages, and leaves public ones alone', async () => {
     await handler(authAs(null), new NextRequest('http://localhost:3000/tools'))
     expect(protect).toHaveBeenCalledOnce()
+    await handler(authAs(null), new NextRequest('http://localhost:3000/admin/loans'))
+    expect(protect).toHaveBeenCalledTimes(2)
     const res = await handler(authAs('user_1'), new NextRequest('http://localhost:3000/login'))
     expect(res).toBeUndefined()
-    expect(protect).toHaveBeenCalledOnce()
+    expect(protect).toHaveBeenCalledTimes(2)
   })
 })
