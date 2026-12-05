@@ -15,7 +15,7 @@ sources:
   - components/common/loader.tsx
   - components/home/hero.tsx
   - components/home/quick-links.tsx
-  - components/home/about.tsx
+  - components/home/how-it-works.tsx
   - components/layout/header.tsx
   - components/layout/footer.tsx
   - components/layout/NavAuth.tsx
@@ -50,8 +50,9 @@ components/
                  textarea, tooltip
   common/      — cross-feature reusable UI: Icon, Logo, container, h1, h2, h3, loader
   home/        — home page sections: hero (dark band: tagline, ToolSearch, "Go to the board"
-                 when signed in), quick-links (How it works, Lend a tool, My requests),
-                 about ("How it works" at #how-it-works: list, request, return)
+                 when signed in), quick-links (How it works button, Lend a tool, My requests),
+                 how-it-works (HowItWorks: dialog with the list, request, return steps,
+                 opened by the element passed as children)
   layout/      — header.tsx    (Header: Logo + NavAuth + "Lend a tool" button in the page's Container;
                                 bg-primary like the hero, so they read as one block; used by app/page.tsx)
                  footer.tsx    (Footer: currently an empty <div>)
@@ -196,7 +197,7 @@ const Container = ({ children, className }: { children: React.ReactNode; classNa
 `Loader` — accepts a required `className` prop and renders a `div` with those classes applied via `cn()`.
 
 ## `components/home/` — home page sections
-Components specific to the home page (`hero.tsx`, `quick-links.tsx`, `about.tsx`). Scoped to avoid polluting `common/`. The home page's tool feed comes from `features/lending/components/PublicToolFeed.tsx`.
+Components specific to the home page (`hero.tsx`, `quick-links.tsx`, `how-it-works.tsx`). Scoped to avoid polluting `common/`. The home page's tool feed comes from `features/lending/components/PublicToolFeed.tsx`.
 
 ## TypeScript rules
 - No `any`. Use proper interfaces or `unknown`.
