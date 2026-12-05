@@ -27,6 +27,7 @@ sources:
   - components/layout/header.tsx
   - components/layout/AppSidebar.tsx
   - features/lending/components/HeaderToolSearch.tsx
+  - features/lending/components/CategoryFilter.tsx
   - features/lending/labels.ts
   - features/lending/dates.ts
   - features/lending/ids.ts
@@ -104,9 +105,9 @@ The client mirrors these in `validateLoanRange` (`features/lending/dates.ts`), b
 
 | Query | Auth | Returns |
 |---|---|---|
-| `tools.listPublic({ category?, search? })` | none | `PublicTool[]`: `_id`, `name`, `category`, `imageUrl` only. Available tools only; scans at most 300 tools, returns at most 60 |
+| `tools.listPublic({ categories?, search? })` | none | `PublicTool[]`: `_id`, `name`, `category`, `imageUrl` only. Available tools only; scans at most 300 tools, returns at most 60 |
 | `tools.publicCategoryCounts` | none | `CategoryCounts`: `{ total, byCategory }`, available tools per category (every category present, `0` when empty), counted within the newest 500 tools. Counts only |
-| `tools.list({ category?, search? })` | signed in; `[]` when signed out | `ToolSummary[]`: adds `condition`, `description`, `availability`, `isMine`. All tools, at most 100 |
+| `tools.list({ categories?, search? })` | signed in; `[]` when signed out | `ToolSummary[]`: adds `condition`, `description`, `availability`, `isMine`. All tools, at most 100 |
 | `tools.get({ toolId })` | signed in; `null` when signed out or missing | `ToolDetail`: adds `ownerName` and `myPendingRequest` |
 | `tools.myListings` | signed in; `[]` otherwise | `MyListing[]`: the caller's tools plus `pendingRequestCount` |
 | `loans.myRequests` | signed in; `[]` otherwise | `MyRequest[]`: caller's requests as borrower, newest first, with tool name/category/photo and `ownerName` |
@@ -114,7 +115,7 @@ The client mirrors these in `validateLoanRange` (`features/lending/dates.ts`), b
 | `bookmarks.myBookmarkIds` | signed in; `[]` otherwise | `Id<'tools'>[]`: the tools the caller bookmarked (at most 500), for the bookmark buttons |
 | `bookmarks.myBookmarks` | signed in; `[]` otherwise | `ToolSummary[]`: the caller's bookmarked tools, most recently bookmarked first; deleted tools skipped |
 
-Both lists order newest first. With a non-blank `search` (trimmed, cut to 100 characters) they read the `search_name` full-text index instead, best name matches first, combined with `category` when given; a blank search is ignored.
+Both lists order newest first. With a non-blank `search` (trimmed, cut to 100 characters) they read the `search_name` full-text index instead, best name matches first; a blank search is ignored. `categories` keeps tools in any of the listed categories; missing or empty means all, and repeats are ignored. One category reads `by_category` (or filters the search index). Several read once per category, at most a handful, and merge: newest first, or with a search, each category's next-best match in turn, since search scores can't be compared across queries.
 
 `listPublic` never returns owner details (no `ownerId`, no owner name), nor condition or description. Public queries can be called directly by any client with the deployment URL, so the return shape is the privacy boundary, not the UI. Who lends what is visible only to signed-in users.
 
@@ -136,10 +137,11 @@ The interfaces (`PublicTool`, `CategoryCounts`, `ToolSummary`, `ToolDetail`, `My
 | `/bookmarks` | `app/(dashboard)/bookmarks/page.tsx` | `MyBookmarks` | `bookmarks.myBookmarks` (and `BookmarkButton`'s) |
 
 - Every `(dashboard)` page is a Server Component that calls `currentUser()` and `redirect('/login')` if null, then renders a Client Component that reads Convex.
-- The `(dashboard)` layout's top bar (`app/(dashboard)/layout.tsx`), on every signed-in page: the sidebar toggle, then `HeaderToolSearch` (in `<Suspense>`), and a "List a tool" button to `/listings/new` on the right. `HeaderToolSearch` is `ToolSearch` in its `compact` form (muted, no Search button, Enter submits) with an `onSearch`: on `/tools` it writes `?q=` in place, keeping `?category=`; on any other page it pushes `/tools?q=<query>` (or `/tools` when empty). The board (`/tools`) has no visible title or description; its `h1` ("The board") is `sr-only`.
+- The `(dashboard)` layout's top bar (`app/(dashboard)/layout.tsx`), on every signed-in page, is a three-column grid: the sidebar toggle, `HeaderToolSearch` (in `<Suspense>`) centered in the card (`md:grid-cols-[1fr_minmax(0,36rem)_1fr]`; on phones it takes the space left over), and a "List a tool" button to `/listings/new`. `HeaderToolSearch` pairs `ToolSearch` in its `compact` form (muted, no Search button, Enter submits) with `CategoryFilter`. On `/tools` they write `?q=` and `?category=` in place, each keeping the other. On any other page a search pushes `/tools?q=<query>` (or `/tools` when empty), and ticking a category pushes `/tools?category=<it>`; the layout stays mounted, so the menu stays open on the board for more picks.
+- `CategoryFilter` (`features/lending/components/CategoryFilter.tsx`) is a filter-icon button (`FilterHorizontalIcon`) that opens a `DropdownMenu` of `DropdownMenuCheckboxItem`s, one per category with its icon. Ticking calls `onToggle` and keeps the menu open (`onSelect` prevents the default close), and "Clear filters" is disabled when nothing is picked. A badge on the button counts the picks (`data-testid="filter-count"`, hidden from screen readers); the button's label says it instead ("Filter by category, 2 selected"). The board (`/tools`) has no visible title or description; its `h1` ("The board") is `sr-only`.
 - Layout of `/`: a dark search band (`hero.tsx`: tagline, `ToolSearch`, over an animated grainy gradient (`Grainient`), and "Go to the board" when signed in), then `PublicToolFeed`: `CategoryNav` with available counts in a left sidebar from `lg` (a scrolling chip row below that), and beside it `QuickLinks` (a How it works button that opens the `HowItWorks` dialog, then links to Lend a tool, My requests and My bookmarks), a heading ("Available now", the category name, or "Results for “…”" with a "Clear search" button) and a two-column-on-phones photo grid (`ToolGrid dense`). The header has a "Lend a tool" button to `/listings/new`.
-- `ToolBoard` on `/tools` uses the same `CategoryNav` (without counts) beside the grid. It has no search box of its own: it reads the `?q=` the top bar's `HeaderToolSearch` writes.
-- Category and search: `useToolFilters` (`features/lending/hooks/`) keeps both in the URL, `?category=` (nuqs `parseAsStringLiteral(CATEGORIES)`; unknown values parse to `null` = all) and `?q=` (trimmed; blank removes it), and returns `args` for `tools.listPublic` / `tools.list`. `ToolSearch` only writes `?q=` on submit, not per keystroke. Used by `PublicToolFeed`, `ToolBoard` and `ToolSearch`. See [url-state.md](url-state.md).
+- `ToolBoard` on `/tools` is the grid alone: no category list and no search box. It reads the `?category=` and `?q=` the top bar writes. Its empty states name the picked categories ("No garden or kitchen tools yet.", via `Intl.ListFormat` disjunction), with "Clear filters" or "Clear search".
+- Category and search: `useToolFilters` (`features/lending/hooks/`) keeps both in the URL: `?category=`, comma-separated, any number (nuqs `parseAsArrayOf(parseAsStringLiteral(CATEGORIES))`; unknown values are dropped), and `?q=` (trimmed; blank removes it). It returns `args` for `tools.listPublic` / `tools.list`. `ToolSearch` only writes `?q=` on submit, not per keystroke. Used by `PublicToolFeed` (one category at a time, via `category`/`setCategory`), `ToolBoard`, `ToolSearch` and `HeaderToolSearch` (any number, via `categories`/`toggleCategory`/`clearCategories`). See [url-state.md](url-state.md).
 - `ToolGrid` sets its columns with container queries (`@container`, `@lg:` / `@2xl:` / `@4xl:`), so it fits beside the dashboard sidebar and the category list alike.
 - `ToolDetailView` shows `BorrowForm`, or a note when the tool is the caller's own (`isMine`) or the caller already has a pending request (`myPendingRequest`).
 - `ToolCard` links every card to `/tools/<id>`, including on the public feed. It has no border or card surface: the photo sits in a rounded square tile (`ToolImage` with `aspect-square`), and the name, category, availability badge (when given) and any `children` sit under it. `showCategory={false}` drops the category line; `PublicToolFeed` uses it, since its category list sits beside the grid. `action` puts a control over the photo's top-right corner, beside the link rather than inside it (a button can't go in a link): `PublicToolFeed`, `ToolBoard` (not on your own tools) and `MyBookmarks` pass a `BookmarkButton`.
@@ -176,7 +178,7 @@ A signed-out visitor who clicks it:
 ## `useSignedInQuery` (`features/lending/hooks/useSignedInQuery.ts`)
 
 ```ts
-const tools = useSignedInQuery(api.tools.list, category ? { category } : {})
+const tools = useSignedInQuery(api.tools.list, { categories: ['garden'] })
 ```
 
 `useQuery` that passes `'skip'` while `useConvexAuth().isLoading`, so it returns `undefined` (loading) until Convex auth has settled. Convex renders children before Clerk's token reaches it; a plain `useQuery` on `tools.list` / `tools.get` would first run signed out and flash an empty list or "Tool not found". Used by `ToolBoard`, `ToolDetailView`, `MyListings`, `MyRequests`, `IncomingRequests`, `MyBookmarks`. `PublicToolFeed` uses plain `useQuery` because `listPublic` answers the same either way.

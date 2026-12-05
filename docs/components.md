@@ -84,8 +84,9 @@ Code used by one feature lives in its folder, not in `components/`:
 features/lending/
   components/          — feature UI (named exports)
     PublicToolFeed.tsx   "use client"  public feed on `/`: CategoryNav with counts + photo grid
-    ToolBoard.tsx        "use client"  board on /tools: CategoryNav + grid (search is in the top bar)
-    HeaderToolSearch.tsx "use client"  compact ToolSearch for the signed-in top bar; filters /tools or navigates there
+    ToolBoard.tsx        "use client"  board on /tools: the grid (search and filter are in the top bar)
+    HeaderToolSearch.tsx "use client"  top bar: compact ToolSearch + CategoryFilter; filters /tools or navigates there
+    CategoryFilter.tsx   "use client"  filter button with a count badge; dropdown menu of category checkboxes
     ToolSearch.tsx       "use client"  search box; writes ?q= on submit, or calls onSearch; `compact` for bars
     ToolDetailView.tsx   "use client"  tool page; renders BorrowForm or a note, and BookmarkButton
     BookmarkButton.tsx   "use client"  bookmark toggle; signed out → sign in, then bookmark
@@ -98,7 +99,7 @@ features/lending/
     __tests__/           component tests + fixtures.ts
   hooks/
     useSignedInQuery.ts  useQuery that waits for Convex auth to settle
-    useToolFilters.ts    ?category= and ?q= via nuqs, plus query args
+    useToolFilters.ts    ?category= (any number, comma-separated) and ?q= via nuqs, plus query args
     useBookmarkAfterSignIn.ts   bookmarks the tool on ?bookmark=1 once signed in
   labels.ts            enum orders, display labels, category icons
   dates.ts, ids.ts, errors.ts, photo.ts, bookmarks.ts   pure helpers, each with a .test.ts

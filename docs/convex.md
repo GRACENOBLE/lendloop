@@ -79,7 +79,7 @@ Change the schema by editing `schema.ts`. `convex dev` applies it on push and re
 | `files` | `generateUploadUrl` | mutation | required |
 | `files` | `getUrl({ storageId })` | query | none |
 | `tools` | `listPublic({ category?, search? })`, `publicCategoryCounts` | query | none (no owner details; counts only) |
-| `tools` | `list({ category?, search? })`, `get({ toolId })`, `myListings` | query | optional (`[]` / `null` when signed out) |
+| `tools` | `list({ categories?, search? })`, `listPublic({ categories?, search? })`, `get({ toolId })`, `myListings` | query | optional (`[]` / `null` when signed out) |
 | `tools` | `create({ name, category, condition, description, imageId? })` | mutation | required |
 | `loans` | `myRequests`, `incoming` | query | optional (`[]` when signed out) |
 | `loans` | `request({ toolId, startDate, endDate })` | mutation | required; not the tool's owner |

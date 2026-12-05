@@ -77,7 +77,7 @@ app/
                           HeaderToolSearch, "List a tool".
     dashboard/page.tsx        → /dashboard
     settings/page.tsx         → /settings
-    tools/page.tsx            → /tools              (the lending board; ?category= and ?q= filters)
+    tools/page.tsx            → /tools              (the lending board; ?category= (any number) and ?q= filters, set from the top bar)
     tools/[toolId]/page.tsx   → /tools/:toolId      (tool detail + borrow form)
     tools/[toolId]/error.tsx  → error boundary for the tool page
     listings/page.tsx         → /listings           (the caller's tools)
@@ -86,11 +86,11 @@ app/
     incoming/page.tsx         → /incoming           (requests on the caller's tools)
 ```
 
-`app/page.tsx` (`/`) is public: a search band, then categories beside the public tool feed (`?category=`, `?q=`). Everything under `(dashboard)` is signed-in only. `AppSidebar` links to Board (`/tools`), My listings, My requests, Incoming requests, Dashboard and Settings. The lending routes are described in [lending.md](lending.md#routes-and-views).
+`app/page.tsx` (`/`) is public: a search band, then categories beside the public tool feed (`?category=`, `?q=`). Everything under `(dashboard)` is signed-in only. `AppSidebar` links to Board (`/tools`), My listings, My requests, Bookmarks, Incoming requests, Dashboard and Settings. The lending routes are described in [lending.md](lending.md#routes-and-views).
 
 ### Protection and redirect-back
 
-`proxy.ts` protects `/dashboard(.*)`, `/settings(.*)`, `/tools(.*)`, `/listings(.*)`, `/requests(.*)` and `/incoming(.*)` with Clerk's `auth.protect()`. A signed-out request is redirected to `/login?redirect_url=<requested URL>` (query string included, e.g. `/tools?category=garden`), and Clerk sends the user back there after sign-in or sign-up. Without a `redirect_url`, `<SignIn>` / `<SignUp>` fall back to `/tools` (`fallbackRedirectUrl`).
+`proxy.ts` protects `/dashboard(.*)`, `/settings(.*)`, `/tools(.*)`, `/listings(.*)`, `/requests(.*)`, `/incoming(.*)` and `/bookmarks(.*)` with Clerk's `auth.protect()`. A signed-out request is redirected to `/login?redirect_url=<requested URL>` (query string included, e.g. `/tools?category=garden`), and Clerk sends the user back there after sign-in or sign-up. Without a `redirect_url`, `<SignIn>` / `<SignUp>` fall back to `/tools` (`fallbackRedirectUrl`).
 
 Every `(dashboard)` page also calls `currentUser()` from `@clerk/nextjs/server` and redirects to `/login` when it is null. The sign-in and sign-up routes are optional catch-alls so Clerk can use sub-paths for its steps. See [auth.md](auth.md).
 

@@ -7,6 +7,7 @@ sources:
   - features/lending/components/PublicToolFeed.tsx
   - features/lending/components/ToolSearch.tsx
   - features/lending/components/HeaderToolSearch.tsx
+  - features/lending/components/CategoryFilter.tsx
   - features/lending/hooks/useToolFilters.ts
   - features/lending/hooks/useBookmarkAfterSignIn.ts
   - app/page.tsx
@@ -42,32 +43,39 @@ export function PageSizeSelector() {
 
 The URL becomes `?pageSize=50`; removing the param resets to the default.
 
-## In this project: tool category and search
+## In this project: tool categories and search
 
-`features/lending/hooks/useToolFilters.ts` keeps the tool list's category in `?category=` and its search in `?q=`, on `/` and on `/tools`:
+`features/lending/hooks/useToolFilters.ts` keeps the tool list's categories in `?category=` and its search in `?q=`, on `/` and on `/tools`:
 
 ```tsx
-import { parseAsString, parseAsStringLiteral, useQueryStates } from 'nuqs'
+import { parseAsArrayOf, parseAsString, parseAsStringLiteral, useQueryStates } from 'nuqs'
 import { CATEGORIES } from '../labels'
 
 const [{ category, q }, setFilters] = useQueryStates({
-  // Unknown values in the URL parse to null, so they show every category.
-  category: parseAsStringLiteral(CATEGORIES),
+  // Comma-separated (?category=garden,kitchen); unknown values are dropped.
+  category: parseAsArrayOf(parseAsStringLiteral(CATEGORIES)).withDefault([]),
   q: parseAsString.withDefault(''),
 })
 ```
 
-It returns `{ category, search, args, setCategory, setSearch }`. `search` is `q` trimmed; `setSearch('  ')` removes `?q=`; `setCategory(null)` removes `?category=`. `args` holds only the filters that are set, ready for `tools.listPublic` / `tools.list`:
+It returns:
+
+- `categories`: in the category list's order, so the URL is the same whatever order they were ticked.
+- `category`: the one picked, or `null` when none or several are picked.
+- `filterCount`: `categories.length`, which the filter button's badge shows.
+- `search`, `args`, `setCategory`, `toggleCategory`, `clearCategories` and `setSearch`.
+
+`search` is `q` trimmed, and `setSearch('  ')` removes `?q=`. `setCategory(c)` picks just `c` (for the home page's single-choice list); `setCategory(null)`, `clearCategories()` and toggling the last one off all remove `?category=`. `args` holds only the filters that are set, ready for `tools.listPublic` / `tools.list`:
 
 ```tsx
-const { category, args, setCategory } = useToolFilters()
-const tools = useSignedInQuery(api.tools.list, args)   // ToolBoard
+const { categories, args, toggleCategory } = useToolFilters()
+const tools = useSignedInQuery(api.tools.list, args)   // ToolBoard: { categories?: [...], search? }
 const tools = useQuery(api.tools.listPublic, args)     // PublicToolFeed
 ```
 
-- `parseAsStringLiteral(CATEGORIES)` narrows the value to `ToolCategory | null`, so it can be passed straight to the Convex query's `category` arg.
+- `parseAsStringLiteral(CATEGORIES)` inside `parseAsArrayOf` narrows each value to `ToolCategory`, so the list can be passed straight to the Convex queries' `categories` arg. An old single-value link (`?category=garden`) reads as one category.
 - `ToolSearch` (the hero's search box, and in `compact` form the signed-in top bar's, `HeaderToolSearch`) holds the typed text in local state and writes `?q=` only on submit. When `?q=` changes elsewhere ("Clear search"), it adopts the new value.
-- Every component reading these hooks needs a `<Suspense>` boundary: `app/page.tsx` wraps `PublicToolFeed`, `hero.tsx` wraps `ToolSearch`, `app/(dashboard)/layout.tsx` wraps `HeaderToolSearch`, and `app/(dashboard)/tools/page.tsx` wraps `ToolBoard`. `HeaderToolSearch` writes `?q=` only on `/tools`; elsewhere it navigates to `/tools?q=`.
+- Every component reading these hooks needs a `<Suspense>` boundary: `app/page.tsx` wraps `PublicToolFeed`, `hero.tsx` wraps `ToolSearch`, `app/(dashboard)/layout.tsx` wraps `HeaderToolSearch`, and `app/(dashboard)/tools/page.tsx` wraps `ToolBoard`. `HeaderToolSearch` writes `?q=` and `?category=` only on `/tools`; elsewhere it navigates to `/tools?q=` or `/tools?category=`.
 - The filters survive sign-in: `/tools?category=garden` redirects to `/login?redirect_url=/tools?category=garden` and back (see [auth.md](auth.md#redirect-back-after-sign-in)).
 - Tests render with `withNuqsTestingAdapter({ searchParams, onUrlUpdate })` from `nuqs/adapters/testing` and assert `onUrlUpdate`'s `queryString`.
 
