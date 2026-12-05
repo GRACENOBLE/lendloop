@@ -56,14 +56,15 @@ components/
                  form, input, label, select, separator, sheet, sidebar, skeleton, sonner,
                  textarea, tooltip
   common/      — cross-feature reusable UI: GlyphField, Icon, Logo, container, h1, h2, h3, loader
-  home/        — home page sections: hero (dark band: tagline, ToolSearch, "Go to the board"
-                 when signed in), quick-links (How it works button, Lend a tool, My requests),
+  home/        — home page sections: hero (dark band: tagline and ToolSearch over GlyphField),
+                 quick-links (How it works button, Lend a tool, My requests),
                  how-it-works (HowItWorks: dialog with the list, request, return steps,
                  opened by the element passed as children)
-  layout/      — header.tsx    (Header: Logo + NavAuth + "Lend a tool" button in the page's Container;
+  layout/      — header.tsx    (Header: Logo + NavAuth in the page's Container;
                                 bg-primary like the hero, so they read as one block; used by app/page.tsx)
                  footer.tsx    (Footer: currently an empty <div>)
-                 NavAuth.tsx   (Clerk <Show> sign-in link / <UserButton>, inside <Suspense>)
+                 NavAuth.tsx   (Clerk <Show>: signed out, Sign in + "Lend a tool"; signed in, "Go to the
+                   board" + <UserButton>; inside <Suspense>)
                  AppSidebar.tsx ("use client" sidebar for app/(dashboard)/layout.tsx, after Gigz's: variant="inset",
                    collapsible="icon" (folds to an icon rail with tooltips, mark only), grouped navItems with the
                    current page lit, SidebarUser in the footer)
