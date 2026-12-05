@@ -62,17 +62,17 @@ fi
 
 # ── 2. Install web dependencies ────────────────────────────────────────────────
 header "Installing web dependencies (pnpm install)..."
-(cd "$SCRIPT_DIR/web" && pnpm install)
+(cd "$SCRIPT_DIR" && pnpm install)
 pass "web dependencies installed"
 
 # ── 3. Copy env files (if not already present) ────────────────────────────────
 header "Copying environment files..."
 
-if [[ -f "$SCRIPT_DIR/web/.env.local" ]]; then
-  info "web/.env.local already exists — skipping"
+if [[ -f "$SCRIPT_DIR/.env.local" ]]; then
+  info ".env.local already exists — skipping"
 else
-  cp "$SCRIPT_DIR/web/.env.example" "$SCRIPT_DIR/web/.env.local"
-  pass "web/.env.example → web/.env.local"
+  cp "$SCRIPT_DIR/.env.example" "$SCRIPT_DIR/.env.local"
+  pass ".env.example → .env.local"
 fi
 
 # ── 4. Ready summary ──────────────────────────────────────────────────────────
@@ -85,9 +85,9 @@ echo -e "  ${BOLD}Quickstart (all services in one terminal):${RESET}"
 echo -e "    ${YELLOW}./scripts/dev.sh${RESET}"
 echo ""
 echo -e "  ${BOLD}Or start each service individually:${RESET}"
-echo -e "    ${BLUE}cd web && pnpm dev:convex${RESET}     # Convex (first run asks you to log in or pick a project)"
-echo -e "    ${YELLOW}cd web && pnpm dev${RESET}              # Next.js web → http://localhost:3000"
+echo -e "    ${BLUE}pnpm dev:convex${RESET}     # Convex (first run asks you to log in or pick a project)"
+echo -e "    ${YELLOW}pnpm dev${RESET}              # Next.js web → http://localhost:3000"
 echo ""
 echo -e "  ${BOLD}Edit your env files before starting:${RESET}"
-echo -e "    web/.env.local  — add Firebase client config, AUTH_SECRET, etc."
+echo -e "    .env.local  — add Firebase client config, AUTH_SECRET, etc."
 echo ""

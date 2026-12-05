@@ -16,11 +16,11 @@ trap 'echo ""; echo "Stopping all services..."; kill $(jobs -p) 2>/dev/null; wai
 
 # ── Convex (pushes convex/ on save, regenerates types) ─────────────────────────
 echo -e "${BLUE}[convex]   Starting Convex dev deployment...${RESET}"
-(cd "$SCRIPT_DIR/web" && pnpm dev:convex) &
+(cd "$SCRIPT_DIR" && pnpm dev:convex) &
 
 # ── Web (Next.js) ─────────────────────────────────────────────────────────────
 echo -e "${YELLOW}[web]      Starting Next.js dev server on :3000...${RESET}"
-(cd "$SCRIPT_DIR/web" && pnpm dev) &
+(cd "$SCRIPT_DIR" && pnpm dev) &
 
 # Block until Ctrl+C triggers the trap above
 wait

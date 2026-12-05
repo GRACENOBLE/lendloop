@@ -11,7 +11,7 @@ LendLoop started from a fullstack template with a Go + Gin API, PostgreSQL with 
 
 ## Decision
 
-Replace the Go backend with **Convex**, written in **TypeScript**, inside the web app at `web/convex/`.
+Replace the Go backend with **Convex**, written in **TypeScript**, inside the web app's `convex/` directory.
 
 | Was | Now |
 |---|---|

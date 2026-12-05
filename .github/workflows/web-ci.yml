@@ -3,8 +3,9 @@ name: Web CI
 on:
   pull_request:
     branches: [main]
-    paths:
-      - "web/**"
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -14,10 +15,6 @@ env:
 jobs:
   ci:
     runs-on: ubuntu-latest
-
-    defaults:
-      run:
-        working-directory: web
 
     steps:
       - uses: actions/checkout@v5
@@ -31,7 +28,6 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
-          cache-dependency-path: web/pnpm-lock.yaml
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --ignore-scripts

@@ -5,11 +5,11 @@
 $ScriptDir = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Definition)
 
 Write-Host "[convex]   Starting Convex dev deployment..." -ForegroundColor Blue
-Start-Process powershell -ArgumentList "-NoExit", "-ExecutionPolicy", "Bypass", "-Command", "Set-Location '$ScriptDir\web'; pnpm dev:convex" `
+Start-Process powershell -ArgumentList "-NoExit", "-ExecutionPolicy", "Bypass", "-Command", "Set-Location '$ScriptDir'; pnpm dev:convex" `
     -WindowStyle Normal
 
 Write-Host "[web]      Starting Next.js dev server on :3000..." -ForegroundColor Yellow
-Start-Process powershell -ArgumentList "-NoExit", "-ExecutionPolicy", "Bypass", "-Command", "Set-Location '$ScriptDir\web'; pnpm dev" `
+Start-Process powershell -ArgumentList "-NoExit", "-ExecutionPolicy", "Bypass", "-Command", "Set-Location '$ScriptDir'; pnpm dev" `
     -WindowStyle Normal
 
 Write-Host ""

@@ -24,37 +24,37 @@ else
 endif
 
 dev-web:
-	cd web && pnpm dev
+	pnpm dev
 
 dev-convex:
-	cd web && pnpm dev:convex
+	pnpm dev:convex
 
 # ── Testing ────────────────────────────────────────────────────────────────────
 
 test-web:
-	cd web && pnpm test
+	pnpm test
 
 test-e2e:
-	cd web && pnpm test:e2e
+	pnpm test:e2e
 
 test: test-web test-e2e
 
 # ── Build ──────────────────────────────────────────────────────────────────────
 
 build-web:
-	cd web && pnpm build
+	pnpm build
 
 build: build-web
 
 # ── Utilities ──────────────────────────────────────────────────────────────────
 
 lint-web:
-	cd web && pnpm lint
+	pnpm lint
 
 lint: lint-web
 
 tidy:
-	cd web && pnpm install
+	pnpm install
 
 # ── Deploy ─────────────────────────────────────────────────────────────────────
 

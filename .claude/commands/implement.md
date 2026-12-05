@@ -9,7 +9,7 @@ Implement a feature following the Documentation-First workflow. This ensures eve
 ## Step 1 — Documentation check
 Delegate to the `docs` agent:
 
-> "Check existing documentation relevant to [feature]. Read web/docs/_index.md,
+> "Check existing documentation relevant to [feature]. Read docs/_index.md,
 > find the relevant topic docs, compare them against their source files, and report:
 > which docs are current, which are stale, and what's missing."
 
@@ -31,7 +31,7 @@ Do not implement against stale documentation. Update docs first.
 ---
 
 ## Step 3 — Implement
-Delegate to the `web` agent. Write failing tests first: `convex-test` for Convex functions, Vitest for UI and hooks. Schema changes go in `web/convex/schema.ts`.
+Delegate to the `web` agent. Write failing tests first: `convex-test` for Convex functions, Vitest for UI and hooks. Schema changes go in `convex/schema.ts`.
 
 Pass the relevant doc content as context so the agent implements to the correct patterns — not from training data.
 

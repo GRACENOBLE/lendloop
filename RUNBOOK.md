@@ -98,7 +98,7 @@ Set these on every deployment, including each preview deployment's defaults (das
 
 ### 3. Create the Vercel project
 
-1. Import the repo. Set **Root Directory** to `web`.
+1. Import the repo (the app is at the repository root).
 2. Set **Build Command** to:
    ```bash
    npx convex deploy --cmd 'pnpm build'
@@ -201,7 +201,6 @@ A push to `staging` or `production` makes Vercel run the build command from [ste
 To deploy by hand from your machine:
 
 ```bash
-cd web
 CONVEX_DEPLOY_KEY=<key> npx convex deploy --cmd 'pnpm build'   # Convex + a local build
 vercel --prod                                                  # or let the Git push do it
 ```
@@ -231,7 +230,7 @@ There are no migration files. `convex/schema.ts` is the schema, and `convex depl
 
 ### Local development
 
-`web/.env.local` (copied from `web/.env.example`) holds Next.js variables. Never commit it. Convex variables for your dev deployment are set with `npx convex env set`.
+`.env.local` (copied from `.env.example`) holds Next.js variables. Never commit it. Convex variables for your dev deployment are set with `npx convex env set`.
 
 ### Staging / production
 
@@ -257,8 +256,8 @@ Vercel → **Deployments** → previous successful deployment → **Promote to P
 Convex keeps no deploy history to switch back to. Roll back by deploying the previous commit's functions:
 
 ```bash
-git checkout <previous-good-sha> -- web/convex
-cd web && CONVEX_DEPLOY_KEY=<prod-key> npx convex deploy
+git checkout <previous-good-sha> -- convex
+CONVEX_DEPLOY_KEY=<prod-key> npx convex deploy
 git checkout HEAD -- convex   # restore your working tree
 ```
 
@@ -278,7 +277,6 @@ Or revert the commit on `main` and run `make deploy-prod`, which redeploys both 
 ## Common operations
 
 ```bash
-cd web
 npx convex dashboard               # open the dashboard for the current deployment
 npx convex logs --prod             # stream production function logs
 npx convex run users:me --prod     # call a function (runs with no user identity)

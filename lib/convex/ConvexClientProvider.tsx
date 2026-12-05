@@ -8,7 +8,7 @@ import { getFirebaseAuth } from '@/lib/firebase'
 
 const convexUrl = process.env.NEXT_PUBLIC_CONVEX_URL
 if (!convexUrl) {
-  throw new Error('NEXT_PUBLIC_CONVEX_URL is not set. Run `pnpm dev:convex` once to create web/.env.local entries.')
+  throw new Error('NEXT_PUBLIC_CONVEX_URL is not set. Run `pnpm dev:convex` once to create .env.local entries.')
 }
 const convex = new ConvexReactClient(convexUrl)
 

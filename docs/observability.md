@@ -45,7 +45,7 @@ Next.js picks up each file automatically based on the execution context — no m
 
 The `NEXT_PUBLIC_` prefix makes the value available in the browser bundle. When the variable is absent or empty, `Sentry.init` is a no-op.
 
-**Local development** — copy `web/.env.example` to `web/.env.local` and fill in your DSN:
+**Local development** — copy `.env.example` to `.env.local` and fill in your DSN:
 ```dotenv
 NEXT_PUBLIC_SENTRY_DSN=https://<key>@o<org>.ingest.sentry.io/<project>
 ```

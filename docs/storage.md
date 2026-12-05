@@ -2,9 +2,9 @@
 topic: storage
 last_verified: 2026-12-05
 sources:
-  - web/convex/files.ts
-  - web/lib/storage.ts
-  - web/lib/useUpload.ts
+  - convex/files.ts
+  - lib/storage.ts
+  - lib/useUpload.ts
 ---
 
 # Storage (Convex file storage)

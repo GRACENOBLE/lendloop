@@ -35,7 +35,7 @@
 
 ### Documentation
 
-- [ ] Relevant doc in `web/docs/` is updated
+- [ ] Relevant doc in `docs/` is updated
 - [ ] `last_verified` date updated in any touched doc files
 - [ ] `CLAUDE.md` / `AGENTS.md` updated if project setup or structure changed
 

@@ -57,7 +57,7 @@ if ($Errors -gt 0) {
 
 # 2. Install web dependencies
 Header "Installing web dependencies (pnpm install)..."
-Set-Location "$ScriptDir\web"
+Set-Location "$ScriptDir"
 & pnpm install
 Set-Location $ScriptDir
 Pass "web dependencies installed"
@@ -65,13 +65,13 @@ Pass "web dependencies installed"
 # 3. Copy env files (if not already present)
 Header "Copying environment files..."
 
-$webEnvLocal = "$ScriptDir\web\.env.local"
-$webExample  = "$ScriptDir\web\.env.example"
+$webEnvLocal = "$ScriptDir\.env.local"
+$webExample  = "$ScriptDir\.env.example"
 if (Test-Path $webEnvLocal) {
-    Info "web\.env.local already exists -- skipping"
+    Info ".env.local already exists -- skipping"
 } else {
     Copy-Item $webExample $webEnvLocal
-    Pass "web\.env.example -> web\.env.local"
+    Pass "web\.env.example -> .env.local"
 }
 
 # 4. Ready summary
@@ -84,9 +84,9 @@ Write-Host "  Quickstart (all services in separate windows):" -ForegroundColor W
 Write-Host "    .\scripts\dev.ps1" -ForegroundColor Yellow
 Write-Host ""
 Write-Host "  Or start each service individually:" -ForegroundColor White
-Write-Host "    cd web; pnpm dev:convex       # Convex (first run asks you to log in or pick a project)" -ForegroundColor Blue
-Write-Host "    cd web; pnpm dev              # Next.js web -> http://localhost:3000" -ForegroundColor Yellow
+Write-Host "    pnpm dev:convex       # Convex (first run asks you to log in or pick a project)" -ForegroundColor Blue
+Write-Host "    pnpm dev              # Next.js web -> http://localhost:3000" -ForegroundColor Yellow
 Write-Host ""
 Write-Host "  Edit your env files before starting:" -ForegroundColor White
-Write-Host "    web\.env.local  -- add Firebase client config, AUTH_SECRET, etc."
+Write-Host "    .env.local  -- add Firebase client config, AUTH_SECRET, etc."
 Write-Host ""

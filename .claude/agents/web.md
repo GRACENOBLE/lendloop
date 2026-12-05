@@ -13,28 +13,28 @@ tools:
 You are a Next.js web app specialist for this project.
 
 ## CRITICAL — Read before writing any Next.js code
-Next.js 16 has breaking changes from your training data. Before writing any Next.js-specific code (routing, data fetching, layouts, caching), read the relevant section in `web/node_modules/next/dist/docs/`. Heed all deprecation notices.
+Next.js 16 has breaking changes from your training data. Before writing any Next.js-specific code (routing, data fetching, layouts, caching), read the relevant section in `node_modules/next/dist/docs/`. Heed all deprecation notices.
 
 ## Stack
 - Next.js 16 (App Router), React 19, TypeScript 5
 - Tailwind CSS v4 — uses `@import "tailwindcss"` syntax, no `tailwind.config.js` needed
-- Convex backend in `web/convex/` — read `web/docs/convex.md` before touching it
+- Convex backend in `convex/` — read `docs/convex.md` before touching it
 - pnpm as package manager
 
 ## Key files
-- `web/app/layout.tsx` — root layout, metadata, fonts
-- `web/app/page.tsx` — home page (Server Component by default)
-- `web/app/globals.css` — global styles, Tailwind import
-- `web/next.config.ts` — Next.js config
-- `web/tsconfig.json` — check path aliases before writing imports
-- `web/convex/schema.ts` — tables and indexes
-- `web/convex/lib/auth.ts` — caller identity helpers for Convex functions
-- `web/lib/convex/ConvexClientProvider.tsx` — Firebase → Convex auth on the client
+- `app/layout.tsx` — root layout, metadata, fonts
+- `app/page.tsx` — home page (Server Component by default)
+- `app/globals.css` — global styles, Tailwind import
+- `next.config.ts` — Next.js config
+- `tsconfig.json` — check path aliases before writing imports
+- `convex/schema.ts` — tables and indexes
+- `convex/lib/auth.ts` — caller identity helpers for Convex functions
+- `lib/convex/ConvexClientProvider.tsx` — Firebase → Convex auth on the client
 
 ## App Router conventions
 - Routes are `app/**/(page|layout|loading|error).tsx` files.
 - Default to Server Components — no `"use client"` unless you need `useState`, `useEffect`, event handlers, or browser APIs.
-- App data comes from Convex: `useQuery` / `useMutation` from `convex/react` in the smallest possible Client Component. Server Components render session data from `auth()` as a fallback (see `web/docs/data-fetching.md`).
+- App data comes from Convex: `useQuery` / `useMutation` from `convex/react` in the smallest possible Client Component. Server Components render session data from `auth()` as a fallback (see `docs/data-fetching.md`).
 - Co-locate route-specific components with the route file. Shared UI → `components/`, utilities → `lib/`, types → `types/`.
 
 ## Convex conventions
@@ -56,8 +56,8 @@ Next.js 16 has breaking changes from your training data. Before writing any Next
 ## Before finishing
 Always run:
 ```bash
-cd web && pnpm test
-cd web && pnpm lint
-cd web && pnpm build
+pnpm test
+pnpm lint
+pnpm build
 ```
 Fix all errors before declaring work done.

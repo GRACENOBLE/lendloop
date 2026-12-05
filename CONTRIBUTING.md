@@ -63,7 +63,6 @@ Feature suggestions are welcome. Open an issue with:
 5. **Verify** everything passes before opening the PR:
 
    ```bash
-   cd web
    pnpm lint
    pnpm test    # includes Convex function tests
    pnpm build
@@ -89,7 +88,7 @@ You also need a Firebase project. A Convex account is optional: `CONVEX_AGENT_MO
 
 ### First-time setup
 
-Run the setup script once after cloning. It checks prerequisites, installs dependencies and copies `web/.env.example` to `web/.env.local`:
+Run the setup script once after cloning. It checks prerequisites, installs dependencies and copies `.env.example` to `.env.local`:
 
 ```bash
 # macOS / Linux
@@ -102,7 +101,6 @@ Run the setup script once after cloning. It checks prerequisites, installs depen
 Then connect Convex and tell it your Firebase project:
 
 ```bash
-cd web
 pnpm dev:convex                                        # log in and pick a project on first run
 npx convex env set FIREBASE_PROJECT_ID <project-id>
 ```
@@ -117,7 +115,7 @@ npx convex env set FIREBASE_PROJECT_ID <project-id>
 ./scripts/dev.ps1
 ```
 
-Or start them individually from `web/`:
+Or start them individually:
 
 ```bash
 pnpm dev:convex   # Convex dev deployment
@@ -126,32 +124,32 @@ pnpm dev          # web → :3000
 
 ## Keeping Documentation Current
 
-This project uses topic-based documentation in `web/docs/` to give AI coding agents accurate, up-to-date context. When your changes affect how the project works, update the relevant doc alongside your code — not in a separate PR.
+This project uses topic-based documentation in `docs/` to give AI coding agents accurate, up-to-date context. When your changes affect how the project works, update the relevant doc alongside your code — not in a separate PR.
 
 ### What to update
 
 | If you change… | Update this doc |
 |---|---|
-| Convex schema, functions or auth | `web/docs/convex.md` |
-| How the UI reads or writes data | `web/docs/data-fetching.md` |
-| File uploads | `web/docs/storage.md` |
-| Push notifications | `web/docs/fcm.md` |
-| Sign-in, sessions or the proxy | `web/docs/auth.md` |
-| tRPC routers or context | `web/docs/trpc.md` |
-| App Router structure or route files | `web/docs/routing.md` |
-| Tailwind or CSS conventions | `web/docs/styling.md` |
-| Component patterns or TypeScript conventions | `web/docs/components.md` |
-| Test setup or testing patterns | `web/docs/testing.md` |
-| Data table component or TanStack Table usage | `web/docs/data-table.md` |
+| Convex schema, functions or auth | `docs/convex.md` |
+| How the UI reads or writes data | `docs/data-fetching.md` |
+| File uploads | `docs/storage.md` |
+| Push notifications | `docs/fcm.md` |
+| Sign-in, sessions or the proxy | `docs/auth.md` |
+| tRPC routers or context | `docs/trpc.md` |
+| App Router structure or route files | `docs/routing.md` |
+| Tailwind or CSS conventions | `docs/styling.md` |
+| Component patterns or TypeScript conventions | `docs/components.md` |
+| Test setup or testing patterns | `docs/testing.md` |
+| Data table component or TanStack Table usage | `docs/data-table.md` |
 
 ### How to update a doc
 
-1. Edit the relevant file in `web/docs/`.
+1. Edit the relevant file in `docs/`.
 2. Update the `last_verified` date in the frontmatter to today's date.
 3. Update the `sources` list if you added or removed source files.
-4. If you introduce a new topic that isn't covered, create a new doc file and add it to `web/docs/_index.md`.
+4. If you introduce a new topic that isn't covered, create a new doc file and add it to `docs/_index.md`.
 
-The `AGENTS.md` files at the root and in `web/` are entry points for AI agents — update them if you change project-level setup commands, tooling, or structure. Record significant technology decisions as an ADR in `docs/adr/`.
+`AGENTS.md` is the entry point for AI agents — update it if you change project-level setup commands, tooling, or structure. Record significant technology decisions as an ADR in `docs/adr/`.
 
 ## Style Guidelines
 
@@ -164,10 +162,10 @@ The `AGENTS.md` files at the root and in `web/` are entry points for AI agents �
 
 ### Convex
 
-- Validate every function's `args` and decide its auth up front, using the helpers in `web/convex/lib/auth.ts`.
+- Validate every function's `args` and decide its auth up front, using the helpers in `convex/lib/auth.ts`.
 - Query through indexes declared in `schema.ts`.
 - Put third-party API calls in actions, never in queries or mutations.
-- Commit `web/convex/_generated/` changes together with the change that produced them.
+- Commit `convex/_generated/` changes together with the change that produced them.
 
 ### General
 
