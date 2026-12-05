@@ -7,6 +7,7 @@ sources:
   - convex/tools.ts
   - convex/loans.ts
   - convex/seed.ts
+  - convex/seedImages.ts
   - proxy.ts
   - app/page.tsx
   - app/(auth)/login/[[...login]]/page.tsx
@@ -188,17 +189,50 @@ UI handling:
 
 ## Seeding (dev only)
 
+Run in this order, against a dev deployment:
+
 ```bash
-npx convex run seed:seed
+npx convex run seed:seed         # users, tools (no photos), loans
+npx convex run seed:seedPhotos   # downloads a photo for each seeded tool
 ```
 
 `seed` (`convex/seed.ts`) is an `internalMutation`, so clients can't call it; the CLI and dashboard can. It inserts three users (`clerkUserId` `seed_amara`, `seed_ben`, `seed_chen`; no one can sign in as them), twelve tools without photos, one approved loan (Cordless drill, Amara → Ben) and one pending request (Four-person tent, Ben ← Chen). It is idempotent: if the `seed_amara` user exists it returns `{ skipped: true }` and writes nothing.
 
-Run it only against a dev deployment. Never run it with `--prod` or against a production deployment; nothing in the function checks the environment.
+### Photos (`seed:seedPhotos`)
+
+`seedPhotos` is an `internalAction`. It downloads one openly licensed photo per seeded tool from Wikimedia Commons (`SEED_IMAGES` in `convex/seedImages.ts`, 1280px-wide JPEG renditions, about 4.7 MB in total) and stores it in Convex file storage as the tool's `imageId`.
+
+- `seed:toolsNeedingPhotos` (`internalQuery`) finds the tools: it resolves the three seed users through `by_clerk_user_id`, reads their tools through `by_owner`, and keeps those without `imageId` whose name is in `SEED_IMAGES`. Real users' tools are never touched, even with the same name.
+- Each download is sequential, sends `User-Agent: LendLoopSeed/1.0 (dev seed images)` (Wikimedia refuses requests without one), and must return `res.ok` with an `image/*` content type.
+- `seed:setToolImage` (`internalMutation`) attaches the file only if the tool still has no photo and belongs to a seed user; otherwise it deletes the stored file and returns `false`.
+- Returns `{ attached, skipped, failed }`: `skipped` counts files `setToolImage` refused (the tool got a photo or was deleted mid-run); `failed` lists the names of tools whose download or storage failed (the reason is logged with `console.warn`). One failure doesn't stop the others.
+- Idempotent: tools that already have a photo are not fetched, so a second run returns `{ attached: 0, skipped: 0, failed: [] }` and a run after a partial failure retries only the failed tools.
+
+Run both only against a dev deployment. Never run them with `--prod` or against a production deployment; nothing in the functions checks the environment. The photos are for the dev seed only.
+
+### Photo credits
+
+CC BY and CC BY-SA require crediting the author and the license. Keep this table in sync with `SEED_IMAGES` (`convex/seedImages.test.ts` checks every seeded tool has exactly one entry).
+
+| Tool | Author | License | Source |
+|---|---|---|---|
+| Cordless drill | TaurusEmerald | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Black_%26_Decker_Cordless_20V_Drill.jpg) |
+| Wheelbarrow | Acabashi | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Feeringbury_Manor_garden_wheelbarrow,_Feering_Essex_England.jpg) |
+| Camping stove | Oaktree b | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Butane_camp_stove.JPG) |
+| Socket wrench set | Abduldedysubhansyah | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:TOOLKIT.jpg) |
+| Pressure washer | Mark Hunter | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Sealey_PC2952_Pressure_Washer_(4295125564).jpg) |
+| Folding ladder | Ser Amantio di Nicolao | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Just_a_stepladder_standing_at_a_street_corner.jpg) |
+| Circular saw | George Gillams from Southampton, UK | [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:JCB_Circular_Saw_(28835151736).jpg) |
+| Claw hammer and nail set | Grieslightnin | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Hammer-1629587.jpg) |
+| Four-person tent | Paste | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Dome_tent.JPG) |
+| Carpet cleaner | Ktr101 | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Floor_cleaner_inside_Sullivan_Hall.jpg) |
+| Hedge trimmer | KVDP | Public domain | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Hedge_trimmers.JPG) |
+| Stand mixer | Your Best Digs | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:White_KitchenAid_mixer_(KSM150PSWH).jpg) |
 
 ## Tests
 
-- `convex/tools.test.ts`, `convex/loans.test.ts`, `convex/seed.test.ts` — `convex-test`
+- `convex/tools.test.ts`, `convex/loans.test.ts`, `convex/seed.test.ts` — `convex-test` (`seed.test.ts` stubs `fetch` with `vi.stubGlobal` for `seedPhotos`)
+- `convex/seedImages.test.ts` — every seeded tool has exactly one `SEED_IMAGES` entry
 - `features/lending/*.test.ts` — utilities; `features/lending/hooks/useSignedInQuery.test.ts`
 - `features/lending/components/__tests__/` — component tests with `convex/react` mocked; shared data in `fixtures.ts`
 - `app/(dashboard)/__tests__/tool-error.test.tsx` — the tool page error boundary

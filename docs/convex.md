@@ -12,6 +12,7 @@ sources:
   - convex/tools.ts
   - convex/loans.ts
   - convex/seed.ts
+  - convex/seedImages.ts
   - convex/test.setup.ts
   - lib/convex/ConvexClientProvider.tsx
 ---
@@ -83,6 +84,9 @@ Change the schema by editing `schema.ts`. `convex dev` applies it on push and re
 | `loans` | `request({ toolId, startDate, endDate })` | mutation | required; not the tool's owner |
 | `loans` | `approve({ loanId })`, `decline({ loanId })`, `markReturned({ loanId })` | mutation | required; tool owner only |
 | `seed` | `seed` | internal mutation | not callable from clients |
+| `seed` | `toolsNeedingPhotos` | internal query | not callable from clients |
+| `seed` | `setToolImage({ toolId, storageId })` | internal mutation | not callable from clients |
+| `seed` | `seedPhotos` | internal action | not callable from clients |
 
 See [storage.md](storage.md) and [fcm.md](fcm.md) for the upload and push-token flows, and [lending.md](lending.md) for tools and loans.
 
@@ -118,13 +122,23 @@ Older modules (`users.ts`, `notifications.ts`, `lib/auth.ts`) still use the id-o
 
 `internalQuery` / `internalMutation` / `internalAction` are not exposed to clients; call them from other functions (`ctx.runMutation(internal.<module>.<fn>)`), the CLI, or the dashboard.
 
-`convex/seed.ts` exports `seed`, an `internalMutation` that fills a dev database with three users, twelve tools and two loans:
+`convex/seed.ts` fills a dev database. Run in this order:
 
 ```bash
-npx convex run seed:seed
+npx convex run seed:seed         # three users, twelve tools, two loans
+npx convex run seed:seedPhotos   # photos for the seeded tools
 ```
 
-It is idempotent (returns `{ skipped: true }` if the seed user `seed_amara` exists). Dev only: never run it against production. Details in [lending.md](lending.md#seeding-dev-only).
+| Function | Kind | What it does |
+|---|---|---|
+| `seed` | `internalMutation` | Inserts the seed data. Idempotent: returns `{ skipped: true }` if the seed user `seed_amara` exists |
+| `toolsNeedingPhotos` | `internalQuery` | Seed users' tools (`seed_*` Clerk ids) with no `imageId` that have an entry in `SEED_IMAGES`; never real users' tools |
+| `setToolImage({ toolId, storageId })` | `internalMutation` | Sets `imageId` only on a seed user's tool that still has no photo and returns `true`; otherwise (tool gone, already has a photo, not a seed tool) deletes the stored file and returns `false` |
+| `seedPhotos` | `internalAction` | For each tool from `toolsNeedingPhotos`, downloads its photo from `SEED_IMAGES` (`convex/seedImages.ts`, openly licensed Wikimedia Commons files), stores it, and attaches it. Returns `{ attached, skipped, failed }` (`failed` lists tool names) |
+
+`seedPhotos` is the action pattern for third-party calls: the `fetch` happens in an `internalAction`, reads go through `ctx.runQuery(internal.seed.toolsNeedingPhotos)`, and writes go through `ctx.runMutation(internal.seed.setToolImage)`, since queries and mutations can't call `fetch`. Downloads send a `User-Agent` (Wikimedia refuses requests without one) and must return an `image/*` content type. One failed tool doesn't stop the rest; a stored file that isn't attached is deleted. Re-running fetches only tools that still have no photo.
+
+Both are dev only: never run them against production. Details in [lending.md](lending.md#seeding-dev-only).
 
 ## Adding a function
 
