@@ -1,8 +1,16 @@
 import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server'
 
-const isProtectedRoute = createRouteMatcher(['/dashboard(.*)', '/settings(.*)'])
+const isProtectedRoute = createRouteMatcher([
+  '/dashboard(.*)',
+  '/settings(.*)',
+  '/tools(.*)',
+  '/listings(.*)',
+  '/requests(.*)',
+  '/incoming(.*)',
+])
 
-// Signed-out visitors to protected pages are redirected to the sign-in page (/login).
+// Signed-out visitors to protected pages are redirected to the sign-in page (/login)
+// with `?redirect_url=<the page they asked for>`, so sign-in returns them there.
 export default clerkMiddleware(
   async (auth, req) => {
     if (isProtectedRoute(req)) await auth.protect()

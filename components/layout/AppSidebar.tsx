@@ -1,4 +1,4 @@
-import { LayoutDashboard, Settings } from 'lucide-react'
+import { Inbox, LayoutDashboard, LayoutGrid, Package, Send, Settings } from 'lucide-react'
 import { Logo } from '@/components/common/Logo'
 import {
   Sidebar,
@@ -15,7 +15,11 @@ import {
 import { UserButton } from '@clerk/nextjs'
 import Link from 'next/link'
 
-const navItems = [
+export const navItems = [
+  { title: 'Board', url: '/tools', icon: LayoutGrid },
+  { title: 'My listings', url: '/listings', icon: Package },
+  { title: 'My requests', url: '/requests', icon: Send },
+  { title: 'Incoming requests', url: '/incoming', icon: Inbox },
   { title: 'Dashboard', url: '/dashboard', icon: LayoutDashboard },
   { title: 'Settings', url: '/settings', icon: Settings },
 ]
