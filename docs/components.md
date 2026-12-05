@@ -12,6 +12,7 @@ sources:
   - components/common/h3.tsx
   - components/common/loader.tsx
   - components/home/hero.tsx
+  - components/home/quick-links.tsx
   - components/home/about.tsx
   - components/layout/header.tsx
   - components/layout/footer.tsx
@@ -46,9 +47,10 @@ components/
                  form, input, label, select, separator, sheet, sidebar, skeleton, sonner,
                  textarea, tooltip
   common/      — cross-feature reusable UI: Logo, container, h1, h2, h3, loader
-  home/        — home page sections: hero (tagline + Clerk sign-in / "Go to the board"),
-                 about ("How it works": list, request, return)
-  layout/      — header.tsx    (Header: Logo + NavAuth; used by app/page.tsx)
+  home/        — home page sections: hero (dark band: tagline, ToolSearch, Clerk sign-in /
+                 "Go to the board"), quick-links (How it works, Lend a tool, My requests),
+                 about ("How it works" at #how-it-works: list, request, return)
+  layout/      — header.tsx    (Header: Logo + NavAuth + "Lend a tool" button; used by app/page.tsx)
                  footer.tsx    (Footer: currently an empty <div>)
                  NavAuth.tsx   (Clerk <Show> sign-in link / <UserButton>, inside <Suspense>)
                  AppSidebar.tsx (sidebar for app/(dashboard)/layout.tsx: navItems + <UserButton showName />)
@@ -70,23 +72,25 @@ Code used by one feature lives in its folder, not in `components/`:
 ```
 features/lending/
   components/          — feature UI (named exports)
-    PublicToolFeed.tsx   "use client"  public feed on `/` (tools.listPublic)
-    ToolBoard.tsx        "use client"  board on /tools; ?category= via nuqs
+    PublicToolFeed.tsx   "use client"  public feed on `/`: CategoryNav with counts + photo grid
+    ToolBoard.tsx        "use client"  board on /tools: CategoryNav + ToolSearch + grid
+    ToolSearch.tsx       "use client"  search box; writes ?q= on submit
     ToolDetailView.tsx   "use client"  tool page; renders BorrowForm or a note
     BorrowForm.tsx       "use client"  date range → loans.request
     NewListingForm.tsx   "use client"  react-hook-form + zod, photo upload → tools.create
     MyListings.tsx, MyRequests.tsx, IncomingRequests.tsx   "use client"
-    ToolCard.tsx, ToolGrid.tsx (+ ToolGridSkeleton), ToolImage.tsx, CategoryFilter.tsx,
+    ToolCard.tsx, ToolGrid.tsx (+ ToolGridSkeleton; `dense`), ToolImage.tsx, CategoryNav.tsx,
     Badges.tsx (AvailabilityBadge, LoanStatusBadge), EmptyState.tsx, PageHeader.tsx
     (PageContainer, PageHeader), RequestList.tsx (+ RequestListSkeleton), ToolNotFound.tsx
     __tests__/           component tests + fixtures.ts
   hooks/
     useSignedInQuery.ts  useQuery that waits for Convex auth to settle
+    useToolFilters.ts    ?category= and ?q= via nuqs, plus query args
   labels.ts            enum orders, display labels, category icons
   dates.ts, ids.ts, errors.ts, photo.ts   pure helpers, each with a .test.ts
 ```
 
-- Only components that use hooks or event handlers have `"use client"`. Presentational pieces (`ToolCard`, `ToolGrid`, `ToolImage`, `CategoryFilter`, `Badges`, `EmptyState`, `PageHeader`, `RequestList`, `ToolNotFound`) have none and render inside whichever boundary uses them.
+- Only components that use hooks or event handlers have `"use client"`. Presentational pieces (`ToolCard`, `ToolGrid`, `ToolImage`, `CategoryNav`, `Badges`, `EmptyState`, `PageHeader`, `RequestList`, `ToolNotFound`) have none and render inside whichever boundary uses them.
 - Route files in `app/(dashboard)/` stay Server Components and import from `@/features/lending/components/…`; inside the feature, imports are relative (`../labels`, `./ToolCard`).
 - UI types come from the Convex modules (`import type { ToolSummary } from '@/convex/tools'`), not from duplicated interfaces.
 - Shared primitives still come from `components/ui/` (`Button`, `Badge`, `Skeleton`, `Input`, `Select`, `Textarea`, `Form`).
@@ -167,7 +171,7 @@ const Container = ({ children, className }: { children: React.ReactNode; classNa
 `Loader` — accepts a required `className` prop and renders a `div` with those classes applied via `cn()`.
 
 ## `components/home/` — home page sections
-Components specific to the home page (`hero.tsx`, `about.tsx`). Scoped to avoid polluting `common/`. The home page's tool feed comes from `features/lending/components/PublicToolFeed.tsx`.
+Components specific to the home page (`hero.tsx`, `quick-links.tsx`, `about.tsx`). Scoped to avoid polluting `common/`. The home page's tool feed comes from `features/lending/components/PublicToolFeed.tsx`.
 
 ## TypeScript rules
 - No `any`. Use proper interfaces or `unknown`.

@@ -71,7 +71,7 @@ app/
                           reads sidebar_state cookie to set default open state
     dashboard/page.tsx        → /dashboard
     settings/page.tsx         → /settings
-    tools/page.tsx            → /tools              (the lending board; ?category= filter)
+    tools/page.tsx            → /tools              (the lending board; ?category= and ?q= filters)
     tools/[toolId]/page.tsx   → /tools/:toolId      (tool detail + borrow form)
     tools/[toolId]/error.tsx  → error boundary for the tool page
     listings/page.tsx         → /listings           (the caller's tools)
@@ -80,7 +80,7 @@ app/
     incoming/page.tsx         → /incoming           (requests on the caller's tools)
 ```
 
-`app/page.tsx` (`/`) is public: hero plus the public tool feed. Everything under `(dashboard)` is signed-in only. `AppSidebar` links to Board (`/tools`), My listings, My requests, Incoming requests, Dashboard and Settings. The lending routes are described in [lending.md](lending.md#routes-and-views).
+`app/page.tsx` (`/`) is public: a search band, then categories beside the public tool feed (`?category=`, `?q=`). Everything under `(dashboard)` is signed-in only. `AppSidebar` links to Board (`/tools`), My listings, My requests, Incoming requests, Dashboard and Settings. The lending routes are described in [lending.md](lending.md#routes-and-views).
 
 ### Protection and redirect-back
 

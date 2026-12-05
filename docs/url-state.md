@@ -5,6 +5,9 @@ sources:
   - app/providers.tsx
   - features/lending/components/ToolBoard.tsx
   - features/lending/components/PublicToolFeed.tsx
+  - features/lending/components/ToolSearch.tsx
+  - features/lending/hooks/useToolFilters.ts
+  - app/page.tsx
   - app/(dashboard)/tools/page.tsx
 ---
 
@@ -37,24 +40,34 @@ export function PageSizeSelector() {
 
 The URL becomes `?pageSize=50`; removing the param resets to the default.
 
-## In this project: the board's category filter
+## In this project: tool category and search
 
-`features/lending/components/ToolBoard.tsx` (on `/tools`) keeps the category in `?category=`:
+`features/lending/hooks/useToolFilters.ts` keeps the tool list's category in `?category=` and its search in `?q=`, on `/` and on `/tools`:
 
 ```tsx
-import { parseAsStringLiteral, useQueryState } from 'nuqs'
+import { parseAsString, parseAsStringLiteral, useQueryStates } from 'nuqs'
 import { CATEGORIES } from '../labels'
 
-// Unknown values in the URL parse to null, so they show every category.
-const [category, setCategory] = useQueryState('category', parseAsStringLiteral(CATEGORIES))
-const tools = useSignedInQuery(api.tools.list, category ? { category } : {})
-// "All" calls setCategory(null), which removes the param.
+const [{ category, q }, setFilters] = useQueryStates({
+  // Unknown values in the URL parse to null, so they show every category.
+  category: parseAsStringLiteral(CATEGORIES),
+  q: parseAsString.withDefault(''),
+})
+```
+
+It returns `{ category, search, args, setCategory, setSearch }`. `search` is `q` trimmed; `setSearch('  ')` removes `?q=`; `setCategory(null)` removes `?category=`. `args` holds only the filters that are set, ready for `tools.listPublic` / `tools.list`:
+
+```tsx
+const { category, args, setCategory } = useToolFilters()
+const tools = useSignedInQuery(api.tools.list, args)   // ToolBoard
+const tools = useQuery(api.tools.listPublic, args)     // PublicToolFeed
 ```
 
 - `parseAsStringLiteral(CATEGORIES)` narrows the value to `ToolCategory | null`, so it can be passed straight to the Convex query's `category` arg.
-- `app/(dashboard)/tools/page.tsx` wraps `<ToolBoard />` in `<Suspense fallback={<ToolGridSkeleton />}>` because it reads search params.
-- The filter survives sign-in: `/tools?category=garden` redirects to `/login?redirect_url=/tools?category=garden` and back (see [auth.md](auth.md#redirect-back-after-sign-in)).
-- `PublicToolFeed` on `/` uses the same `CategoryFilter` with local `useState`, not the URL.
+- `ToolSearch` (the hero's search box, and the board's) holds the typed text in local state and writes `?q=` only on submit. When `?q=` changes elsewhere ("Clear search"), it adopts the new value.
+- Every component reading these hooks needs a `<Suspense>` boundary: `app/page.tsx` wraps `PublicToolFeed`, `hero.tsx` wraps `ToolSearch`, and `app/(dashboard)/tools/page.tsx` wraps `ToolBoard`.
+- The filters survive sign-in: `/tools?category=garden` redirects to `/login?redirect_url=/tools?category=garden` and back (see [auth.md](auth.md#redirect-back-after-sign-in)).
+- Tests render with `withNuqsTestingAdapter({ searchParams, onUrlUpdate })` from `nuqs/adapters/testing` and assert `onUrlUpdate`'s `queryString`.
 
 ## Multiple params at once
 

@@ -54,7 +54,7 @@ if (tool === undefined) return <ToolDetailSkeleton />
 if (tool === null) return <ToolNotFound />
 ```
 
-Queries that answer the same either way (`tools.listPublic`) use plain `useQuery`.
+Queries that answer the same either way (`tools.listPublic`, `tools.publicCategoryCounts`) use plain `useQuery`.
 
 ## Writing Convex data
 

@@ -59,12 +59,12 @@ The Clerk user id (`user_…`) is `identity.subject`.
 |---|---|---|
 | `users` | `clerkUserId`, `name`, `email?`, `photoUrl?` | `by_clerk_user_id` |
 | `fcmTokens` | `userId`, `token`, `platform` (`android` \| `ios` \| `web`) | `by_token`, `by_user` |
-| `tools` | `ownerId`, `name`, `category` (`toolCategory`), `condition` (`toolCondition`), `description`, `imageId?` (`_storage`) | `by_owner`, `by_category` |
+| `tools` | `ownerId`, `name`, `category` (`toolCategory`), `condition` (`toolCondition`), `description`, `imageId?` (`_storage`) | `by_owner`, `by_category`; search index `search_name` (`name`, filter on `category`) |
 | `loans` | `toolId`, `ownerId` (denormalized from the tool), `borrowerId`, `startDate`, `endDate` (`YYYY-MM-DD`), `status` (`loanStatus`), `decidedAt?`, `returnedAt?` | `by_tool_and_status`, `by_borrower`, `by_owner` |
 
 `schema.ts` also exports the shared validators `platform`, `toolCategory`, `toolCondition` and `loanStatus`; functions use them in `args`, and modules derive TS types with `Infer<typeof …>`. See [lending.md](lending.md) for the tools/loans domain.
 
-Index names are snake_case `by_<field>` (`by_clerk_user_id`, `by_token`, `by_user`). Name a multi-field index `by_<field>_and_<field>` after its fields in order, e.g. `loans.by_tool_and_status` (`['toolId', 'status']`), queried as `.withIndex('by_tool_and_status', (q) => q.eq('toolId', id).eq('status', 'approved'))`.
+Index names are snake_case `by_<field>` (`by_clerk_user_id`, `by_token`, `by_user`). Name a multi-field index `by_<field>_and_<field>` after its fields in order, e.g. `loans.by_tool_and_status` (`['toolId', 'status']`), queried as `.withIndex('by_tool_and_status', (q) => q.eq('toolId', id).eq('status', 'approved'))`. Name a full-text search index `search_<field>` after its search field, e.g. `tools.search_name`, queried as `.withSearchIndex('search_name', (q) => q.search('name', term).eq('category', category))`; results come in relevance order, so `.order()` does not apply.
 
 Change the schema by editing `schema.ts`. `convex dev` applies it on push and rejects changes that existing documents don't match.
 
@@ -77,8 +77,8 @@ Change the schema by editing `schema.ts`. `convex dev` applies it on push and re
 | `notifications` | `registerFcmToken({ token, platform })` | mutation | required |
 | `files` | `generateUploadUrl` | mutation | required |
 | `files` | `getUrl({ storageId })` | query | none |
-| `tools` | `listPublic({ category? })` | query | none (returns no owner details) |
-| `tools` | `list({ category? })`, `get({ toolId })`, `myListings` | query | optional (`[]` / `null` when signed out) |
+| `tools` | `listPublic({ category?, search? })`, `publicCategoryCounts` | query | none (no owner details; counts only) |
+| `tools` | `list({ category?, search? })`, `get({ toolId })`, `myListings` | query | optional (`[]` / `null` when signed out) |
 | `tools` | `create({ name, category, condition, description, imageId? })` | mutation | required |
 | `loans` | `myRequests`, `incoming` | query | optional (`[]` when signed out) |
 | `loans` | `request({ toolId, startDate, endDate })` | mutation | required; not the tool's owner |
