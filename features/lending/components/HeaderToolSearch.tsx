@@ -5,7 +5,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import { cn } from '@/lib/utils'
 import { useToolFilters } from '../hooks/useToolFilters'
 import { CategoryFilter } from './CategoryFilter'
-import { ToolSearch } from './ToolSearch'
+import { ToolSearchCombobox } from './ToolSearchCombobox'
 
 const BOARD = '/tools'
 
@@ -17,7 +17,8 @@ function boardHref({ q, category }: { q?: string; category?: ToolCategory }) {
 }
 
 /**
- * The tool search and category filter in the signed-in top bar. On the board they
+ * The tool search (a combobox suggesting tools as you type, see ToolSearchCombobox) and
+ * category filter in the signed-in top bar. On the board they
  * filter in place (`?q=` and `?category=`, each keeping the other); from any other page
  * they open the board with the search or the ticked category. It reads the URL, so
  * render it inside a Suspense boundary.
@@ -30,8 +31,7 @@ export function HeaderToolSearch({ className }: { className?: string }) {
 
   return (
     <div className={cn('flex w-full min-w-0 items-center gap-2', className)}>
-      <ToolSearch
-        compact
+      <ToolSearchCombobox
         // Shrinks to make room for the filter button beside it.
         className="min-w-0 flex-1"
         onSearch={(value) => {

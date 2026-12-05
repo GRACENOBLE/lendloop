@@ -8,6 +8,11 @@ vi.mock('next/navigation', () => ({
   usePathname: () => nav.pathname,
   useRouter: () => ({ push: nav.push }),
 }))
+// No suggestions: these tests cover searching the board (see ToolSearchCombobox.test.tsx).
+vi.mock('convex/react', () => ({
+  useConvexAuth: () => ({ isLoading: false, isAuthenticated: true }),
+  useQuery: () => [],
+}))
 
 import { HeaderToolSearch } from '../HeaderToolSearch'
 
@@ -19,7 +24,7 @@ beforeEach(() => {
 function setup(searchParams = '') {
   const onUrlUpdate = vi.fn<(event: UrlUpdateEvent) => void>()
   render(<HeaderToolSearch />, { wrapper: withNuqsTestingAdapter({ searchParams, onUrlUpdate }) })
-  return { onUrlUpdate, box: screen.getByRole('searchbox', { name: /search tools/i }) }
+  return { onUrlUpdate, box: screen.getByRole('combobox', { name: /search tools/i }) }
 }
 
 describe('HeaderToolSearch', () => {

@@ -45,13 +45,12 @@ describe('ToolSearch', () => {
   })
 })
 
-describe('ToolSearch, compact', () => {
-  it('has no Search button and hands the value to onSearch instead of writing the URL', async () => {
+describe('ToolSearch, onSearch', () => {
+  it('hands the value to onSearch instead of writing the URL', async () => {
     const user = userEvent.setup()
     const onSearch = vi.fn()
     const onUrlUpdate = vi.fn<(event: UrlUpdateEvent) => void>()
-    render(<ToolSearch compact onSearch={onSearch} />, { wrapper: withNuqsTestingAdapter({ onUrlUpdate }) })
-    expect(screen.queryByRole('button', { name: 'Search' })).not.toBeInTheDocument()
+    render(<ToolSearch onSearch={onSearch} />, { wrapper: withNuqsTestingAdapter({ onUrlUpdate }) })
 
     await user.type(screen.getByRole('searchbox', { name: /search tools/i }), 'drill{Enter}')
     expect(onSearch).toHaveBeenCalledWith('drill')
