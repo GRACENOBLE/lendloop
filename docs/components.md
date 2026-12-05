@@ -47,8 +47,8 @@ components/
                  form, input, label, select, separator, sheet, sidebar, skeleton, sonner,
                  textarea, tooltip
   common/      — cross-feature reusable UI: Logo, container, h1, h2, h3, loader
-  home/        — home page sections: hero (dark band: tagline, ToolSearch, Clerk sign-in /
-                 "Go to the board"), quick-links (How it works, Lend a tool, My requests),
+  home/        — home page sections: hero (dark band: tagline, ToolSearch, "Go to the board"
+                 when signed in), quick-links (How it works, Lend a tool, My requests),
                  about ("How it works" at #how-it-works: list, request, return)
   layout/      — header.tsx    (Header: Logo + NavAuth + "Lend a tool" button; used by app/page.tsx)
                  footer.tsx    (Footer: currently an empty <div>)

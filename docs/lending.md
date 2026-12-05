@@ -126,7 +126,7 @@ The interfaces (`PublicTool`, `CategoryCounts`, `ToolSummary`, `ToolDetail`, `My
 | `/incoming` | `app/(dashboard)/incoming/page.tsx` | `IncomingRequests` | `loans.incoming`, `loans.approve`, `loans.decline`, `loans.markReturned` |
 
 - Every `(dashboard)` page is a Server Component that calls `currentUser()` and `redirect('/login')` if null, then renders a Client Component that reads Convex.
-- Layout of `/`: a dark search band (`hero.tsx`: tagline, `ToolSearch`, sign-in button), then `PublicToolFeed`: `CategoryNav` with available counts in a left sidebar from `lg` (a scrolling chip row below that), and beside it `QuickLinks` (How it works, Lend a tool, My requests), a heading ("Available now", the category name, or "Results for “…”" with a "Clear search" button) and a two-column-on-phones photo grid (`ToolGrid dense`). The header has a "Lend a tool" button to `/listings/new`.
+- Layout of `/`: a dark search band (`hero.tsx`: tagline, `ToolSearch`, and "Go to the board" when signed in), then `PublicToolFeed`: `CategoryNav` with available counts in a left sidebar from `lg` (a scrolling chip row below that), and beside it `QuickLinks` (How it works, Lend a tool, My requests), a heading ("Available now", the category name, or "Results for “…”" with a "Clear search" button) and a two-column-on-phones photo grid (`ToolGrid dense`). The header has a "Lend a tool" button to `/listings/new`.
 - `ToolBoard` on `/tools` uses the same `CategoryNav` (without counts) beside `ToolSearch` and the grid.
 - Category and search: `useToolFilters` (`features/lending/hooks/`) keeps both in the URL, `?category=` (nuqs `parseAsStringLiteral(CATEGORIES)`; unknown values parse to `null` = all) and `?q=` (trimmed; blank removes it), and returns `args` for `tools.listPublic` / `tools.list`. `ToolSearch` only writes `?q=` on submit, not per keystroke. Used by `PublicToolFeed`, `ToolBoard` and `ToolSearch`. See [url-state.md](url-state.md).
 - `ToolGrid` sets its columns with container queries (`@container`, `@lg:` / `@2xl:` / `@4xl:`), so it fits beside the dashboard sidebar and the category list alike.
@@ -147,7 +147,7 @@ Signed-out visitors see only `/` and its public feed. Every lending route is in 
 3. Clerk's `<SignIn>` prefers `redirect_url`, so after sign-in (or sign-up via `/register`) the user lands back on the exact page, query string included.
 4. `fallbackRedirectUrl="/tools"` on `<SignIn>` and `<SignUp>` applies only when there is no `redirect_url` (e.g. the header's plain `/login` link).
 
-The hero's `<SignInButton mode="redirect" forceRedirectUrl="/tools" signUpForceRedirectUrl="/tools">` (`components/home/hero.tsx`) forces the board; without it Clerk would return the visitor to `/`. Signed-in visitors see a "Go to the board" link instead. `e2e/lending.spec.ts` asserts the `redirect_url` for each protected route.
+On `/`, signed-out visitors sign in from the header's "Sign in" link (`/login`, which falls back to `/tools`) or by opening a card. Signed-in visitors see a "Go to the board" link under the search (`components/home/hero.tsx`). `e2e/lending.spec.ts` asserts the `redirect_url` for each protected route.
 
 ## `useSignedInQuery` (`features/lending/hooks/useSignedInQuery.ts`)
 
