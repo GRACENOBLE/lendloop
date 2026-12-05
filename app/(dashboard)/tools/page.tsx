@@ -9,8 +9,9 @@ export default async function ToolsPage() {
   const user = await currentUser()
   if (!user) redirect('/login')
 
+  // Full width, all but the padding: the grid takes as many columns as fit.
   return (
-    <PageContainer>
+    <PageContainer className="max-w-none">
       {/* No visible title: the board speaks for itself. The h1 stays for screen readers. */}
       <h1 className="sr-only">The board</h1>
       {/* ToolBoard reads ?category= from the URL. */}

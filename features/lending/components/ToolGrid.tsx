@@ -10,7 +10,9 @@ interface ToolGridProps {
 
 /**
  * Columns follow the grid's own width (container queries), not the viewport's, so the grid
- * fits beside the dashboard sidebar and the category list alike.
+ * fits beside the dashboard sidebar and the category list alike. The signed-in grids run
+ * full width, so from 64rem (about a 1440px screen with the sidebar open) they take a
+ * fifth column.
  */
 export function ToolGrid({ children, dense = false }: ToolGridProps) {
   return (
@@ -20,7 +22,7 @@ export function ToolGrid({ children, dense = false }: ToolGridProps) {
           'grid',
           dense
             ? 'grid-cols-2 gap-3 @xl:gap-4 @2xl:grid-cols-3 @4xl:grid-cols-4'
-            : 'grid-cols-1 gap-6 @lg:grid-cols-2 @2xl:grid-cols-3 @4xl:grid-cols-4',
+            : 'grid-cols-1 gap-6 @lg:grid-cols-2 @2xl:grid-cols-3 @4xl:grid-cols-4 @5xl:grid-cols-5',
         )}
       >
         {children}

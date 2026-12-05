@@ -1,0 +1,24 @@
+import { describe, expect, it } from 'vitest'
+import { render, screen } from '@testing-library/react'
+import { ToolGrid, ToolGridSkeleton } from '../ToolGrid'
+
+const grid = (container: HTMLElement) => container.querySelector('.\\@container > div')
+
+describe('ToolGrid', () => {
+  it('sizes its columns by its own width, up to five on wide grids', () => {
+    const { container } = render(<ToolGrid><p>a</p></ToolGrid>)
+    expect(container.firstElementChild).toHaveClass('@container')
+    expect(grid(container)).toHaveClass('grid-cols-1', '@lg:grid-cols-2', '@2xl:grid-cols-3', '@4xl:grid-cols-4', '@5xl:grid-cols-5')
+  })
+
+  it('starts at two columns when dense, for the home feed', () => {
+    const { container } = render(<ToolGrid dense><p>a</p></ToolGrid>)
+    expect(grid(container)).toHaveClass('grid-cols-2', '@2xl:grid-cols-3', '@4xl:grid-cols-4')
+  })
+
+  it('shows placeholder cards while loading', () => {
+    render(<ToolGridSkeleton count={3} />)
+    expect(screen.getByTestId('tool-grid-skeleton')).toHaveAttribute('aria-busy', 'true')
+    expect(screen.getByTestId('tool-grid-skeleton').querySelectorAll('.aspect-square')).toHaveLength(3)
+  })
+})

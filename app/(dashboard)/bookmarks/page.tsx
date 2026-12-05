@@ -7,8 +7,9 @@ export default async function BookmarksPage() {
   const user = await currentUser()
   if (!user) redirect('/login')
 
+  // Full width, all but the padding: the grid takes as many columns as fit.
   return (
-    <PageContainer>
+    <PageContainer className="max-w-none">
       <PageHeader title="My bookmarks" description="Tools you saved to come back to." />
       <MyBookmarks />
     </PageContainer>
