@@ -11,6 +11,8 @@ sources:
   - app/(dashboard)/dashboard/ProfileCard.tsx
   - lib/trpc/server.ts
   - lib/trpc/client.tsx
+  - features/lending/hooks/useSignedInQuery.ts
+  - features/lending/errors.ts
 ---
 
 # Data Fetching
@@ -42,6 +44,18 @@ export function Greeting() {
 
 `useQuery` returns `undefined` while loading. Pass `'skip'` as the args to hold a query until its inputs are ready: `useQuery(api.x.get, id ? { id } : 'skip')`.
 
+### Queries that answer differently when signed out
+
+Convex renders children before Clerk's token reaches it, so a query that returns `[]` or `null` for signed-out callers (`tools.list`, `tools.get`, `loans.myRequests`, …) first runs signed out and flashes an empty or "not found" state. `useSignedInQuery` (`features/lending/hooks/useSignedInQuery.ts`) skips the query while `useConvexAuth().isLoading`, so it stays `undefined` (loading) until auth settles:
+
+```tsx
+const tool = useSignedInQuery(api.tools.get, { toolId })
+if (tool === undefined) return <ToolDetailSkeleton />
+if (tool === null) return <ToolNotFound />
+```
+
+Queries that answer the same either way (`tools.listPublic`) use plain `useQuery`.
+
 ## Writing Convex data
 
 ```tsx
@@ -68,7 +82,8 @@ Keep `"use client"` on the smallest component that needs it.
 ## Errors
 
 - A query or mutation that throws rejects on the client. Mutations reject their promise; queries throw during render, so wrap them in an error boundary (`error.tsx`).
-- Functions throw `ConvexError({ code, message })` for expected failures such as `unauthorized`. Read `error.data` on the client to tell them apart.
+- Functions throw `ConvexError({ code, message })` for expected failures such as `unauthorized`. Read `error.data` on the client to tell them apart. Codes in use are listed in [convex.md](convex.md#errors).
+- The lending UI shows mutation failures with `toast.error(errorMessage(err, fallback))`; `errorMessage` (`features/lending/errors.ts`) returns a `ConvexError`'s `data.message` (capitalized) or the fallback for anything else.
 - In Server Components, throw to render `error.tsx` and call `notFound()` for 404s.
 
 ## Caching (Next.js 16)

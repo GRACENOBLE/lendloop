@@ -1,0 +1,205 @@
+---
+topic: lending
+last_verified: 2026-12-05
+sources:
+  - convex/schema.ts
+  - convex/lib/lending.ts
+  - convex/tools.ts
+  - convex/loans.ts
+  - convex/seed.ts
+  - proxy.ts
+  - app/page.tsx
+  - app/(auth)/login/[[...login]]/page.tsx
+  - app/(auth)/register/[[...register]]/page.tsx
+  - app/(dashboard)/tools/page.tsx
+  - app/(dashboard)/tools/[toolId]/page.tsx
+  - app/(dashboard)/tools/[toolId]/error.tsx
+  - app/(dashboard)/listings/page.tsx
+  - app/(dashboard)/listings/new/page.tsx
+  - app/(dashboard)/requests/page.tsx
+  - app/(dashboard)/incoming/page.tsx
+  - components/home/hero.tsx
+  - components/layout/AppSidebar.tsx
+  - features/lending/labels.ts
+  - features/lending/dates.ts
+  - features/lending/ids.ts
+  - features/lending/errors.ts
+  - features/lending/photo.ts
+  - features/lending/hooks/useSignedInQuery.ts
+  - features/lending/components/
+  - lib/useUpload.ts
+  - next.config.ts
+  - e2e/lending.spec.ts
+---
+
+# Tool-lending board
+
+Neighbors list tools they own; other signed-in neighbors ask to borrow them for a date range; the owner approves, declines, and later marks the loan returned.
+
+## Domain
+
+### Tables (`convex/schema.ts`)
+
+| Table | Fields | Indexes |
+|---|---|---|
+| `tools` | `ownerId` (`users`), `name`, `category`, `condition`, `description`, `imageId?` (`_storage`) | `by_owner`, `by_category` |
+| `loans` | `toolId`, `ownerId` (denormalized from the tool), `borrowerId`, `startDate`, `endDate` (`YYYY-MM-DD`), `status`, `decidedAt?`, `returnedAt?` | `by_tool_and_status`, `by_borrower`, `by_owner` |
+
+Validators exported from `schema.ts` and reused by functions and the UI types:
+
+| Validator | Values |
+|---|---|
+| `toolCategory` | `power_tools`, `hand_tools`, `garden`, `kitchen`, `camping`, `cleaning`, `other` |
+| `toolCondition` | `like_new`, `good`, `fair`, `worn` |
+| `loanStatus` | `pending`, `approved`, `declined`, `returned` |
+
+A `loans` row is a borrow request; it is a loan once approved. `ownerId` is copied onto the loan so `loans.incoming` reads through one index (`by_owner`).
+
+### Status flow
+
+```
+pending ──approve──▶ approved ──markReturned──▶ returned
+   └────decline────▶ declined
+```
+
+Only the tool's owner (`loan.ownerId === caller`) can approve, decline or mark returned. Each action requires the expected current status (`ownedLoan` in `convex/loans.ts`), otherwise `conflict`. Approving one request does not change other pending requests on the same tool.
+
+### Availability (`toolAvailability` in `convex/lib/lending.ts`)
+
+A tool is `on_loan` while any of its loans has status `approved` (one `by_tool_and_status` lookup); otherwise `available`. Dates do not affect availability. `loans.approve` throws `conflict` if the tool is already on loan. Borrowers can still request a tool that is on loan (for later dates).
+
+### Request rules (`loans.request`)
+
+- Caller must be signed in (`upsertCurrentUser` → `unauthorized`).
+- Tool must exist (`not_found`); caller must not own it (`forbidden`).
+- One pending request per borrower per tool (`conflict`). Several borrowers can have pending requests on the same tool.
+- Dates (`validateLoanDates` → `invalid_argument`):
+  - both are real `YYYY-MM-DD` dates (`parseIsoDate` rejects rollovers like `2027-02-30`);
+  - `endDate >= startDate`;
+  - at most `MAX_LOAN_DAYS` (30) days, counting start and end day (`end - start + 1 <= 30`);
+  - `startDate` is no earlier than **yesterday in UTC**, so a borrower whose local date is behind UTC can still ask for "today".
+
+The client mirrors these in `validateLoanRange` (`features/lending/dates.ts`), but with `startDate >= the browser's local today`. The local date is never earlier than yesterday UTC, so anything that passes the client passes the server. `MAX_LOAN_DAYS` and `parseIsoDate` are imported from `convex/lib/lending.ts`, not duplicated.
+
+### Listing rules (`tools.create`)
+
+- Caller must be signed in; the owner is the caller.
+- `name` (1–80 chars) and `description` (1–280 chars) are trimmed, then length-checked (`invalid_argument`).
+- `imageId`, when given, must exist in `_storage` (`invalid_argument`, `image not found`).
+
+`NewListingForm` checks the same limits with a zod schema (`NAME_MAX`, `DESCRIPTION_MAX` are repeated there).
+
+## Public vs signed-in data
+
+| Query | Auth | Returns |
+|---|---|---|
+| `tools.listPublic({ category? })` | none | `PublicTool[]`: `_id`, `name`, `category`, `imageUrl` only. Available tools only, newest first; scans at most 300 tools, returns at most 60 |
+| `tools.list({ category? })` | signed in; `[]` when signed out | `ToolSummary[]`: adds `condition`, `description`, `availability`, `isMine`. All tools, newest first, at most 100 |
+| `tools.get({ toolId })` | signed in; `null` when signed out or missing | `ToolDetail`: adds `ownerName` and `myPendingRequest` |
+| `tools.myListings` | signed in; `[]` otherwise | `MyListing[]`: the caller's tools plus `pendingRequestCount` |
+| `loans.myRequests` | signed in; `[]` otherwise | `MyRequest[]`: caller's requests as borrower, newest first, with tool name/category/photo and `ownerName` |
+| `loans.incoming` | signed in; `[]` otherwise | `IncomingRequest[]`: requests on the caller's tools, newest first, with `borrowerName` |
+
+`listPublic` never returns owner details (no `ownerId`, no owner name), nor condition or description. Public queries can be called directly by any client with the deployment URL, so the return shape is the privacy boundary, not the UI. Who lends what is visible only to signed-in users.
+
+`myRequests` and `incoming` skip loans whose tool was deleted. `userName` returns `'Former neighbor'` for a deleted user.
+
+The interfaces (`PublicTool`, `ToolSummary`, `ToolDetail`, `MyListing`, `MyRequest`, `IncomingRequest`) and types (`ToolCategory`, `ToolCondition`, `LoanStatus`) are exported from `convex/tools.ts` / `convex/loans.ts` and imported by the UI.
+
+## Routes and views
+
+| Route | File | Component (`features/lending/components/`) | Convex functions |
+|---|---|---|---|
+| `/` (public) | `app/page.tsx` | `PublicToolFeed` | `tools.listPublic` |
+| `/tools` | `app/(dashboard)/tools/page.tsx` | `ToolBoard` (in `<Suspense>`) | `tools.list` |
+| `/tools/[toolId]` | `app/(dashboard)/tools/[toolId]/page.tsx` | `ToolDetailView` → `BorrowForm` | `tools.get`, `loans.request` |
+| `/listings` | `app/(dashboard)/listings/page.tsx` | `MyListings` | `tools.myListings` |
+| `/listings/new` | `app/(dashboard)/listings/new/page.tsx` | `NewListingForm` | `tools.create`, `files.generateUploadUrl`, `files.getUrl` (via `useUpload`) |
+| `/requests` | `app/(dashboard)/requests/page.tsx` | `MyRequests` | `loans.myRequests` |
+| `/incoming` | `app/(dashboard)/incoming/page.tsx` | `IncomingRequests` | `loans.incoming`, `loans.approve`, `loans.decline`, `loans.markReturned` |
+
+- Every `(dashboard)` page is a Server Component that calls `currentUser()` and `redirect('/login')` if null, then renders a Client Component that reads Convex.
+- Category filter: `ToolBoard` keeps it in the URL (`?category=`, nuqs `parseAsStringLiteral(CATEGORIES)`; unknown values parse to `null` = all). `PublicToolFeed` keeps it in local `useState`. See [url-state.md](url-state.md).
+- `ToolDetailView` shows `BorrowForm`, or a note when the tool is the caller's own (`isMine`) or the caller already has a pending request (`myPendingRequest`).
+- `ToolCard` links every card to `/tools/<id>`, including on the public feed.
+- `AppSidebar` `navItems`: Board (`/tools`), My listings, My requests, Incoming requests, Dashboard, Settings.
+
+### Invalid tool ids
+
+`/tools/[toolId]` checks `isConvexIdShape(toolId)` (`features/lending/ids.ts`: 31–37 chars of Convex base32) before rendering `ToolDetailView`; a malformed id renders `ToolNotFound` without calling the query. A well-shaped id for another table still fails argument validation; `app/(dashboard)/tools/[toolId]/error.tsx` catches it, logs to the console, and renders `ToolNotFound` with a "Try again" button calling `retry()`.
+
+## Sign-in gate
+
+Signed-out visitors see only `/` and its public feed. Every lending route is in `proxy.ts`'s `createRouteMatcher` (`/tools(.*)`, `/listings(.*)`, `/requests(.*)`, `/incoming(.*)`).
+
+1. A signed-out visitor opens a protected URL, e.g. a public card's `/tools/<id>` or `/tools?category=garden`.
+2. `auth.protect()` (with `signInUrl: '/login'`) redirects to `/login?redirect_url=<that URL>`.
+3. Clerk's `<SignIn>` prefers `redirect_url`, so after sign-in (or sign-up via `/register`) the user lands back on the exact page, query string included.
+4. `fallbackRedirectUrl="/tools"` on `<SignIn>` and `<SignUp>` applies only when there is no `redirect_url` (e.g. the header's plain `/login` link).
+
+The hero's `<SignInButton mode="redirect" forceRedirectUrl="/tools" signUpForceRedirectUrl="/tools">` (`components/home/hero.tsx`) forces the board; without it Clerk would return the visitor to `/`. Signed-in visitors see a "Go to the board" link instead. `e2e/lending.spec.ts` asserts the `redirect_url` for each protected route.
+
+## `useSignedInQuery` (`features/lending/hooks/useSignedInQuery.ts`)
+
+```ts
+const tools = useSignedInQuery(api.tools.list, category ? { category } : {})
+```
+
+`useQuery` that passes `'skip'` while `useConvexAuth().isLoading`, so it returns `undefined` (loading) until Convex auth has settled. Convex renders children before Clerk's token reaches it; a plain `useQuery` on `tools.list` / `tools.get` would first run signed out and flash an empty list or "Tool not found". Used by `ToolBoard`, `ToolDetailView`, `MyListings`, `MyRequests`, `IncomingRequests`. `PublicToolFeed` uses plain `useQuery` because `listPublic` answers the same either way.
+
+## Photos
+
+- Uploaded from `NewListingForm` with `useUpload` (`lib/useUpload.ts`) as soon as a file is chosen; `photoProblem` (`features/lending/photo.ts`) first rejects non-`image/*` files and files over `MAX_PHOTO_BYTES` (5 MB).
+- The resulting `storageId` is sent as `imageId` to `tools.create` only if the upload succeeded and the photo was not removed. Submit is disabled while uploading.
+- Queries resolve `imageUrl` with `ctx.storage.getUrl` (`toolImageUrl`); `null` when there is no photo.
+- `ToolImage` (`features/lending/components/ToolImage.tsx`) renders the photo with `next/image` `fill unoptimized` in a 4:3 frame, or the category's lucide icon (`CATEGORY_ICONS`) when `src` is null.
+
+`unoptimized` makes the browser load the Convex URL directly (`http://127.0.0.1:3210` locally, `https://<name>.convex.cloud` in production). The Next.js image optimizer never fetches user-uploaded files, so `next.config.ts` needs no Convex `remotePatterns` entry and no `dangerouslyAllowLocalIP` for the local deployment.
+
+## Errors
+
+Codes thrown by lending functions as `ConvexError({ code, message })`:
+
+| Code | Thrown by |
+|---|---|
+| `unauthorized` | `tools.create`, `loans.request`/`approve`/`decline`/`markReturned` when signed out (via `upsertCurrentUser`) |
+| `invalid_argument` | `tools.create` (lengths, missing image), `loans.request` (dates) |
+| `not_found` | `loans.request` (tool), owner actions (request) |
+| `forbidden` | `loans.request` on own tool; owner actions by a non-owner |
+| `conflict` | duplicate pending request; owner action on the wrong status; approving a tool already on loan |
+
+Queries do not throw for signed-out callers; they return `[]` or `null`.
+
+UI handling:
+
+- Mutations: `catch (err) { toast.error(errorMessage(err, fallback)) }` (sonner). `errorMessage` (`features/lending/errors.ts`) returns the `ConvexError`'s `data.message` with the first letter capitalized, or the fallback (default `'Something went wrong. Please try again.'`) for any other error, so internal details never reach the screen. Used in `BorrowForm`, `NewListingForm`, `IncomingRequests`.
+- Client-side validation messages render inline (`<p role="alert">` in `BorrowForm` and for photo errors; `<FormMessage>` in `NewListingForm`).
+- Query errors on the tool page: the route's `error.tsx` (see Invalid tool ids).
+
+## Shared helpers (`features/lending/`)
+
+| File | Exports |
+|---|---|
+| `labels.ts` | `CATEGORIES`, `CONDITIONS` (ordered tuples), `CATEGORY_LABELS`, `CATEGORY_ICONS`, `CONDITION_LABELS`, `LOAN_STATUS_LABELS`, `AVAILABILITY_LABELS`, `isToolCategory`, type `Availability` |
+| `dates.ts` | `toIsoDate`, `todayIso` (browser-local), `addDays`, `loanDays`, `validateLoanRange`, `formatDateRange` (UTC formatting), re-exported `MAX_LOAN_DAYS` |
+| `ids.ts` | `isConvexIdShape` |
+| `errors.ts` | `errorMessage` |
+| `photo.ts` | `MAX_PHOTO_BYTES`, `photoProblem` |
+
+## Seeding (dev only)
+
+```bash
+npx convex run seed:seed
+```
+
+`seed` (`convex/seed.ts`) is an `internalMutation`, so clients can't call it; the CLI and dashboard can. It inserts three users (`clerkUserId` `seed_amara`, `seed_ben`, `seed_chen`; no one can sign in as them), twelve tools without photos, one approved loan (Cordless drill, Amara → Ben) and one pending request (Four-person tent, Ben ← Chen). It is idempotent: if the `seed_amara` user exists it returns `{ skipped: true }` and writes nothing.
+
+Run it only against a dev deployment. Never run it with `--prod` or against a production deployment; nothing in the function checks the environment.
+
+## Tests
+
+- `convex/tools.test.ts`, `convex/loans.test.ts`, `convex/seed.test.ts` — `convex-test`
+- `features/lending/*.test.ts` — utilities; `features/lending/hooks/useSignedInQuery.test.ts`
+- `features/lending/components/__tests__/` — component tests with `convex/react` mocked; shared data in `fixtures.ts`
+- `app/(dashboard)/__tests__/tool-error.test.tsx` — the tool page error boundary
+- `e2e/lending.spec.ts` — sign-in redirects with `redirect_url` and the public home page

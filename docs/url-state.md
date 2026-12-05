@@ -1,8 +1,11 @@
 ---
 topic: url-state
-last_verified: 2026-06-27
+last_verified: 2026-12-05
 sources:
   - app/providers.tsx
+  - features/lending/components/ToolBoard.tsx
+  - features/lending/components/PublicToolFeed.tsx
+  - app/(dashboard)/tools/page.tsx
 ---
 
 # URL Search-Param State (nuqs)
@@ -33,6 +36,25 @@ export function PageSizeSelector() {
 ```
 
 The URL becomes `?pageSize=50`; removing the param resets to the default.
+
+## In this project: the board's category filter
+
+`features/lending/components/ToolBoard.tsx` (on `/tools`) keeps the category in `?category=`:
+
+```tsx
+import { parseAsStringLiteral, useQueryState } from 'nuqs'
+import { CATEGORIES } from '../labels'
+
+// Unknown values in the URL parse to null, so they show every category.
+const [category, setCategory] = useQueryState('category', parseAsStringLiteral(CATEGORIES))
+const tools = useSignedInQuery(api.tools.list, category ? { category } : {})
+// "All" calls setCategory(null), which removes the param.
+```
+
+- `parseAsStringLiteral(CATEGORIES)` narrows the value to `ToolCategory | null`, so it can be passed straight to the Convex query's `category` arg.
+- `app/(dashboard)/tools/page.tsx` wraps `<ToolBoard />` in `<Suspense fallback={<ToolGridSkeleton />}>` because it reads search params.
+- The filter survives sign-in: `/tools?category=garden` redirects to `/login?redirect_url=/tools?category=garden` and back (see [auth.md](auth.md#redirect-back-after-sign-in)).
+- `PublicToolFeed` on `/` uses the same `CategoryFilter` with local `useState`, not the URL.
 
 ## Multiple params at once
 

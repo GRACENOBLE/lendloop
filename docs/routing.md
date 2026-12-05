@@ -15,6 +15,14 @@ sources:
   - app/(dashboard)/dashboard/ProfileCard.tsx
   - app/(dashboard)/settings/page.tsx
   - app/(dashboard)/dashboard/profileFromClerkUser.ts
+  - app/(dashboard)/tools/page.tsx
+  - app/(dashboard)/tools/[toolId]/page.tsx
+  - app/(dashboard)/tools/[toolId]/error.tsx
+  - app/(dashboard)/listings/page.tsx
+  - app/(dashboard)/listings/new/page.tsx
+  - app/(dashboard)/requests/page.tsx
+  - app/(dashboard)/incoming/page.tsx
+  - components/layout/AppSidebar.tsx
   - next.config.ts
 ---
 
@@ -61,17 +69,30 @@ app/
   (dashboard)/
     layout.tsx          → shared layout: SidebarProvider + AppSidebar + SidebarInset;
                           reads sidebar_state cookie to set default open state
-    dashboard/page.tsx  → /dashboard (protected; redirects to /login when signed out)
-    settings/page.tsx   → /settings  (protected; redirects to /login when signed out)
+    dashboard/page.tsx        → /dashboard
+    settings/page.tsx         → /settings
+    tools/page.tsx            → /tools              (the lending board; ?category= filter)
+    tools/[toolId]/page.tsx   → /tools/:toolId      (tool detail + borrow form)
+    tools/[toolId]/error.tsx  → error boundary for the tool page
+    listings/page.tsx         → /listings           (the caller's tools)
+    listings/new/page.tsx     → /listings/new       (list a tool)
+    requests/page.tsx         → /requests           (the caller's borrow requests)
+    incoming/page.tsx         → /incoming           (requests on the caller's tools)
 ```
 
-`proxy.ts` protects `/dashboard` and `/settings` with Clerk's `auth.protect()`. Both pages also call `currentUser()` from `@clerk/nextjs/server` and redirect to `/login` when it is null. The sign-in and sign-up routes are optional catch-alls so Clerk can use sub-paths for its steps. See [auth.md](auth.md).
+`app/page.tsx` (`/`) is public: hero plus the public tool feed. Everything under `(dashboard)` is signed-in only. `AppSidebar` links to Board (`/tools`), My listings, My requests, Incoming requests, Dashboard and Settings. The lending routes are described in [lending.md](lending.md#routes-and-views).
+
+### Protection and redirect-back
+
+`proxy.ts` protects `/dashboard(.*)`, `/settings(.*)`, `/tools(.*)`, `/listings(.*)`, `/requests(.*)` and `/incoming(.*)` with Clerk's `auth.protect()`. A signed-out request is redirected to `/login?redirect_url=<requested URL>` (query string included, e.g. `/tools?category=garden`), and Clerk sends the user back there after sign-in or sign-up. Without a `redirect_url`, `<SignIn>` / `<SignUp>` fall back to `/tools` (`fallbackRedirectUrl`).
+
+Every `(dashboard)` page also calls `currentUser()` from `@clerk/nextjs/server` and redirects to `/login` when it is null. The sign-in and sign-up routes are optional catch-alls so Clerk can use sub-paths for its steps. See [auth.md](auth.md).
 
 ## Dynamic segments
 ```
-app/users/[id]/page.tsx   → /users/123
+app/(dashboard)/tools/[toolId]/page.tsx   → /tools/<id>
 ```
-Access via props: `{ params }: { params: Promise<{ id: string }> }` in Next.js 16.
+Access via props: `{ params }: { params: Promise<{ toolId: string }> }` in Next.js 16, then `const { toolId } = await params`. The tool page validates the id's shape with `isConvexIdShape` before passing it to Convex.
 
 ## Default component type
 All route files (`page.tsx`, `layout.tsx`) are **Server Components** by default.
@@ -92,5 +113,7 @@ Three special files handle runtime errors and missing routes at the root segment
 | `app/global-error.tsx` | Uncaught error in the root layout itself | Client Component | Same props as `error.tsx`. Must render its own `<html>` and `<body>` tags because the root layout is unavailable when this boundary fires. |
 
 `error.tsx` and `global-error.tsx` must have `"use client"` at the top — Next.js requires error boundaries to be Client Components. `not-found.tsx` has no such requirement and is a Server Component.
+
+Segment-level boundaries sit next to their page. `app/(dashboard)/tools/[toolId]/error.tsx` receives `{ error, retry }`, logs `error` to the console, and renders `ToolNotFound` with a "Try again" button that calls `retry()` (Next.js 16.3+: re-fetches and re-renders the segment; `reset()` only re-renders).
 
 `error.digest` is an opaque server-generated hash surfaced in both the UI and server logs; display it as a reference string when present so users can report it.

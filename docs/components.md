@@ -3,6 +3,8 @@ topic: components
 last_verified: 2026-12-05
 sources:
   - components/ui/button.tsx
+  - components/ui/select.tsx
+  - components/ui/textarea.tsx
   - components/common/Logo.tsx
   - components/common/container.tsx
   - components/common/h1.tsx
@@ -16,6 +18,9 @@ sources:
   - components/layout/NavAuth.tsx
   - components/layout/AppSidebar.tsx
   - components/data-table/index.ts
+  - features/lending/components/
+  - features/lending/hooks/useSignedInQuery.ts
+  - features/lending/labels.ts
   - lib/utils.ts
 ---
 
@@ -38,21 +43,55 @@ Do not add `"use client"` to layouts, pages, or wrapper components just because 
 ```
 components/
   ui/          — shadcn primitives: avatar, badge, button, card, dialog, dropdown-menu,
-                 form, input, label, separator, sheet, sidebar, skeleton, sonner, tooltip
+                 form, input, label, select, separator, sheet, sidebar, skeleton, sonner,
+                 textarea, tooltip
   common/      — cross-feature reusable UI: Logo, container, h1, h2, h3, loader
-  home/        — home page sections: hero, about (both currently empty <section>s)
+  home/        — home page sections: hero (tagline + Clerk sign-in / "Go to the board"),
+                 about ("How it works": list, request, return)
   layout/      — header.tsx    (Header: Logo + NavAuth; used by app/page.tsx)
                  footer.tsx    (Footer: currently an empty <div>)
                  NavAuth.tsx   (Clerk <Show> sign-in link / <UserButton>, inside <Suspense>)
                  AppSidebar.tsx (sidebar for app/(dashboard)/layout.tsx: navItems + <UserButton showName />)
-                 __tests__/NavAuth.test.tsx
+                 __tests__/NavAuth.test.tsx, __tests__/AppSidebar.test.tsx
   data-table/  — DataTable (TanStack Table v8) + columns; see data-table.md
+features/
+  lending/     — the tool-lending board; see below and lending.md
 lib/
   utils.ts     — cn() utility and other non-React helpers
 types/         — shared TypeScript type definitions
 ```
 
-New primitives (select, tabs, popover, calendar, …) are added with the shadcn CLI, not written by hand.
+New primitives (tabs, popover, calendar, …) are added with the shadcn CLI, not written by hand. `select.tsx` (Radix `Select` from `radix-ui`, `"use client"`; exports `Select`, `SelectTrigger`, `SelectValue`, `SelectContent`, `SelectItem`, `SelectGroup`, `SelectLabel`, `SelectSeparator`, `SelectScrollUpButton`, `SelectScrollDownButton`) and `textarea.tsx` (`Textarea`, a styled `<textarea>`) were added this way for `NewListingForm`.
+
+## `features/<feature>/` — feature folders
+
+Code used by one feature lives in its folder, not in `components/`:
+
+```
+features/lending/
+  components/          — feature UI (named exports)
+    PublicToolFeed.tsx   "use client"  public feed on `/` (tools.listPublic)
+    ToolBoard.tsx        "use client"  board on /tools; ?category= via nuqs
+    ToolDetailView.tsx   "use client"  tool page; renders BorrowForm or a note
+    BorrowForm.tsx       "use client"  date range → loans.request
+    NewListingForm.tsx   "use client"  react-hook-form + zod, photo upload → tools.create
+    MyListings.tsx, MyRequests.tsx, IncomingRequests.tsx   "use client"
+    ToolCard.tsx, ToolGrid.tsx (+ ToolGridSkeleton), ToolImage.tsx, CategoryFilter.tsx,
+    Badges.tsx (AvailabilityBadge, LoanStatusBadge), EmptyState.tsx, PageHeader.tsx
+    (PageContainer, PageHeader), RequestList.tsx (+ RequestListSkeleton), ToolNotFound.tsx
+    __tests__/           component tests + fixtures.ts
+  hooks/
+    useSignedInQuery.ts  useQuery that waits for Convex auth to settle
+  labels.ts            enum orders, display labels, category icons
+  dates.ts, ids.ts, errors.ts, photo.ts   pure helpers, each with a .test.ts
+```
+
+- Only components that use hooks or event handlers have `"use client"`. Presentational pieces (`ToolCard`, `ToolGrid`, `ToolImage`, `CategoryFilter`, `Badges`, `EmptyState`, `PageHeader`, `RequestList`, `ToolNotFound`) have none and render inside whichever boundary uses them.
+- Route files in `app/(dashboard)/` stay Server Components and import from `@/features/lending/components/…`; inside the feature, imports are relative (`../labels`, `./ToolCard`).
+- UI types come from the Convex modules (`import type { ToolSummary } from '@/convex/tools'`), not from duplicated interfaces.
+- Shared primitives still come from `components/ui/` (`Button`, `Badge`, `Skeleton`, `Input`, `Select`, `Textarea`, `Form`).
+
+See [lending.md](lending.md) for what each view does.
 
 `Logo` (`components/common/Logo.tsx`) is a named export: a `next/link` to `/` with an optional `className`.
 
@@ -127,8 +166,8 @@ const Container = ({ children, className }: { children: React.ReactNode; classNa
 
 `Loader` — accepts a required `className` prop and renders a `div` with those classes applied via `cn()`.
 
-## `components/home/` — feature-scoped components
-Components specific to the home feature. Scoped to avoid polluting `common/`.
+## `components/home/` — home page sections
+Components specific to the home page (`hero.tsx`, `about.tsx`). Scoped to avoid polluting `common/`. The home page's tool feed comes from `features/lending/components/PublicToolFeed.tsx`.
 
 ## TypeScript rules
 - No `any`. Use proper interfaces or `unknown`.

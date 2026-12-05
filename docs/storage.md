@@ -5,6 +5,12 @@ sources:
   - convex/files.ts
   - lib/storage.ts
   - lib/useUpload.ts
+  - convex/schema.ts
+  - convex/tools.ts
+  - convex/lib/lending.ts
+  - features/lending/components/NewListingForm.tsx
+  - features/lending/components/ToolImage.tsx
+  - features/lending/photo.ts
 ---
 
 # Storage (Convex file storage)
@@ -59,6 +65,19 @@ function AvatarPicker() {
 | `error` | Error from the last failed upload; cleared when a new upload starts |
 
 The hook must be rendered inside `ConvexClientProvider` (already in `app/providers.tsx`).
+
+## Where uploads are referenced: tool photos
+
+`tools.imageId` (`v.optional(v.id('_storage'))`) holds the `storageId` of a tool's photo.
+
+1. `NewListingForm` checks the file with `photoProblem` (`image/*`, at most 5 MB) and calls `useUpload().upload(file)` as soon as it is chosen; the preview uses `publicUrl`.
+2. On submit it passes `imageId: storageId` to `tools.create`, only when the upload succeeded and the photo wasn't removed.
+3. `tools.create` checks the file exists with `ctx.db.system.get('_storage', imageId)` and throws `ConvexError({ code: 'invalid_argument', message: 'image not found' })` otherwise.
+4. Tool queries return `imageUrl` from `toolImageUrl` (`convex/lib/lending.ts`), which calls `ctx.storage.getUrl(tool.imageId)`; `null` when the tool has no photo.
+
+`ToolImage` renders these URLs with `next/image` `unoptimized`, so the browser loads them straight from Convex and `next.config.ts` needs no `remotePatterns` entry for the Convex host. See [lending.md](lending.md#photos).
+
+Removing a photo in the form, or abandoning the form, leaves the uploaded file in storage; nothing deletes unreferenced files.
 
 ## Tests
 - `convex/files.test.ts` — auth check and URL lookup with `convex-test`

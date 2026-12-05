@@ -11,6 +11,8 @@ sources:
   - app/(dashboard)/settings/page.tsx
   - components/layout/NavAuth.tsx
   - components/layout/AppSidebar.tsx
+  - components/home/hero.tsx
+  - e2e/lending.spec.ts
   - lib/convex/ConvexClientProvider.tsx
   - convex/auth.config.ts
   - server/trpc.ts
@@ -68,7 +70,14 @@ npx convex env set CLERK_JWT_ISSUER_DOMAIN https://<your-app>.clerk.accounts.dev
 ## Route protection (`proxy.ts`)
 
 ```ts
-const isProtectedRoute = createRouteMatcher(['/dashboard(.*)', '/settings(.*)'])
+const isProtectedRoute = createRouteMatcher([
+  '/dashboard(.*)',
+  '/settings(.*)',
+  '/tools(.*)',
+  '/listings(.*)',
+  '/requests(.*)',
+  '/incoming(.*)',
+])
 
 export default clerkMiddleware(
   async (auth, req) => {
@@ -78,7 +87,15 @@ export default clerkMiddleware(
 )
 ```
 
-`auth.protect()` redirects signed-out visitors to `/login`, which returns them to the page they asked for after sign-in. Add new protected sections to `createRouteMatcher`. Pages still check for a user themselves (`if (!user) redirect('/login')`) so they stay safe if the matcher changes.
+Add new protected sections to `createRouteMatcher`. Pages still check for a user themselves (`if (!user) redirect('/login')`) so they stay safe if the matcher changes.
+
+### Redirect back after sign-in
+
+1. `auth.protect()` redirects a signed-out request to `signInUrl` with the requested URL attached: `/login?redirect_url=<path and query>`.
+2. Clerk's `<SignIn>` (and `<SignUp>`, if the user switches to `/register`) prefers `redirect_url`, so the user lands back on the exact page, e.g. `/tools/<id>` or `/tools?category=garden`.
+3. `fallbackRedirectUrl="/tools"` applies only when there is no `redirect_url`, such as the header's plain `/login` link.
+
+`e2e/lending.spec.ts` asserts the `redirect_url` for `/tools/<id>`, `/tools?category=garden`, `/listings`, `/listings/new`, `/requests` and `/incoming`.
 
 ## Sign-in and sign-up pages
 
@@ -86,8 +103,8 @@ Clerk's prebuilt components on optional catch-all routes, so Clerk can use sub-p
 
 | Route | File | Component |
 |---|---|---|
-| `/login` | `app/(auth)/login/[[...login]]/page.tsx` | `<SignIn path="/login" signUpUrl="/register" fallbackRedirectUrl="/dashboard" />` |
-| `/register` | `app/(auth)/register/[[...register]]/page.tsx` | `<SignUp path="/register" signInUrl="/login" fallbackRedirectUrl="/dashboard" />` |
+| `/login` | `app/(auth)/login/[[...login]]/page.tsx` | `<SignIn path="/login" signUpUrl="/register" fallbackRedirectUrl="/tools" />` |
+| `/register` | `app/(auth)/register/[[...register]]/page.tsx` | `<SignUp path="/register" signInUrl="/login" fallbackRedirectUrl="/tools" />` |
 
 Which methods appear (email, Google, …) is configured in the Clerk Dashboard, not in code.
 
@@ -95,6 +112,7 @@ Which methods appear (email, Google, …) is configured in the Clerk Dashboard, 
 
 - `components/layout/NavAuth.tsx` (header): `<Show when="signed-out">` shows a Sign in link; `<Show when="signed-in">` shows `<UserButton />`. It renders on the server, so it is wrapped in `<Suspense>`.
 - `components/layout/AppSidebar.tsx`: `<UserButton showName />` in the sidebar footer. Sign-out and profile management live in its menu.
+- `components/home/hero.tsx` (home page, inside `<Suspense>`): signed out, `<SignInButton mode="redirect" forceRedirectUrl="/tools" signUpForceRedirectUrl="/tools">`; signed in, a "Go to the board" link to `/tools`. The force props send the user to the board; without them Clerk would return them to `/`.
 
 ## Reading the user on the server
 
@@ -126,4 +144,4 @@ export async function createTRPCContext({ req }: { req: NextRequest }) {
 - Components: mock `@clerk/nextjs` (`Show`, `UserButton`, `useAuth`) — see `components/layout/__tests__/NavAuth.test.tsx`.
 - tRPC: mock `@clerk/nextjs/server`'s `auth` to resolve `{ userId }` — see `server/routers/__tests__/auth.test.ts`.
 - Convex functions: `t.withIdentity({ subject: 'user_123', ... })` simulates a verified Clerk token.
-- E2E (`e2e/auth.spec.ts`) checks the redirects and that the Clerk pages render. Full sign-in flows need `@clerk/testing` and a Clerk test user.
+- E2E (`e2e/auth.spec.ts`, `e2e/lending.spec.ts`) checks the redirects (including `redirect_url`) and that the Clerk pages render. Full sign-in flows need `@clerk/testing` and a Clerk test user.
