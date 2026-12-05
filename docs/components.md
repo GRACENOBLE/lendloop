@@ -14,6 +14,7 @@ sources:
   - components/common/h3.tsx
   - components/common/loader.tsx
   - components/home/hero.tsx
+  - components/home/hero-bloom.tsx
   - components/home/quick-links.tsx
   - components/home/how-it-works.tsx
   - components/layout/header.tsx
@@ -213,7 +214,7 @@ const Container = ({ children, className }: { children: React.ReactNode; classNa
 `Loader` — accepts a required `className` prop and renders a `div` with those classes applied via `cn()`.
 
 ## `components/home/` — home page sections
-Components specific to the home page (`hero.tsx`, `quick-links.tsx`, `how-it-works.tsx`). Scoped to avoid polluting `common/`. The home page's tool feed comes from `features/lending/components/PublicToolFeed.tsx`.
+Components specific to the home page (`hero.tsx`, `hero-bloom.tsx`, `quick-links.tsx`, `how-it-works.tsx`). Scoped to avoid polluting `common/`. `hero-bloom.tsx` is the hero's decorative bloom: an inline SVG fan of silk-ribbon petals (one crescent path, each tip curling back like a loop) rising from the bottom center, `aria-hidden` and `pointer-events-none`. The hero is `relative isolate overflow-hidden` so the bloom is clipped to its rounded corners, and its content sits above it with `relative`. Its colors are fixed blues and violets, not theme tokens. The home page's tool feed comes from `features/lending/components/PublicToolFeed.tsx`.
 
 ## TypeScript rules
 - No `any`. Use proper interfaces or `unknown`.
