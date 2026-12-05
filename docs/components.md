@@ -64,7 +64,8 @@ components/
                  AppSidebar.tsx ("use client" sidebar for app/(dashboard)/layout.tsx, after Gigz's: variant="inset",
                    collapsible="icon" (folds to an icon rail with tooltips, mark only), grouped navItems with the
                    current page lit, <UserButton showName /> whose name hides on the rail)
-                 SmoothScroll.tsx (root Lenis instance, mounted in app/providers.tsx; see styling.md)
+                 SmoothScroll.tsx (root Lenis instance, mounted in app/providers.tsx, and AppScroll, the
+                   signed-in card's own instance, used by app/(dashboard)/layout.tsx; see styling.md)
                  __tests__/NavAuth.test.tsx, __tests__/AppSidebar.test.tsx
   data-table/  — DataTable (TanStack Table v8) + columns; see data-table.md
 features/

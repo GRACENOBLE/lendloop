@@ -72,8 +72,8 @@ app/
                           Inset, after Gigz: a grey frame (bg-muted) pinned to the
                           screen (h-svh), the sidebar folding to an icon rail
                           (collapsible="icon"), and the page a white rounded card
-                          whose content scrolls inside it ([data-app-scroll],
-                          data-lenis-prevent). Top bar: SidebarTrigger,
+                          whose content scrolls inside it: AppScroll, its own
+                          Lenis instance ([data-app-scroll]). Top bar: SidebarTrigger,
                           HeaderToolSearch, "List a tool".
     dashboard/page.tsx        → /dashboard
     settings/page.tsx         → /settings
