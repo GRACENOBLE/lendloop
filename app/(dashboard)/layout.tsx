@@ -35,7 +35,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
           <Suspense fallback={<div className="h-9 w-full rounded-lg bg-muted" />}>
             <HeaderToolSearch />
           </Suspense>
-          <Button asChild size="sm" className="justify-self-end">
+          {/* Pinned to the last column: on pages where the search renders nothing, it
+              would otherwise move up into the middle one. */}
+          <Button asChild size="sm" className="col-start-3 justify-self-end">
             <Link href="/listings/new">List a tool</Link>
           </Button>
         </header>
