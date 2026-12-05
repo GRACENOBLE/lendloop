@@ -5,7 +5,8 @@ sources:
   - components/ui/button.tsx
   - components/ui/select.tsx
   - components/ui/textarea.tsx
-  - components/common/Grainient.tsx
+  - components/common/GlyphField.tsx
+  - lib/glyphField.ts
   - components/common/Icon.tsx
   - components/common/Logo.tsx
   - components.json
@@ -54,7 +55,7 @@ components/
   ui/          — shadcn primitives: avatar, badge, button, card, dialog, dropdown-menu,
                  form, input, label, select, separator, sheet, sidebar, skeleton, sonner,
                  textarea, tooltip
-  common/      — cross-feature reusable UI: Grainient, Icon, Logo, container, h1, h2, h3, loader
+  common/      — cross-feature reusable UI: GlyphField, Icon, Logo, container, h1, h2, h3, loader
   home/        — home page sections: hero (dark band: tagline, ToolSearch, "Go to the board"
                  when signed in), quick-links (How it works button, Lend a tool, My requests),
                  how-it-works (HowItWorks: dialog with the list, request, return steps,
@@ -231,10 +232,10 @@ const Container = ({ children, className }: { children: React.ReactNode; classNa
 
 `Loader` — accepts a required `className` prop and renders a `div` with those classes applied via `cn()`.
 
-`Grainient` (default export, client) — an animated, grainy gradient from React Bits (`npx shadcn@latest add https://reactbits.dev/r/Grainient-TS-TW.json`, the TypeScript + Tailwind variant), drawn with WebGL2 on a canvas that fills its parent. Props set the palette (`colors`, up to 8), `type` (`linear`/`radial`), `angle`, `speed`, `flow`, `grainAmount` and more; it follows the pointer (`interactive`) and swirls on click (`clickSwirl`). It pauses off screen and in hidden tabs, holds still under `prefers-reduced-motion`, and stays an empty box without WebGL2. It differs from upstream in one place: the latest props are copied into its settings ref in an effect, not during render (the `react-hooks/refs` lint rule). Tests stub `HTMLCanvasElement.getContext`, since jsdom has no WebGL; components that use it mock the module.
+`GlyphField` (default export, client) — a grid of small glyphs (`·`, `+`, `×`) on a canvas that fills its positioned parent (`absolute inset-0`, `pointer-events-none`, `aria-hidden`). The pattern comes from `lib/glyphField.ts` (pure, unit tested): two octaves of value noise drift over the grid, so clusters grow, fade and wander (about a quarter of the cells lit, brighter toward their cores), lit cells reshuffle between `+` and `×` a couple of times a second, and the mouse lifts the field in a patch around it (10 cells across its radius, eased in and out). Cells are `0.75rem`, so the grid follows the wide-screen scale. Each glyph is drawn once as a shape (strokes, not a font's thin `×`) and stamped per cell. It reads the pointer from the window, ignores touch, pauses off screen and in hidden tabs, holds a still frame under `prefers-reduced-motion` (the patch still follows the pointer), and stays an empty canvas without a 2D context. Prop: `color` (any CSS color; each level draws it at its own opacity). Tests give it a fake 2D context, since jsdom can't draw; components that use it mock the module.
 
 ## `components/home/` — home page sections
-Components specific to the home page (`hero.tsx`, `quick-links.tsx`, `how-it-works.tsx`). Scoped to avoid polluting `common/`. The hero's background is `Grainient` in an `aria-hidden` `absolute inset-0` wrapper (`data-slot="hero-background"`); the hero is `relative isolate overflow-hidden` so it is clipped to the rounded corners, and the content sits above it with `relative`. Its palette is fixed hex colors, not theme tokens: mostly the header's `#171717`, deepening to indigo only toward the bottom edge, so the band stays predominantly dark; at `angle={180}` puts the dark end at the top, so the header and hero read as one block; `clickSwirl` is off so clicking the search doesn't swirl it. The home page's tool feed comes from `features/lending/components/PublicToolFeed.tsx`.
+Components specific to the home page (`hero.tsx`, `quick-links.tsx`, `how-it-works.tsx`). Scoped to avoid polluting `common/`. The hero's background is `GlyphField` in an `aria-hidden` `absolute inset-0` wrapper (`data-slot="hero-background"`), drawing green glyphs (`#34d399`, a fixed color: the theme is all neutrals) on the band's own `bg-primary`, the header's color too, so the header and hero still read as one block. The hero is `relative isolate overflow-hidden` so it is clipped to the rounded corners, and the content sits above it with `relative`. The home page's tool feed comes from `features/lending/components/PublicToolFeed.tsx`.
 
 ## TypeScript rules
 - No `any`. Use proper interfaces or `unknown`.
