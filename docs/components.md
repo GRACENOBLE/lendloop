@@ -101,7 +101,7 @@ features/lending/
     MyListings.tsx, MyRequests.tsx, IncomingRequests.tsx, MyBookmarks.tsx   "use client"
     ToolCard.tsx, ToolGrid.tsx (+ ToolGridSkeleton; `dense`), ToolImage.tsx, CategoryNav.tsx,
     Badges.tsx (AvailabilityBadge, LoanStatusBadge), EmptyState.tsx, PageHeader.tsx
-    (PageContainer, PageHeader), RequestList.tsx (+ RequestListSkeleton), ToolNotFound.tsx
+    (PageContainer; signed-in pages show no visible title, just an sr-only h1), RequestList.tsx (+ RequestListSkeleton), ToolNotFound.tsx
     __tests__/           component tests + fixtures.ts
   hooks/
     useSignedInQuery.ts  useQuery that waits for Convex auth to settle
@@ -111,7 +111,7 @@ features/lending/
   dates.ts, ids.ts, errors.ts, photo.ts, bookmarks.ts   pure helpers, each with a .test.ts
 ```
 
-- Only components that use hooks or event handlers have `"use client"`. Presentational pieces (`ToolCard`, `ToolGrid`, `ToolImage`, `CategoryNav`, `Badges`, `EmptyState`, `PageHeader`, `RequestList`, `ToolNotFound`) have none and render inside whichever boundary uses them.
+- Only components that use hooks or event handlers have `"use client"`. Presentational pieces (`ToolCard`, `ToolGrid`, `ToolImage`, `CategoryNav`, `Badges`, `EmptyState`, `PageContainer`, `RequestList`, `ToolNotFound`) have none and render inside whichever boundary uses them.
 - Route files in `app/(dashboard)/` stay Server Components and import from `@/features/lending/components/…`; inside the feature, imports are relative (`../labels`, `./ToolCard`).
 - UI types come from the Convex modules (`import type { ToolSummary } from '@/convex/tools'`), not from duplicated interfaces.
 - Shared primitives still come from `components/ui/` (`Button`, `Badge`, `Skeleton`, `Input`, `Select`, `Textarea`, `Form`).
