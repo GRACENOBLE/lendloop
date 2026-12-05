@@ -27,6 +27,9 @@ export const loanStatus = v.union(
   v.literal('returned'),
 )
 
+// What a user may do. A missing role means 'user'; only `users.setRole` (internal) grants 'admin'.
+export const role = v.union(v.literal('admin'), v.literal('user'))
+
 export default defineSchema({
   users: defineTable({
     // Clerk user id (the JWT `sub` claim, e.g. user_2abc…)
@@ -34,7 +37,12 @@ export default defineSchema({
     name: v.string(),
     email: v.optional(v.string()),
     photoUrl: v.optional(v.string()),
-  }).index('by_clerk_user_id', ['clerkUserId']),
+    role: v.optional(role),
+    // Set by an admin (`users.setTrustedLender`); shown as a "Trusted Lender" badge.
+    trustedLender: v.optional(v.boolean()),
+  })
+    .index('by_clerk_user_id', ['clerkUserId'])
+    .index('by_email', ['email']),
 
   fcmTokens: defineTable({
     userId: v.id('users'),
