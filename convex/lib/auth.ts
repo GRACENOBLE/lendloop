@@ -9,13 +9,13 @@ export async function requireIdentity(ctx: QueryCtx | MutationCtx): Promise<User
   return identity
 }
 
-/** Looks up the caller's `users` row by Firebase UID; null if they have not been stored yet. */
+/** Looks up the caller's `users` row by Clerk user id; null if they have not been stored yet. */
 export async function getCurrentUser(ctx: QueryCtx | MutationCtx) {
   const identity = await ctx.auth.getUserIdentity()
   if (!identity) return null
   return ctx.db
     .query('users')
-    .withIndex('by_firebase_uid', (q) => q.eq('firebaseUid', identity.subject))
+    .withIndex('by_clerk_user_id', (q) => q.eq('clerkUserId', identity.subject))
     .unique()
 }
 
@@ -23,7 +23,7 @@ export async function getCurrentUser(ctx: QueryCtx | MutationCtx) {
 export async function upsertCurrentUser(ctx: MutationCtx, name?: string) {
   const identity = await requireIdentity(ctx)
   const fields = {
-    firebaseUid: identity.subject,
+    clerkUserId: identity.subject,
     email: identity.email,
     photoUrl: identity.pictureUrl,
   }

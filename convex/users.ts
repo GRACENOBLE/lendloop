@@ -28,7 +28,7 @@ export const me = query({
   },
 })
 
-/** Creates or refreshes the caller's user row from their Firebase claims. Call after sign-in. */
+/** Creates or refreshes the caller's user row from their Clerk token claims. Call after sign-in. */
 export const store = mutation({
   args: {},
   handler: async (ctx) => upsertCurrentUser(ctx),
@@ -43,7 +43,7 @@ export const updateMe = mutation({
   },
 })
 
-/** Deletes the caller's user row and their push tokens. The Firebase account itself is untouched. */
+/** Deletes the caller's user row and their push tokens. The Clerk account itself is untouched. */
 export const deleteMe = mutation({
   args: {},
   handler: async (ctx) => {

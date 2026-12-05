@@ -5,12 +5,12 @@ export const platform = v.union(v.literal('android'), v.literal('ios'), v.litera
 
 export default defineSchema({
   users: defineTable({
-    // Firebase UID (the JWT `sub` claim)
-    firebaseUid: v.string(),
+    // Clerk user id (the JWT `sub` claim, e.g. user_2abc…)
+    clerkUserId: v.string(),
     name: v.string(),
     email: v.optional(v.string()),
     photoUrl: v.optional(v.string()),
-  }).index('by_firebase_uid', ['firebaseUid']),
+  }).index('by_clerk_user_id', ['clerkUserId']),
 
   fcmTokens: defineTable({
     userId: v.id('users'),

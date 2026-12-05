@@ -10,7 +10,7 @@ describe('files', () => {
     const t = convexTest(schema, modules)
     await expect(t.mutation(api.files.generateUploadUrl, {})).rejects.toThrow()
     const url = await t
-      .withIdentity({ subject: 'alice', issuer: 'https://securetoken.google.com/test-project' })
+      .withIdentity({ subject: 'alice', issuer: 'https://test.clerk.accounts.dev' })
       .mutation(api.files.generateUploadUrl, {})
     expect(typeof url).toBe('string')
   })

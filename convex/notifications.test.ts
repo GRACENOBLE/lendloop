@@ -7,7 +7,7 @@ import { modules } from './test.setup'
 
 const identity = (subject: string) => ({
   subject,
-  issuer: 'https://securetoken.google.com/test-project',
+  issuer: 'https://test.clerk.accounts.dev',
   name: subject,
 })
 
@@ -41,7 +41,7 @@ describe('notifications.registerFcmToken', () => {
     await t.withIdentity(identity('bob')).mutation(api.notifications.registerFcmToken, { token: 'shared', platform: 'web' })
     const owner = await t.run(async (ctx) => {
       const token = await ctx.db.query('fcmTokens').unique()
-      return (await ctx.db.get(token!.userId))?.firebaseUid
+      return (await ctx.db.get(token!.userId))?.clerkUserId
     })
     expect(owner).toBe('bob')
   })

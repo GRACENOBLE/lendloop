@@ -6,8 +6,8 @@ import schema from './schema'
 import { modules } from './test.setup'
 
 const alice = {
-  subject: 'firebase-uid-alice',
-  issuer: 'https://securetoken.google.com/test-project',
+  subject: 'user_alice',
+  issuer: 'https://test.clerk.accounts.dev',
   email: 'alice@example.com',
   name: 'Alice',
   pictureUrl: 'https://example.com/alice.png',
@@ -22,7 +22,7 @@ describe('users', () => {
   it('me falls back to token claims before the user is stored', async () => {
     const t = convexTest(schema, modules)
     expect(await t.withIdentity(alice).query(api.users.me, {})).toEqual({
-      uid: 'firebase-uid-alice',
+      uid: 'user_alice',
       email: 'alice@example.com',
       displayName: 'Alice',
       photoUrl: 'https://example.com/alice.png',
@@ -40,7 +40,7 @@ describe('users', () => {
     expect(again).toEqual(id)
     const users = await t.run((ctx) => ctx.db.query('users').collect())
     expect(users).toHaveLength(1)
-    expect(users[0]).toMatchObject({ firebaseUid: 'firebase-uid-alice', name: 'Alice', email: 'new@example.com' })
+    expect(users[0]).toMatchObject({ clerkUserId: 'user_alice', name: 'Alice', email: 'new@example.com' })
   })
 
   it('store rejects unauthenticated callers', async () => {
@@ -66,7 +66,7 @@ describe('users', () => {
   it('deleteMe removes the user and their push tokens only', async () => {
     const t = convexTest(schema, modules)
     const asAlice = t.withIdentity(alice)
-    const asBob = t.withIdentity({ ...alice, subject: 'firebase-uid-bob' })
+    const asBob = t.withIdentity({ ...alice, subject: 'user_bob' })
     await asAlice.mutation(api.notifications.registerFcmToken, { token: 'alice-token', platform: 'web' })
     await asBob.mutation(api.notifications.registerFcmToken, { token: 'bob-token', platform: 'web' })
 
@@ -76,7 +76,7 @@ describe('users', () => {
       users: await ctx.db.query('users').collect(),
       tokens: await ctx.db.query('fcmTokens').collect(),
     }))
-    expect(users.map((u) => u.firebaseUid)).toEqual(['firebase-uid-bob'])
+    expect(users.map((u) => u.clerkUserId)).toEqual(['user_bob'])
     expect(tokens.map((t) => t.token)).toEqual(['bob-token'])
   })
 })
