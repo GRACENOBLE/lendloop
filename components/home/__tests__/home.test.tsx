@@ -3,15 +3,10 @@ import { render, screen } from '@testing-library/react'
 import { withNuqsTestingAdapter } from 'nuqs/adapters/testing'
 
 const signedIn = vi.hoisted(() => ({ value: false }))
-const signInButtonProps = vi.hoisted(() => ({ value: {} as Record<string, unknown> }))
 
 vi.mock('@clerk/nextjs', () => ({
   Show: ({ when, children }: { when: 'signed-in' | 'signed-out'; children: React.ReactNode }) =>
     (when === 'signed-in') === signedIn.value ? <>{children}</> : null,
-  SignInButton: ({ children, ...props }: { children: React.ReactNode }) => {
-    signInButtonProps.value = props
-    return <div data-testid="sign-in-button">{children}</div>
-  },
 }))
 
 import Hero from '../hero'
@@ -22,7 +17,6 @@ const renderHero = () => render(<Hero />, { wrapper: withNuqsTestingAdapter() })
 
 beforeEach(() => {
   signedIn.value = false
-  signInButtonProps.value = {}
 })
 
 describe('Hero', () => {
@@ -40,11 +34,9 @@ describe('Hero', () => {
     expect(screen.getByRole('searchbox', { name: /search tools/i })).toBeInTheDocument()
   })
 
-  it('offers Clerk sign-in when signed out, landing on the board', () => {
+  it('has no sign-in button under the search when signed out (the header has one)', () => {
     renderHero()
-    const button = screen.getByRole('button', { name: /sign in to lend or borrow/i })
-    expect(screen.getByTestId('sign-in-button')).toContainElement(button)
-    expect(signInButtonProps.value).toMatchObject({ forceRedirectUrl: '/tools', signUpForceRedirectUrl: '/tools' })
+    expect(screen.queryByRole('button', { name: /sign in/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /go to the board/i })).not.toBeInTheDocument()
   })
 
@@ -52,7 +44,6 @@ describe('Hero', () => {
     signedIn.value = true
     renderHero()
     expect(screen.getByRole('link', { name: /go to the board/i })).toHaveAttribute('href', '/tools')
-    expect(screen.queryByTestId('sign-in-button')).not.toBeInTheDocument()
   })
 })
 

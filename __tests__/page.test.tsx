@@ -6,7 +6,6 @@ import Home from '../app/page'
 vi.mock('@clerk/nextjs', () => ({
   Show: ({ when, children }: { when: string; children: React.ReactNode }) =>
     when === 'signed-out' ? <>{children}</> : null,
-  SignInButton: ({ children }: { children: React.ReactNode }) => <>{children}</>,
   UserButton: () => null,
 }))
 

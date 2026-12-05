@@ -37,10 +37,10 @@ test.describe('lending pages require sign-in', () => {
 })
 
 test.describe('public home page', () => {
-  test('shows the tagline and a sign-in button to signed-out visitors', async ({ page }) => {
+  test('shows the tagline, search and a header sign-in link to signed-out visitors', async ({ page }) => {
     await page.goto('/')
     await expect(page.getByRole('heading', { level: 1 })).toHaveText("Borrow what you need. Lend what you don't.")
-    await expect(page.getByRole('button', { name: /sign in to lend or borrow/i })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible()
     await expect(page.getByRole('searchbox', { name: /search tools/i })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Available now' })).toBeVisible()
   })
