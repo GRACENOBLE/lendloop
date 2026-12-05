@@ -9,7 +9,7 @@ const links: { href: string; label: string; icon: IconData }[] = [
 ]
 
 const chip =
-  'inline-flex items-center gap-2 rounded-lg border bg-card px-3 py-2 text-sm font-medium transition-colors outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50'
+  'inline-flex items-center gap-2 rounded-lg bg-muted px-3 py-2 text-sm font-medium transition-colors outline-none hover:bg-foreground/8 focus-visible:ring-3 focus-visible:ring-ring/50'
 
 /**
  * Shortcuts above the public feed: "How it works" opens a dialog; the lending pages ask
