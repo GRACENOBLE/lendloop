@@ -1,24 +1,35 @@
 import { cookies } from 'next/headers'
 import Link from 'next/link'
+import { AppSidebar } from '@/components/layout/AppSidebar'
 import { Button } from '@/components/ui/button'
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar'
-import { AppSidebar } from '@/components/layout/AppSidebar'
 
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const cookieStore = await cookies()
   const sidebarOpen = cookieStore.get('sidebar_state')?.value !== 'false'
 
   return (
-    <SidebarProvider defaultOpen={sidebarOpen} className="flex flex-1">
+    // Inset layout, after Gigz: a grey frame holds the transparent sidebar, and from md
+    // up the page is a white, rounded card inset from the edges (on phones it is
+    // full-bleed). The frame is pinned to the screen and the card's content scrolls
+    // inside it, under the header.
+    <SidebarProvider defaultOpen={sidebarOpen} className="flex h-svh overflow-hidden has-data-[variant=inset]:bg-muted">
       <AppSidebar />
-      <SidebarInset className="flex flex-col">
-        <header className="flex h-12 shrink-0 items-center justify-between border-b px-4">
-          <SidebarTrigger />
+      {/* Collapsed, the inset variant adds a left margin that widens the grey strip past
+          the icon rail and pushes the icons off center; drop it so the strip is the rail. */}
+      <SidebarInset className="flex min-h-0 min-w-0 flex-col overflow-hidden bg-background md:peer-data-[variant=inset]:rounded-2xl md:peer-data-[variant=inset]:shadow-none md:peer-data-[variant=inset]:peer-data-[state=collapsed]:ml-0">
+        <header className="flex h-14 shrink-0 items-center justify-between gap-3 bg-background px-4 md:rounded-t-2xl">
+          {/* Folds the sidebar to its icon rail on desktop, opens it as a sheet on phones. */}
+          <SidebarTrigger className="-ml-1" />
           <Button asChild size="sm">
             <Link href="/listings/new">List a tool</Link>
           </Button>
         </header>
-        <div className="flex flex-1 flex-col">{children}</div>
+        {/* The scrolling content: a plain overflow box. data-lenis-prevent hands the wheel
+            to it, since Lenis smooths only the document (the public pages). */}
+        <div data-app-scroll="" data-lenis-prevent="" className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
+          {children}
+        </div>
       </SidebarInset>
     </SidebarProvider>
   )
