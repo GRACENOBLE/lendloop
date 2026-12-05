@@ -14,6 +14,10 @@ vi.mock('convex/react', async () => {
   }
 })
 
+vi.mock('../BookmarkButton', () => ({
+  BookmarkButton: ({ toolName }: { toolName: string }) => <button type="button">Bookmark {toolName}</button>,
+}))
+
 import { ToolBoard } from '../ToolBoard'
 
 beforeEach(() => mocks.query.mockReset())
@@ -30,6 +34,13 @@ describe('ToolBoard', () => {
     render(<ToolBoard />, { wrapper: withNuqsTestingAdapter() })
     const drillCard = screen.getByRole('link', { name: /cordless drill/i })
     expect(within(drillCard).getByText('Power tools')).toBeInTheDocument()
+  })
+
+  it("puts a bookmark button on other people's tools, not on mine", () => {
+    mocks.query.mockReturnValue([drillSummary, rakeSummary])
+    render(<ToolBoard />, { wrapper: withNuqsTestingAdapter() })
+    expect(screen.getByRole('button', { name: 'Bookmark Cordless drill' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Bookmark Leaf rake' })).not.toBeInTheDocument()
   })
 
   it('shows availability and marks my own tools', () => {

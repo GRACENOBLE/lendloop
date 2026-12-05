@@ -14,6 +14,10 @@ vi.mock('convex/react', async () => {
   }
 })
 
+vi.mock('../BookmarkButton', () => ({
+  BookmarkButton: ({ toolName }: { toolName: string }) => <button type="button">Bookmark {toolName}</button>,
+}))
+
 import { PublicToolFeed } from '../PublicToolFeed'
 
 const counts = {
@@ -73,6 +77,13 @@ describe('PublicToolFeed', () => {
     // No photo: a category placeholder instead of an <img>
     expect(within(rakeLink).queryByRole('img', { name: 'Leaf rake' })).not.toBeInTheDocument()
     expect(within(rakeLink).getByTestId('tool-image-placeholder')).toBeInTheDocument()
+  })
+
+  it('puts a bookmark button on every card', () => {
+    serve([drill, rake])
+    setup()
+    expect(screen.getByRole('button', { name: 'Bookmark Cordless drill' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Bookmark Leaf rake' })).toBeInTheDocument()
   })
 
   it('never shows owner details or availability', () => {

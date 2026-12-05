@@ -9,6 +9,7 @@ import { useToolFilters } from '../hooks/useToolFilters'
 import { CATEGORY_LABELS } from '../labels'
 import { CategoryNav } from './CategoryNav'
 import { EmptyState } from './EmptyState'
+import { BookmarkButton } from './BookmarkButton'
 import { ToolCard } from './ToolCard'
 import { ToolGrid, ToolGridSkeleton } from './ToolGrid'
 
@@ -70,7 +71,12 @@ export function PublicToolFeed({ intro }: PublicToolFeedProps) {
           ) : (
             <ToolGrid dense>
               {tools.map((tool) => (
-                <ToolCard key={tool._id} tool={tool} showCategory={false} />
+                <ToolCard
+                  key={tool._id}
+                  tool={tool}
+                  showCategory={false}
+                  action={<BookmarkButton toolId={tool._id} toolName={tool.name} />}
+                />
               ))}
             </ToolGrid>
           )}

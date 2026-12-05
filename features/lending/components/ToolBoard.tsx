@@ -9,6 +9,7 @@ import { useToolFilters } from '../hooks/useToolFilters'
 import { CATEGORY_LABELS } from '../labels'
 import { CategoryNav } from './CategoryNav'
 import { EmptyState } from './EmptyState'
+import { BookmarkButton } from './BookmarkButton'
 import { ToolCard } from './ToolCard'
 import { ToolGrid, ToolGridSkeleton } from './ToolGrid'
 import { ToolSearch } from './ToolSearch'
@@ -57,7 +58,13 @@ export function ToolBoard() {
         ) : (
           <ToolGrid>
             {tools.map((tool) => (
-              <ToolCard key={tool._id} tool={tool} availability={tool.availability} isMine={tool.isMine} />
+              <ToolCard
+                key={tool._id}
+                tool={tool}
+                availability={tool.availability}
+                isMine={tool.isMine}
+                action={tool.isMine ? undefined : <BookmarkButton toolId={tool._id} toolName={tool.name} />}
+              />
             ))}
           </ToolGrid>
         )}

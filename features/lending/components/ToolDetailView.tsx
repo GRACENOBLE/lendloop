@@ -5,19 +5,26 @@ import Link from 'next/link'
 import { Icon, type IconData } from '@/components/common/Icon'
 import { Skeleton } from '@/components/ui/skeleton'
 import { api } from '@/convex/_generated/api'
+import { useBookmarkAfterSignIn } from '../hooks/useBookmarkAfterSignIn'
 import { useSignedInQuery } from '../hooks/useSignedInQuery'
 import type { Id } from '@/convex/_generated/dataModel'
 import type { ToolDetail } from '@/convex/tools'
 import { formatDateRange } from '../dates'
 import { CATEGORY_LABELS, CONDITION_LABELS } from '../labels'
 import { AvailabilityBadge } from './Badges'
+import { BookmarkButton } from './BookmarkButton'
 import { BorrowForm } from './BorrowForm'
 import { ToolImage } from './ToolImage'
 import { ToolNotFound } from './ToolNotFound'
 
-/** One tool, with the borrow form, the caller's pending request, or an owner note. */
+/**
+ * One tool, with the borrow form, the caller's pending request, or an owner note, and a
+ * bookmark button on other people's tools. `?bookmark=1` bookmarks it after sign-in.
+ */
 export function ToolDetailView({ toolId }: { toolId: Id<'tools'> }) {
   const tool = useSignedInQuery(api.tools.get, { toolId })
+  // Not for your own listing: there is nothing to bookmark, and no button to show for it.
+  useBookmarkAfterSignIn(toolId, tool && !tool.isMine ? tool.name : undefined)
 
   if (tool === undefined) return <ToolDetailSkeleton />
   if (tool === null) return <ToolNotFound />
@@ -26,13 +33,18 @@ export function ToolDetailView({ toolId }: { toolId: Id<'tools'> }) {
     <div className="space-y-8">
       <BackToBoard />
       <div className="grid gap-8 lg:grid-cols-2 lg:gap-12">
-        <ToolImage
-          src={tool.imageUrl}
-          category={tool.category}
-          alt={tool.name}
-          className="rounded-2xl border"
-          iconClassName="size-16"
-        />
+        <div className="relative self-start">
+          <ToolImage
+            src={tool.imageUrl}
+            category={tool.category}
+            alt={tool.name}
+            className="rounded-2xl border"
+            iconClassName="size-16"
+          />
+          {!tool.isMine && (
+            <BookmarkButton toolId={tool._id} toolName={tool.name} className="absolute top-3 right-3 size-10" />
+          )}
+        </div>
         <div className="space-y-6">
           <div className="space-y-3">
             <AvailabilityBadge availability={tool.availability} />
