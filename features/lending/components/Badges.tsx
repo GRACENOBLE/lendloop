@@ -7,14 +7,15 @@ export function AvailabilityBadge({ availability, className }: { availability: A
   const available = availability === 'available'
   return (
     // Text a touch smaller than the badge's text-xs, with no extra line height, so it
-    // centers in the 20px pill; the dot doesn't shrink, so it stays round.
+    // centers in the 20px pill; the dot doesn't shrink, so it stays round. It is green
+    // (the theme's success color) when the tool is available, grey when it's on loan.
     <Badge
       variant={available ? 'outline' : 'secondary'}
       className={cn('gap-1.5 text-[0.6875rem] leading-none', className)}
     >
       <span
         aria-hidden
-        className={cn('size-1.5 shrink-0 rounded-full', available ? 'bg-primary' : 'bg-muted-foreground/50')}
+        className={cn('size-1.5 shrink-0 rounded-full', available ? 'bg-success' : 'bg-muted-foreground/50')}
       />
       {AVAILABILITY_LABELS[availability]}
     </Badge>

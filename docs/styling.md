@@ -46,6 +46,7 @@ All design tokens are declared in `@theme inline` in `globals.css`. They map Tai
 - `--color-muted`, `--color-muted-foreground`
 - `--color-accent`, `--color-accent-foreground`
 - `--color-destructive`
+- `--color-success` (green, for good states such as a tool's "Available" dot: emerald-500, emerald-400 in `.dark`)
 - `--color-border`, `--color-input`, `--color-ring`
 - `--color-chart-1` through `--color-chart-5`
 - `--color-sidebar`, `--color-sidebar-foreground`, `--color-sidebar-primary`, `--color-sidebar-primary-foreground`, `--color-sidebar-accent`, `--color-sidebar-accent-foreground`, `--color-sidebar-border`, `--color-sidebar-ring`
