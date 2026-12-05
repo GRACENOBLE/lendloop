@@ -1,6 +1,6 @@
 ---
 topic: auth
-last_verified: 2026-12-05
+last_verified: 2026-12-06
 sources:
   - proxy.ts
   - app/layout.tsx
@@ -10,7 +10,7 @@ sources:
   - app/(dashboard)/dashboard/profileFromClerkUser.ts
   - app/(dashboard)/settings/page.tsx
   - components/layout/NavAuth.tsx
-  - components/layout/AppSidebar.tsx
+  - components/layout/SidebarUser.tsx
   - components/home/hero.tsx
   - e2e/lending.spec.ts
   - lib/convex/ConvexClientProvider.tsx
@@ -113,7 +113,7 @@ Which methods appear (email, Google, …) is configured in the Clerk Dashboard, 
 ## Signed-in UI
 
 - `components/layout/NavAuth.tsx` (header): `<Show when="signed-out">` shows a Sign in link; `<Show when="signed-in">` shows `<UserButton />`. It renders on the server, so it is wrapped in `<Suspense>`.
-- `components/layout/AppSidebar.tsx`: `<UserButton showName />` in the sidebar footer; on the collapsed icon rail its name hides (`appearance.elements.userButtonOuterIdentifier`), leaving the avatar. Sign-out and profile management live in its menu.
+- `components/layout/SidebarUser.tsx` (the sidebar footer, in `AppSidebar.tsx`): the signed-in user as a row styled like the nav items, a `SidebarMenuButton` with a 20px avatar (`useUser()`'s `imageUrl`, initials as the fallback) and the name (the email when there is none). It opens a dropdown with the name and email, **Manage account** (`useClerk().openUserProfile()`: Clerk's profile modal) and **Sign out** (`useClerk().signOut({ redirectUrl: '/' })`). On the icon rail only the avatar shows. It renders nothing until Clerk has a signed-in user.
 - `components/home/hero.tsx` (home page, inside `<Suspense>`): signed in, a "Go to the board" link to `/tools`; signed out, nothing (visitors sign in from the header's `NavAuth` link to `/login`, which falls back to `/tools`).
 
 ## Reading the user on the server
@@ -143,7 +143,7 @@ export async function createTRPCContext({ req }: { req: NextRequest }) {
 
 ## Testing
 
-- Components: mock `@clerk/nextjs` (`Show`, `UserButton`, `useAuth`) — see `components/layout/__tests__/NavAuth.test.tsx`.
+- Components: mock `@clerk/nextjs` (`Show`, `UserButton`, `useAuth`, `useUser`, `useClerk`) — see `components/layout/__tests__/NavAuth.test.tsx` and `SidebarUser.test.tsx`.
 - tRPC: mock `@clerk/nextjs/server`'s `auth` to resolve `{ userId }` — see `server/routers/__tests__/auth.test.ts`.
 - Convex functions: `t.withIdentity({ subject: 'user_123', ... })` simulates a verified Clerk token.
 - E2E (`e2e/auth.spec.ts`, `e2e/lending.spec.ts`) checks the redirects (including `redirect_url`) and that the Clerk pages render. Full sign-in flows need `@clerk/testing` and a Clerk test user.

@@ -1,6 +1,6 @@
 ---
 topic: components
-last_verified: 2026-12-05
+last_verified: 2026-12-06
 sources:
   - components/ui/button.tsx
   - components/ui/select.tsx
@@ -21,6 +21,7 @@ sources:
   - components/layout/footer.tsx
   - components/layout/NavAuth.tsx
   - components/layout/AppSidebar.tsx
+  - components/layout/SidebarUser.tsx
   - features/lending/components/HeaderToolSearch.tsx
   - hooks/use-mobile.ts
   - components/layout/SmoothScroll.tsx
@@ -63,10 +64,13 @@ components/
                  NavAuth.tsx   (Clerk <Show> sign-in link / <UserButton>, inside <Suspense>)
                  AppSidebar.tsx ("use client" sidebar for app/(dashboard)/layout.tsx, after Gigz's: variant="inset",
                    collapsible="icon" (folds to an icon rail with tooltips, mark only), grouped navItems with the
-                   current page lit, <UserButton showName /> whose name hides on the rail)
+                   current page lit, SidebarUser in the footer)
+                 SidebarUser.tsx ("use client" footer row styled like the nav items: 20px avatar + name in a
+                   SidebarMenuButton, opening a dropdown with name/email, Manage account (Clerk's profile
+                   modal) and Sign out; avatar only on the rail)
                  SmoothScroll.tsx (root Lenis instance, mounted in app/providers.tsx, and AppScroll, the
                    signed-in card's own instance, used by app/(dashboard)/layout.tsx; see styling.md)
-                 __tests__/NavAuth.test.tsx, __tests__/AppSidebar.test.tsx
+                 __tests__/NavAuth.test.tsx, __tests__/AppSidebar.test.tsx, __tests__/SidebarUser.test.tsx
   data-table/  — DataTable (TanStack Table v8) + columns; see data-table.md
 features/
   lending/     — the tool-lending board; see below and lending.md
