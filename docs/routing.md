@@ -43,8 +43,8 @@ App Router only. No Pages Router. Never create files in a `pages/` directory.
 
 ## Root layout (`app/layout.tsx`)
 - Must export `metadata` and a default `RootLayout` component.
-- Sets up fonts (Manrope + Geist Mono via `next/font/google`), global CSS, `<html>` and `<body>`.
-- Font CSS variables: `--font-sans` (Manrope), `--font-geist-mono` (Geist Mono) — used in `globals.css` via `@theme inline`.
+- Sets up fonts (Google Sans + Geist Mono via `next/font/google`), global CSS, `<html>` and `<body>`.
+- Font CSS variables: `--font-sans` (Google Sans), `--font-geist-mono` (Geist Mono) — used in `globals.css` via `@theme inline`.
 - `<html>` carries font variable classes and `h-full antialiased`; `<body>` has `min-h-full flex flex-col`.
 - Children are wrapped in a `<Providers>` component.
 
