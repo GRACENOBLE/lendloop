@@ -1,99 +1,65 @@
-import { describe, it, expect } from 'vitest'
+import { beforeEach, describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { ProfileCard } from '../dashboard/ProfileCard'
+import { LiveProfileCard } from '../dashboard/LiveProfileCard'
 
 /**
- * Dashboard page tests.
- *
- * DashboardPage is an async Server Component — Vitest (jsdom) cannot render async
- * Server Components directly. We therefore test:
- *   1. ProfileCard — the pure display component (rendered in unit tests here)
- *   2. fetchUserProfile — the data-fetching utility (tested in lib/user-profile.test.ts)
- *
- * Full page integration (auth guard + fetch + render) is covered by Playwright E2E
- * when that layer is set up.
+ * DashboardPage is an async Server Component, which Vitest (jsdom) cannot render.
+ * We test its pieces: ProfileCard (display) and LiveProfileCard (Convex profile with
+ * session fallback). The full page is covered by Playwright E2E.
  */
+
+const useQuery = vi.hoisted(() => vi.fn())
+vi.mock('convex/react', () => ({ useQuery }))
+
+const alice = { uid: 'uid-abc', email: 'alice@example.com', displayName: 'Alice Example' }
 
 describe('ProfileCard', () => {
   it('renders the display name prominently', () => {
-    render(
-      <ProfileCard
-        profile={{
-          uid: 'uid-abc',
-          email: 'alice@example.com',
-          displayName: 'Alice Example',
-        }}
-      />,
-    )
+    render(<ProfileCard profile={alice} />)
     expect(screen.getByText('Alice Example')).toBeInTheDocument()
   })
 
   it('renders the email', () => {
-    render(
-      <ProfileCard
-        profile={{
-          uid: 'uid-abc',
-          email: 'alice@example.com',
-          displayName: 'Alice Example',
-        }}
-      />,
-    )
+    render(<ProfileCard profile={alice} />)
     expect(screen.getByText('alice@example.com')).toBeInTheDocument()
   })
 
   it('renders the uid in a smaller style', () => {
-    render(
-      <ProfileCard
-        profile={{
-          uid: 'uid-abc',
-          email: 'alice@example.com',
-          displayName: 'Alice Example',
-        }}
-      />,
-    )
+    render(<ProfileCard profile={alice} />)
     const uidEl = screen.getByText('uid-abc')
     expect(uidEl).toBeInTheDocument()
-    // uid element carries the muted monospace classes
     expect(uidEl.className).toContain('mono')
+  })
+
+  it('omits the email line when there is no email', () => {
+    const { container } = render(<ProfileCard profile={{ ...alice, email: null }} />)
+    expect(container.querySelectorAll('p')).toHaveLength(2)
   })
 })
 
-/**
- * Fallback behaviour tests — simulate what DashboardPage does when fetchUserProfile
- * throws by rendering ProfileCard with session-derived data.
- *
- * The fallback path in the page constructs a UserProfile from session.user fields
- * and passes it to ProfileCard regardless of whether the backend fetch succeeded.
- */
-describe('ProfileCard fallback (session data)', () => {
-  it('renders session display name when used as fallback', () => {
-    render(
-      <ProfileCard
-        profile={{
-          uid: 'session-uid',
-          email: 'bob@example.com',
-          displayName: 'Bob From Session',
-        }}
-      />,
-    )
+describe('LiveProfileCard', () => {
+  const sessionProfile = { uid: 'session-uid', email: 'bob@example.com', displayName: 'Bob From Session' }
+
+  beforeEach(() => useQuery.mockReset())
+
+  it('shows session data while the Convex profile loads', () => {
+    useQuery.mockReturnValue(undefined)
+    render(<LiveProfileCard fallback={sessionProfile} />)
     expect(screen.getByText('Bob From Session')).toBeInTheDocument()
-    expect(screen.getByText('bob@example.com')).toBeInTheDocument()
     expect(screen.getByText('session-uid')).toBeInTheDocument()
   })
 
-  it('handles missing displayName gracefully by showing email in both slots', () => {
-    render(
-      <ProfileCard
-        profile={{
-          uid: 'session-uid-2',
-          email: 'carol@example.com',
-          displayName: 'carol@example.com', // page uses email as fallback for displayName
-        }}
-      />,
-    )
-    // When displayName falls back to email, the email text appears in both the
-    // displayName and email slots — getAllByText handles the multiple-match case.
-    const matches = screen.getAllByText('carol@example.com')
-    expect(matches.length).toBeGreaterThanOrEqual(1)
+  it('shows session data when Convex has no identity for the user', () => {
+    useQuery.mockReturnValue(null)
+    render(<LiveProfileCard fallback={sessionProfile} />)
+    expect(screen.getByText('Bob From Session')).toBeInTheDocument()
+  })
+
+  it('shows the Convex profile once loaded', () => {
+    useQuery.mockReturnValue({ ...sessionProfile, displayName: 'Bob Updated', photoUrl: null })
+    render(<LiveProfileCard fallback={sessionProfile} />)
+    expect(screen.getByText('Bob Updated')).toBeInTheDocument()
+    expect(screen.queryByText('Bob From Session')).not.toBeInTheDocument()
   })
 })

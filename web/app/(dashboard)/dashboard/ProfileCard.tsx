@@ -1,7 +1,9 @@
-import type { UserProfile } from '@/lib/user-profile'
+import type { UserProfile } from '@/convex/users'
+
+export type ProfileCardData = Pick<UserProfile, 'uid' | 'email' | 'displayName'>
 
 interface ProfileCardProps {
-  profile: UserProfile
+  profile: ProfileCardData
 }
 
 export function ProfileCard({ profile }: ProfileCardProps) {
@@ -9,7 +11,7 @@ export function ProfileCard({ profile }: ProfileCardProps) {
     <div className="rounded-lg border bg-card p-6 shadow-sm">
       <div className="space-y-1">
         <p className="text-2xl font-bold text-foreground">{profile.displayName}</p>
-        <p className="text-base text-muted-foreground">{profile.email}</p>
+        {profile.email && <p className="text-base text-muted-foreground">{profile.email}</p>}
         <p className="font-mono text-xs text-muted-foreground/70">{profile.uid}</p>
       </div>
     </div>
