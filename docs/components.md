@@ -134,7 +134,7 @@ features/lending/
     AutomationNote.tsx   "use client"  one line under a request: the loan's lastAutomation from the viewer's side
                                        (describeAutomation); see automation.md
     ToolCard.tsx, ToolGrid.tsx (+ ToolGridSkeleton; `dense`, `action`), ToolImage.tsx, CategoryNav.tsx,
-    Badges.tsx (AvailabilityBadge, AvailabilityLabel, LoanStatusBadge, TrustedLenderBadge), EmptyState.tsx, PageHeader.tsx
+    Badges.tsx (AvailabilityBadge, AvailabilityLabel, LoanStatusBadge: pending and returned are white pills with no outline, for the muted request rows; TrustedLenderBadge), EmptyState.tsx, PageHeader.tsx
     (PageContainer; signed-in pages show no visible title, just an sr-only h1), RequestList.tsx (+ RequestListSkeleton; each row its own muted panel, no outline or dividers), ToolNotFound.tsx
     __tests__/           component tests + fixtures.ts
   hooks/

@@ -54,8 +54,22 @@ const STATUS_VARIANTS = {
   returned: 'secondary',
 } as const satisfies Record<LoanStatus, 'outline' | 'default' | 'destructive' | 'secondary'>
 
+/**
+ * The request rows are muted panels (RequestList), where an outline pill would be the only
+ * outline and a secondary one the same grey as the row: pending and returned are white
+ * pills instead, returned with muted text since that loan is over.
+ */
+const STATUS_CLASSES: Partial<Record<LoanStatus, string>> = {
+  pending: 'border-transparent bg-background text-foreground',
+  returned: 'border-transparent bg-background text-muted-foreground',
+}
+
 export function LoanStatusBadge({ status }: { status: LoanStatus }) {
-  return <Badge variant={STATUS_VARIANTS[status]}>{LOAN_STATUS_LABELS[status]}</Badge>
+  return (
+    <Badge variant={STATUS_VARIANTS[status]} className={STATUS_CLASSES[status]}>
+      {LOAN_STATUS_LABELS[status]}
+    </Badge>
+  )
 }
 
 /** An admin vouched for this lender (`ownerTrusted`); shown beside their name. */
