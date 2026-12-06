@@ -172,11 +172,12 @@ function Note({
   )
 }
 
+/** Phones only: from md up the sidebar, with Board in it, is always on screen. */
 function BackToBoard() {
   return (
     <Link
       href="/tools"
-      className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+      className="inline-flex items-center gap-1.5 md:hidden text-sm text-muted-foreground transition-colors hover:text-foreground"
     >
       <Icon icon={ArrowLeft02Icon} className="size-4" />
       Board
@@ -187,7 +188,7 @@ function BackToBoard() {
 function ToolDetailSkeleton() {
   return (
     <div data-testid="tool-detail-skeleton" aria-busy="true" className="space-y-8">
-      <Skeleton className="h-4 w-16" />
+      <Skeleton className="h-4 w-16 md:hidden" />
       <div className="grid gap-8 lg:grid-cols-2 lg:gap-12">
         <div className="space-y-4">
           <Skeleton className="aspect-[4/3] rounded-2xl" />

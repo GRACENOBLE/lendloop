@@ -104,6 +104,14 @@ describe('ToolDetailView', () => {
     expect(screen.getByText('Available')).toBeInTheDocument()
   })
 
+  it('links back to the board on phones only: from md up the sidebar always shows Board', () => {
+    mocks.query.mockReturnValue(drillDetail)
+    renderView()
+    const back = screen.getByRole('link', { name: 'Board' })
+    expect(back).toHaveAttribute('href', '/tools')
+    expect(back).toHaveClass('md:hidden')
+  })
+
   it('puts the name, the lender and the description under the photo, not beside it, to save height', () => {
     mocks.query.mockReturnValue(drillDetail)
     renderView()
