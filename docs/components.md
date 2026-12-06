@@ -22,6 +22,8 @@ sources:
   - components/home/how-it-works.tsx
   - components/layout/header.tsx
   - components/layout/HeaderBar.tsx
+  - components/layout/HeaderSearch.tsx
+  - lib/useScrolledPast.ts
   - lib/useScrolled.ts
   - components/layout/footer.tsx
   - components/layout/NavAuth.tsx
@@ -72,7 +74,13 @@ components/
                  quick-links (How it works button, Lend a tool, My requests),
                  how-it-works (HowItWorks: dialog with the list, request, return steps,
                  opened by the element passed as children)
-  layout/      — header.tsx    (Header: Logo + NavAuth inside HeaderBar; used by app/page.tsx)
+  layout/      — header.tsx    (Header: Logo, HeaderSearch and NavAuth inside HeaderBar, a grid of three
+                                columns from md (1fr / minmax(0,32rem) / 1fr) so the search is in the true
+                                middle; used by app/page.tsx)
+                 HeaderSearch.tsx ("use client": ToolSearchCombobox surface="white", shown once the hero's
+                                search ([data-slot="hero-search"]) has scrolled up behind the 4rem header
+                                (lib/useScrolledPast.ts, an IntersectionObserver); until then opacity-0,
+                                inert and aria-hidden; fades in and out; from md up only)
                  HeaderBar.tsx ("use client": the sticky <header>, pt-2, around a rounded-xl panel (like the
                                 tool cards) inside the page's Container, so it is as wide as the content:
                                 bg-transparent at the top of the page, so the hero's glyphs show behind it,

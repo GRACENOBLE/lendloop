@@ -35,6 +35,8 @@ interface ToolSearchComboboxProps {
   onSearch?: (value: string) => void
   /** `lg`: the home hero's big white box, with a Search button. */
   size?: 'default' | 'lg'
+  /** The default box's fill: muted on a white bar (the dashboard's), white on a muted one. */
+  surface?: 'muted' | 'white'
   placeholder?: string
   className?: string
 }
@@ -51,6 +53,7 @@ interface ToolSearchComboboxProps {
 export function ToolSearchCombobox({
   onSearch,
   size = 'default',
+  surface = 'muted',
   placeholder = 'Search tools',
   className,
 }: ToolSearchComboboxProps) {
@@ -146,7 +149,10 @@ export function ToolSearchCombobox({
             size === 'lg'
               ? // The hero's box: white with a soft shadow on the muted panel, the text a size up.
                 'h-13 w-full rounded-xl border-0 bg-background pr-1.5 shadow-sm dark:bg-background [&_input]:text-base md:[&_input]:text-base'
-              : 'h-9 w-full border-0 bg-muted dark:bg-muted'
+              : cn(
+                  'h-9 w-full border-0',
+                  surface === 'white' ? 'bg-background dark:bg-background' : 'bg-muted dark:bg-muted',
+                )
           }
         >
           <InputGroupAddon className={size === 'lg' ? 'pl-3.5' : undefined}>

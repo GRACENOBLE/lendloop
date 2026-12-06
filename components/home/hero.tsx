@@ -37,13 +37,13 @@ const Hero = () => {
         {/* The dashboard's search, as the big box: it suggests available tools as you type,
             each opening its page after sign-in, and Search filters the feed below (?q=). It
             reads the URL, which needs a Suspense boundary. */}
-        <Suspense fallback={<div className="mt-10 h-13 w-full max-w-2xl rounded-xl bg-background sm:mt-12" />}>
-          <ToolSearchCombobox
-            size="lg"
-            placeholder="What do you need to borrow?"
-            className="mt-10 max-w-2xl sm:mt-12"
-          />
-        </Suspense>
+        {/* data-slot="hero-search": the home header shows its own search once this one has
+            scrolled up behind it (HeaderSearch). */}
+        <div data-slot="hero-search" className="mt-10 w-full max-w-2xl sm:mt-12">
+          <Suspense fallback={<div className="h-13 w-full rounded-xl bg-background" />}>
+            <ToolSearchCombobox size="lg" placeholder="What do you need to borrow?" />
+          </Suspense>
+        </div>
       </Container>
     </section>
   )

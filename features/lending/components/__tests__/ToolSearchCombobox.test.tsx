@@ -74,6 +74,18 @@ describe('ToolSearchCombobox', () => {
     expect(lastArgs('tools:suggest')).toEqual({ search: 'r', categories: ['garden'] })
   })
 
+  it('is muted by default, for a white top bar; white on a muted one (surface="white")', () => {
+    const { box } = setup()
+    expect(box.closest('[data-slot="input-group"]')).toHaveClass('bg-muted')
+  })
+
+  it('can be white, to show on a muted bar', () => {
+    render(<ToolSearchCombobox surface="white" />, { wrapper: withNuqsTestingAdapter() })
+    const group = screen.getByRole('combobox', { name: /search tools/i }).closest('[data-slot="input-group"]')
+    expect(group).toHaveClass('bg-background')
+    expect(group).not.toHaveClass('bg-muted')
+  })
+
   it('keeps what was typed when the list closes, from a click outside or Escape', async () => {
     const { user, box } = setup()
     await user.type(box, 'dr')

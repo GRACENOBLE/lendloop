@@ -45,6 +45,8 @@ describe('Hero', () => {
   it("searches with the dashboard's combobox, as the big box, suggesting tools as you type", () => {
     renderHero()
     expect(screen.getByRole('search')).toHaveAttribute('data-size', 'lg')
+    // The home header shows its own search once this one scrolls away (HeaderSearch).
+    expect(screen.getByRole('search').closest('[data-slot="hero-search"]')).toBeInTheDocument()
     expect(screen.getByRole('combobox', { name: /search tools/i })).toHaveAttribute(
       'placeholder',
       'What do you need to borrow?',
