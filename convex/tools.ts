@@ -53,6 +53,8 @@ const PUBLIC_SCAN_LIMIT = 300
 const COUNT_SCAN_LIMIT = 500
 const SEARCH_MAX = 100
 const SUGGEST_LIMIT = 6
+// suggestPublic skips tools on loan, so it reads a few more matches to fill its six.
+const PUBLIC_SUGGEST_SCAN_LIMIT = 30
 
 const NAME_MAX = 80
 const DESCRIPTION_MAX = 280
@@ -203,6 +205,25 @@ export const suggest = query({
         imageUrl: await toolImageUrl(ctx, tool),
       })),
     )
+  },
+})
+
+/**
+ * Suggestions for the signed-out home page's search, as the name is typed: like `suggest`,
+ * but no auth, and only available tools, as the public feed (`listPublic`) shows. Picking
+ * one opens the tool's page, which asks a signed-out visitor to sign in first (proxy.ts).
+ */
+export const suggestPublic = query({
+  args: { search: v.string(), categories: v.optional(v.array(toolCategory)) },
+  handler: async (ctx, { search, categories }): Promise<PublicTool[]> => {
+    if (!search.trim()) return []
+    const result: PublicTool[] = []
+    for (const tool of await findTools(ctx, { search, categories }, PUBLIC_SUGGEST_SCAN_LIMIT)) {
+      if (result.length >= SUGGEST_LIMIT) break
+      if ((await toolAvailability(ctx, tool._id)) !== 'available') continue
+      result.push({ _id: tool._id, name: tool.name, category: tool.category, imageUrl: await toolImageUrl(ctx, tool) })
+    }
+    return result
   },
 })
 

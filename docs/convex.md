@@ -137,7 +137,7 @@ Change the schema by editing `schema.ts`. `convex dev` applies it on push and re
 | `files` | `generateUploadUrl` | mutation | required |
 | `files` | `getUrl({ storageId })` | query | none |
 | `files` | `sweepOrphanUploads({ cursor? })` | internal mutation | not callable from clients; run by `crons.ts` every 6 h and by itself through the scheduler. Deletes uploads older than 24 h that no tool uses; returns the count deleted in this batch (see [Scheduled jobs](#scheduled-jobs-convexcronsts)) |
-| `tools` | `listPublic({ categories?, search? })`, `publicCategoryCounts` | query | none (no owner details; counts only) |
+| `tools` | `listPublic({ categories?, search? })`, `suggestPublic({ search, categories? })`, `publicCategoryCounts` | query | none (no owner details; available tools only; counts only) |
 | `tools` | `list({ categories?, search? })`, `suggest({ search, categories? })`, `get({ toolId })`, `myListings` | query | optional (`[]` / `null` when signed out). `get` also returns `ownerTrusted`, `canEdit` (`canEditTool`) and `canRemove` (`canRemoveTool`); both flags are `false` for a caller with no `users` row |
 | `tools` | `create({ name, category, condition, description, imageId? })` | mutation | required. `imageId` must exist and not be used by any other listing (`requireImage`) |
 | `tools` | `update({ toolId, name, category, condition, description, imageId? })` | mutation | required; owner only (`canEditTool`), admins included. `imageId`: omitted keeps the photo, `null` removes it, an id replaces it; a replaced or removed photo is deleted from storage once no other listing uses it (`releaseImage`). A new id goes through `requireImage`; passing the tool's current id is not a change and is not checked |
