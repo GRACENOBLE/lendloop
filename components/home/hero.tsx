@@ -8,10 +8,10 @@ const Hero = () => {
     // -mt-14 pulls the band up under the sticky header (h-14), which is see-through at the
     // top of the page, so the glyph pattern runs behind the logo and buttons too.
     <section className="relative isolate -mt-14 overflow-hidden rounded-b-[2rem] bg-primary text-primary-foreground">
-      {/* A changing pattern of green glyphs behind the content, with a patch that follows
+      {/* A changing pattern of blaze orange glyphs behind the content, with a patch that follows
           the mouse. */}
       <div data-slot="hero-background" aria-hidden="true" className="absolute inset-0">
-        <GlyphField color="#34d399" />
+        <GlyphField color="#ff6700" />
       </div>
       {/* The band starts at the top of the page, under the header, so the top padding
           includes the header's height (h-14, 3.5rem) and matches the bottom padding: the

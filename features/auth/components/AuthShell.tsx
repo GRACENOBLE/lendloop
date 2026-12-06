@@ -10,9 +10,9 @@ export function AuthShell({ children }: { children: ReactNode }) {
   return (
     <div className="grid min-h-svh flex-1 lg:grid-cols-2">
       <aside className="relative isolate hidden overflow-hidden bg-primary text-primary-foreground lg:flex lg:flex-col lg:justify-between lg:p-12 xl:p-16">
-        {/* The hero's drifting green glyphs, on the same dark surface. */}
+        {/* The hero's drifting blaze orange glyphs, on the same dark surface. */}
         <div data-slot="auth-background" aria-hidden="true" className="absolute inset-0">
-          <GlyphField color="#34d399" />
+          <GlyphField color="#ff6700" />
         </div>
         {/* Fades the glyphs out behind the tagline so it stays readable. */}
         <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-linear-to-t from-primary via-primary/80 to-transparent" />

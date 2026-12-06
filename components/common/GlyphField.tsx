@@ -37,7 +37,7 @@ const FADE = 0.08
  * visitors who prefer reduced motion it holds one still frame and moves the patch
  * only when the pointer moves. Without a 2D context it stays an empty canvas.
  */
-export default function GlyphField({ color = '#34d399', className }: GlyphFieldProps) {
+export default function GlyphField({ color = '#ff6700', className }: GlyphFieldProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => {
