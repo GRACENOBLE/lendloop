@@ -2,10 +2,20 @@ import { ConvexError, v, type Infer } from 'convex/values'
 import type { Doc, Id } from './_generated/dataModel'
 import { mutation, query, type MutationCtx } from './_generated/server'
 import { getCurrentUser, upsertCurrentUser } from './lib/auth'
+import { latestAutomation, scheduleLoanEvent } from './lib/automation'
 import { isTrustedLender, toolAvailability, toolImageUrl, userName, validateLoanDates } from './lib/lending'
-import { loanStatus, type toolCategory } from './schema'
+import { loanStatus, type automationKind, type automationStatus, type toolCategory } from './schema'
 
 export type LoanStatus = Infer<typeof loanStatus>
+
+/** The newest thing an n8n automation did for a loan, as the request lists show it. */
+export interface LoanAutomation {
+  kind: Infer<typeof automationKind>
+  status: Infer<typeof automationStatus>
+  at: number
+  /** Who the notification or reminder was for. */
+  recipient: 'owner' | 'borrower'
+}
 
 /** A request the caller made, as a borrower. */
 export interface MyRequest {
@@ -20,6 +30,7 @@ export interface MyRequest {
   ownerName: string
   /** An admin marked the owner a Trusted Lender. */
   ownerTrusted: boolean
+  lastAutomation: LoanAutomation | null
 }
 
 /** A request on one of the caller's tools, as the owner. */
@@ -31,6 +42,7 @@ export interface IncomingRequest {
   toolId: Id<'tools'>
   toolName: string
   borrowerName: string
+  lastAutomation: LoanAutomation | null
 }
 
 function fail(code: 'not_found' | 'forbidden' | 'conflict', message: string): never {
@@ -55,7 +67,7 @@ export const request = mutation({
       fail('conflict', 'you already have a pending request for this tool')
     }
 
-    return ctx.db.insert('loans', {
+    const loanId = await ctx.db.insert('loans', {
       toolId,
       ownerId: tool.ownerId,
       borrowerId,
@@ -63,6 +75,9 @@ export const request = mutation({
       endDate,
       status: 'pending',
     })
+    const loan = await ctx.db.get('loans', loanId)
+    if (loan) await scheduleLoanEvent(ctx, loan, 'pending', tool.name)
+    return loanId
   },
 })
 
@@ -83,6 +98,12 @@ async function ownedLoan(
   return loan
 }
 
+/** Tells the loan's other side about its new status, through n8n. */
+async function announce(ctx: MutationCtx, loan: Doc<'loans'>, status: LoanStatus): Promise<void> {
+  const tool = await ctx.db.get('tools', loan.toolId)
+  await scheduleLoanEvent(ctx, loan, status, tool?.name ?? 'a tool')
+}
+
 /** Owner approves a pending request; the tool is then on loan. */
 export const approve = mutation({
   args: { loanId: v.id('loans') },
@@ -92,6 +113,7 @@ export const approve = mutation({
       fail('conflict', 'this tool is already on loan')
     }
     await ctx.db.patch('loans', loanId, { status: 'approved', decidedAt: Date.now() })
+    await announce(ctx, loan, 'approved')
     return null
   },
 })
@@ -100,8 +122,9 @@ export const approve = mutation({
 export const decline = mutation({
   args: { loanId: v.id('loans') },
   handler: async (ctx, { loanId }): Promise<null> => {
-    await ownedLoan(ctx, loanId, 'pending')
+    const loan = await ownedLoan(ctx, loanId, 'pending')
     await ctx.db.patch('loans', loanId, { status: 'declined', decidedAt: Date.now() })
+    await announce(ctx, loan, 'declined')
     return null
   },
 })
@@ -110,8 +133,9 @@ export const decline = mutation({
 export const markReturned = mutation({
   args: { loanId: v.id('loans') },
   handler: async (ctx, { loanId }): Promise<null> => {
-    await ownedLoan(ctx, loanId, 'approved')
+    const loan = await ownedLoan(ctx, loanId, 'approved')
     await ctx.db.patch('loans', loanId, { status: 'returned', returnedAt: Date.now() })
+    await announce(ctx, loan, 'returned')
     return null
   },
 })
@@ -142,6 +166,7 @@ export const myRequests = query({
           imageUrl: await toolImageUrl(ctx, tool),
           ownerName: await userName(ctx, loan.ownerId),
           ownerTrusted: await isTrustedLender(ctx, loan.ownerId),
+          lastAutomation: await latestAutomation(ctx, loan._id),
         }
       }),
     )
@@ -172,6 +197,7 @@ export const incoming = query({
           toolId: tool._id,
           toolName: tool.name,
           borrowerName: await userName(ctx, loan.borrowerId),
+          lastAutomation: await latestAutomation(ctx, loan._id),
         }
       }),
     )
