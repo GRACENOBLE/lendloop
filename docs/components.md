@@ -106,14 +106,16 @@ features/lending/
     ToolSearch.tsx       "use client"  the home page's search box; writes ?q= on submit, or calls onSearch
     ToolSearchCombobox.tsx "use client" top bar search: shadcn Combobox suggesting tools (tools.suggest) as you type
     ToolDetailView.tsx   "use client"  tool page; renders BorrowForm or a note, BookmarkButton, and edit/remove
-                                       actions from tools.get's canEdit / canRemove (never roles)
+                                       actions from tools.get's canEdit / canRemove (never roles); skeleton,
+                                       not ToolNotFound, while its own removal is in flight
     BookmarkButton.tsx   "use client"  bookmark toggle; signed out → sign in, then bookmark
     BorrowForm.tsx       "use client"  date range → loans.request
     ListingForm.tsx      "use client"  shared create/edit form (+ ListingFormSkeleton): react-hook-form + zod,
                                        photo uploaded on selection; onSubmit(values, photo: PhotoChange)
     NewListingForm.tsx   "use client"  ListingForm → tools.create
     EditListing.tsx      "use client"  tools.get → ListingForm prefilled → tools.update; owner-only notice when !canEdit
-    RemoveListingButton.tsx "use client" confirm dialog → tools.remove; renders nothing without canRemove
+    RemoveListingButton.tsx "use client" confirm dialog → tools.remove; renders nothing without canRemove;
+                                       optional onRemoveStart / onRemoveFailed callbacks
     MyListings.tsx, MyRequests.tsx, IncomingRequests.tsx, MyBookmarks.tsx   "use client"
     ToolCard.tsx, ToolGrid.tsx (+ ToolGridSkeleton; `dense`), ToolImage.tsx, CategoryNav.tsx,
     Badges.tsx (AvailabilityBadge, LoanStatusBadge, TrustedLenderBadge), EmptyState.tsx, PageHeader.tsx
@@ -151,6 +153,17 @@ interface ListingFormProps {
 `photo` follows `tools.update`'s `imageId`: a storage id for a finished upload, `null` when the listing's existing photo was removed, `undefined` when unchanged (or no photo on a new listing). `NewListingForm` passes `imageId` only for an id; `EditListing` passes it unless `undefined`. With `initial.imageUrl`, the current photo shows with "Replace photo" and "Remove photo" until removed or replaced by a finished upload. `ListingFormSkeleton` (`data-testid="listing-form-skeleton"`) is the loading outline for the edit page.
 
 `EditListing` and `RemoveListingButton` read `canEdit` / `canRemove` from `ToolDetail`; neither checks roles. `RemoveListingButton` takes `Pick<ToolDetail, '_id' | 'name' | 'ownerName' | 'canEdit' | 'canRemove'>`: with `canEdit` it is the owner's "Delete listing" (then `/listings`), otherwise an admin's "Remove listing" (then `/tools`).
+
+```ts
+interface RemoveListingButtonProps {
+  tool: Pick<ToolDetail, '_id' | 'name' | 'ownerName' | 'canEdit' | 'canRemove'>
+  className?: string
+  onRemoveStart?: () => void  // called just before tools.remove runs
+  onRemoveFailed?: () => void // called when tools.remove throws, after onRemoveStart
+}
+```
+
+Convex drops the tool from its queries before the `tools.remove` promise resolves, so a page reading `tools.get` sees `null` before the button navigates away. `ToolDetailView` passes both callbacks (via `BorrowSection` and `AdminRemove`) to keep a `leaving` flag and renders `ToolDetailSkeleton` rather than `ToolNotFound` for `null` while it is set.
 
 `TrustedLenderBadge` (`Badges.tsx`, optional `className`) is a `secondary` `Badge` with `CheckmarkBadge01Icon` and "Trusted lender", rendered beside an owner's name when `ownerTrusted` is true (`ToolDetailView`, `MyRequests`, `AdminLoans`).
 

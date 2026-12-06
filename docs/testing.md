@@ -10,6 +10,8 @@ sources:
   - convex/test.setup.ts
   - convex/users.test.ts
   - convex/admin.test.ts
+  - convex/files.test.ts
+  - convex/crons.test.ts
   - convex/lib/permissions.test.ts
   - app/(dashboard)/__tests__/dashboard.test.tsx
   - components/layout/__tests__/NavAuth.test.tsx
@@ -165,6 +167,48 @@ await asDana.query(api.admin.allLoans, { paginationOpts: { numItems: 10, cursor:
 
 - Test both sides of every rule: a regular user gets `forbidden` (`rejects.toThrow(/forbidden/)`), a signed-out caller gets `unauthorized`.
 - Pure predicates in `convex/lib/permissions.ts` are unit tested with hand-built `Doc<'users'>` / `Doc<'tools'>` objects, no `convexTest` (`convex/lib/permissions.test.ts`).
+
+### Time, the scheduler and crons in Convex tests
+
+Functions that compare against `Date.now()` or schedule work use fake timers (`convex/files.test.ts`). `vi.setSystemTime` moves both `Date.now()` in the function and the `_creationTime` of what the test creates; `t.finishAllScheduledFunctions(vi.runAllTimers)` runs everything scheduled, including functions scheduled by those functions:
+
+```ts
+import { afterEach, beforeEach, vi } from 'vitest'
+import { internal } from './_generated/api'
+import { ORPHAN_GRACE_MS, SWEEP_BATCH_SIZE } from './files'
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  vi.setSystemTime(new Date('2026-06-01T00:00:00Z').getTime())
+})
+afterEach(() => vi.useRealTimers())
+
+it('continues across batches through the scheduler', async () => {
+  const t = convexTest(schema, modules)
+  await upload(t, SWEEP_BATCH_SIZE * 2 + 5)            // t.run(ctx => ctx.storage.store(new Blob([...])))
+  vi.setSystemTime(Date.now() + ORPHAN_GRACE_MS + 1)
+  expect(await t.mutation(internal.files.sweepOrphanUploads, {})).toBe(SWEEP_BATCH_SIZE)
+  await t.finishAllScheduledFunctions(vi.runAllTimers)
+  expect(await fileCount(t)).toBe(0)
+})
+```
+
+To assert nothing was scheduled, count `_scheduled_functions`: `t.run(async (ctx) => (await ctx.db.system.query('_scheduled_functions').collect()).length)`.
+
+`convex/crons.ts` is tested by its default export, without running anything (`convex/crons.test.ts`):
+
+```ts
+import crons from './crons'
+
+expect(crons.isCrons).toBe(true)
+expect(Object.values(crons.crons)).toContainEqual({
+  name: 'files:sweepOrphanUploads',
+  args: [{}],
+  schedule: { type: 'interval', hours: 6 },
+})
+```
+
+The job function itself is tested directly in its module's test file.
 
 ### Mocking `convex/react` in Client Component and hook tests
 

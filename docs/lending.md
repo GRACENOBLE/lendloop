@@ -10,6 +10,8 @@ sources:
   - convex/bookmarks.ts
   - convex/admin.ts
   - convex/users.ts
+  - convex/files.ts
+  - convex/crons.ts
   - convex/seed.ts
   - convex/seedImages.ts
   - proxy.ts
@@ -64,7 +66,7 @@ Neighbors list tools they own; other signed-in neighbors ask to borrow them for 
 
 | Table | Fields | Indexes |
 |---|---|---|
-| `tools` | `ownerId` (`users`), `name`, `category`, `condition`, `description`, `imageId?` (`_storage`) | `by_owner`, `by_category`; search index `search_name` (`name`, filter on `category`) |
+| `tools` | `ownerId` (`users`), `name`, `category`, `condition`, `description`, `imageId?` (`_storage`) | `by_owner`, `by_category`, `by_image` (one listing per photo; used by the orphan sweep); search index `search_name` (`name`, filter on `category`) |
 | `loans` | `toolId`, `ownerId` (denormalized from the tool), `borrowerId`, `startDate`, `endDate` (`YYYY-MM-DD`), `status`, `decidedAt?`, `returnedAt?` | `by_tool_and_status`, `by_borrower`, `by_owner` |
 | `bookmarks` | `userId`, `toolId`; at most one per user and tool | `by_user` (a user's bookmarks in the order made), `by_user_and_tool`, `by_tool` (clears a removed tool's bookmarks) |
 
@@ -110,13 +112,13 @@ Create:
 
 - Caller must be signed in; the owner is the caller.
 - `name` (1–80 chars) and `description` (1–280 chars) are trimmed, then length-checked (`invalid_argument`).
-- `imageId`, when given, must exist in `_storage` (`invalid_argument`, `image not found`).
+- `imageId`, when given, must exist in `_storage` (`invalid_argument`, `image not found`) and must not be used by another listing, whoever owns it, the caller's own other listings included (`invalid_argument`, `image is already in use`). Both checks are `requireImage` in `convex/tools.ts`.
 
 Edit (`tools.update({ toolId, name, category, condition, description, imageId? })`):
 
 - Owner only (`canEditTool` in `convex/lib/permissions.ts`). Admins can't edit other people's listings (`forbidden`, `only the owner can edit this listing`).
 - Same trimming and length checks as `create`.
-- `imageId`: left out keeps the photo, `null` removes it, a storage id replaces it (and must exist). A replaced or removed photo is deleted from storage.
+- `imageId`: left out keeps the photo, `null` removes it, a storage id replaces it. A replacement goes through `requireImage` (must exist, not used by another listing). Passing the tool's current `imageId` is not a change: it is accepted and not checked. A replaced or removed photo is deleted from storage; on a rejected update both photos stay.
 
 Remove (`tools.remove({ toolId })`):
 
@@ -178,7 +180,7 @@ The interfaces (`PublicTool`, `CategoryCounts`, `ToolSummary`, `ToolDetail`, `My
 - `ToolDetailView` shows "Lent by <ownerName>", with `TrustedLenderBadge` when `ownerTrusted`. Below the description, `BorrowForm`, or a note when the tool is the caller's own (`isMine`) or the caller already has a pending request (`myPendingRequest`). Its edit and remove actions follow the server's `canEdit` / `canRemove` flags from `tools.get`, never roles:
   - Own listing with `canEdit`: under the "This is your listing" note, an "Edit listing" button to `/listings/<id>/edit` and `RemoveListingButton` ("Delete listing").
   - `canRemove && !canEdit` (an admin on someone else's listing): a dashed panel, "As an admin, you can take this listing off the board.", with `RemoveListingButton` ("Remove listing"). The borrow form still shows above it.
-- `RemoveListingButton` (`features/lending/components/`) renders nothing without `canRemove`. It opens a confirm `Dialog`, then calls `tools.remove`. As the owner (`canEdit`): "Delete <name>?", toast "<name> was deleted.", then `router.push('/listings')`. Otherwise (an admin): "Remove <name>?", naming the owner ("You're removing <owner>'s listing as an admin."), toast "<name> was removed.", then `/tools`. Failures, including the owner's on-loan `conflict`, show in a toast via `errorMessage`; the dialog can't be dismissed while removing.
+- `RemoveListingButton` (`features/lending/components/`) renders nothing without `canRemove`. It opens a confirm `Dialog`, then calls `tools.remove`. As the owner (`canEdit`): "Delete <name>?", toast "<name> was deleted.", then `router.push('/listings')`. Otherwise (an admin): "Remove <name>?", naming the owner ("You're removing <owner>'s listing as an admin."), toast "<name> was removed.", then `/tools`. Failures, including the owner's on-loan `conflict`, show in a toast via `errorMessage`; the dialog can't be dismissed while removing. Convex applies the query update before the mutation's promise resolves, so `tools.get` returns `null` while the page is still mounted. To avoid flashing `ToolNotFound`, `ToolDetailView` passes `onRemoveStart` (sets its `leaving` state) and `onRemoveFailed` (clears it) to `RemoveListingButton`, and shows `ToolDetailSkeleton` instead of `ToolNotFound` for `null` while `leaving` until `router.push` navigates away. A tool that is `null` without a removal in flight still shows `ToolNotFound`.
 - `EditListing` (`/listings/[toolId]/edit`) reads `tools.get` with `useSignedInQuery`: `ListingFormSkeleton` while loading, `ToolNotFound` for `null`, and an "Only the owner can edit this listing" `EmptyState` (link back to the tool) when `!canEdit`. Otherwise it renders `ListingForm` prefilled from the tool; saving calls `tools.update`, toasts "Saved your changes to <name>.", and returns to `/tools/<id>`. Cancel also goes to the tool page.
 - `NewListingForm` and `EditListing` share `ListingForm` (`features/lending/components/ListingForm.tsx`): react-hook-form + zod, `submitLabel` / `submittingLabel` / `cancelHref`, and `onSubmit(values, photo)` where `photo` is a `PhotoChange`: a storage id for a new upload, `null` when an existing photo was removed, `undefined` when unchanged (or none, for a new listing). `NewListingForm` sends `imageId` only for an id; `EditListing` sends it unless `undefined`. When editing, the current photo shows ("Current photo", with "Replace photo" and "Remove photo") until removed or a replacement finishes uploading.
 - `ToolCard` links every card to `/tools/<id>`, including on the public feed. It has no border or card surface: the photo sits in a rounded square tile (`ToolImage` with `aspect-square`), and the name and any `children` sit under it, with no category line on any grid. The availability badge (when given) and "Yours" (`isMine`) sit over the photo's top-left corner (`data-testid="tool-card-badges"`), on solid frosted backgrounds (`bg-background/90 backdrop-blur-sm`) so they read over any photo. `AvailabilityBadge` sets `text-[0.6875rem] leading-none` so the label centers in the 20px pill, and its dot is `shrink-0` and `size-[round(0.375rem,1px)]` so it stays round: Chrome snaps a box's edges to whole pixels, so at a fractional size (0.375rem is ~7.4px on a scaled-up wide screen) the dot could paint 8×7. Rounded to whole pixels, width and height snap alike. It is green (`bg-success`) when available, grey on loan. `action` puts a control over the photo's top-right corner, beside the link rather than inside it (a button can't go in a link): `PublicToolFeed`, `ToolBoard` (not on your own tools) and `MyBookmarks` pass a `BookmarkButton`.
@@ -259,7 +261,9 @@ const tools = useSignedInQuery(api.tools.list, { categories: ['garden'] })
 
 - Uploaded from `ListingForm` (new and edit) with `useUpload` (`lib/useUpload.ts`) as soon as a file is chosen; `photoProblem` (`features/lending/photo.ts`) first rejects non-`image/*` files and files over `MAX_PHOTO_BYTES` (5 MB).
 - The resulting `storageId` is sent as `imageId` (to `tools.create` or `tools.update`) only if the upload succeeded and the photo was not removed. When editing, removing the current photo sends `imageId: null`; leaving it untouched omits `imageId`. Submit is disabled while uploading.
+- A photo belongs to one listing: `tools.create` and `tools.update` reject a storage id another listing already uses (`image is already in use`, via `tools.by_image`), so deleting one listing's photo never removes another's.
 - `tools.update` (replaced or removed photo) and `tools.remove` delete the old file from storage.
+- Uploads no listing uses (photo removed or replaced before saving, form abandoned) are deleted after 24 h by `files.sweepOrphanUploads`, run every 6 h by `convex/crons.ts`. Only `tools.imageId` protects a file from the sweep. See [storage.md](storage.md#orphan-sweep).
 - Queries resolve `imageUrl` with `ctx.storage.getUrl` (`toolImageUrl`); `null` when there is no photo.
 - `ToolImage` (`features/lending/components/ToolImage.tsx`) renders the photo with `next/image` `fill unoptimized` in a 4:3 frame (the className can change the ratio; `ToolCard` makes it square), or the category's Hugeicons icon (`CATEGORY_ICONS`, typed `IconData`) when `src` is null.
 
