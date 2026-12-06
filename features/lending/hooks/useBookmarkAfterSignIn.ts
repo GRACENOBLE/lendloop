@@ -24,8 +24,8 @@ export function useBookmarkAfterSignIn(toolId: Id<'tools'>, toolName: string | u
     if (!requested || !isAuthenticated || toolName === undefined || started.current) return
     started.current = true
     add({ toolId })
-      .then(() => toast.success(`Bookmarked ${toolName}`))
-      .catch(() => toast.error("Couldn't bookmark it. Use the bookmark button to try again."))
+      .then(() => toast.success(`Saved ${toolName}`))
+      .catch(() => toast.error("Couldn't save it. Use the save button to try again."))
       .finally(() => void setRequested(null, { history: 'replace' }))
   }, [requested, isAuthenticated, toolName, toolId, add, setRequested])
 }

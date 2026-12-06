@@ -6,7 +6,7 @@ import HowItWorks from './how-it-works'
 const links: { href: string; label: string; icon: IconData }[] = [
   { href: '/listings/new', label: 'Lend a tool', icon: PackageAddIcon },
   { href: '/requests', label: 'My requests', icon: TaskDaily01Icon },
-  { href: '/bookmarks', label: 'My bookmarks', icon: Bookmark01Icon },
+  { href: '/bookmarks', label: 'Saved items', icon: Bookmark01Icon },
 ]
 
 const chip =

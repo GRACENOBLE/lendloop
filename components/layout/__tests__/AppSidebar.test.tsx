@@ -48,7 +48,7 @@ describe('AppSidebar navItems', () => {
       ['Board', '/tools', 'lending'],
       ['My listings', '/listings', 'lending'],
       ['My requests', '/requests', 'lending'],
-      ['Bookmarks', '/bookmarks', 'lending'],
+      ['Saved items', '/bookmarks', 'lending'],
       ['Incoming requests', '/incoming', 'lending'],
       ['Dashboard', '/dashboard', 'account'],
       ['Settings', '/settings', 'account'],

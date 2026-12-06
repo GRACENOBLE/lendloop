@@ -60,9 +60,9 @@ describe('Hero', () => {
 })
 
 describe('QuickLinks', () => {
-  it('links to listing a tool, my requests and my bookmarks', () => {
+  it('links to listing a tool, my requests and my saved items', () => {
     render(<QuickLinks />)
-    expect(screen.getByRole('link', { name: /my bookmarks/i })).toHaveAttribute('href', '/bookmarks')
+    expect(screen.getByRole('link', { name: /saved items/i })).toHaveAttribute('href', '/bookmarks')
     expect(screen.getByRole('link', { name: /lend a tool/i })).toHaveAttribute('href', '/listings/new')
     expect(screen.getByRole('link', { name: /my requests/i })).toHaveAttribute('href', '/requests')
   })

@@ -33,7 +33,7 @@ vi.mock('convex/react', async () => {
 vi.mock('sonner', () => ({ toast: mocks.toast }))
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push }) }))
 vi.mock('../BookmarkButton', () => ({
-  BookmarkButton: ({ toolName }: { toolName: string }) => <button type="button">Bookmark {toolName}</button>,
+  BookmarkButton: ({ toolName }: { toolName: string }) => <button type="button">Save {toolName}</button>,
 }))
 
 import { ToolDetailView } from '../ToolDetailView'
@@ -282,7 +282,7 @@ describe('borrow form', () => {
   it("has a bookmark button for someone else's tool", () => {
     mocks.query.mockReturnValue(drillDetail)
     renderView()
-    expect(screen.getByRole('button', { name: 'Bookmark Cordless drill' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Save Cordless drill' })).toBeInTheDocument()
   })
 
   it('has no bookmark button on my own listing', () => {
@@ -296,7 +296,7 @@ describe('borrow form', () => {
     const { onUrlUpdate } = renderView('?bookmark=1')
 
     await waitFor(() => expect(mocks.addBookmark).toHaveBeenCalledWith({ toolId: drillDetail._id }))
-    await waitFor(() => expect(mocks.toast.success).toHaveBeenCalledWith('Bookmarked Cordless drill'))
+    await waitFor(() => expect(mocks.toast.success).toHaveBeenCalledWith('Saved Cordless drill'))
     await waitFor(() => expect(onUrlUpdate).toHaveBeenCalled())
     expect(onUrlUpdate.mock.calls.at(-1)?.[0].queryString).toBe('')
     expect(mocks.addBookmark).toHaveBeenCalledTimes(1)
