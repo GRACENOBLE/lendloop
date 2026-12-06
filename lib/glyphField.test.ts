@@ -9,6 +9,7 @@ import {
   hash3,
   iconStrokes,
   noise3,
+  steadyOffset,
   toolFor,
 } from './glyphField'
 import { DrillIcon, HammerIcon } from '@hugeicons/core-free-icons'
@@ -144,3 +145,30 @@ describe('iconStrokes', () => {
   })
 })
 
+describe('steadyOffset', () => {
+  it('shifts the values so that the given share reaches the faintest level', () => {
+    const values = Array.from({ length: 100 }, (_, i) => i / 100)
+    const offset = steadyOffset(values, 0.25)
+    const lit = values.filter((v) => v + offset >= GLYPH_LEVELS[0].min).length
+    expect(lit).toBe(25)
+  })
+
+  it('is 0 for no values', () => {
+    expect(steadyOffset([], 0.25)).toBe(0)
+  })
+
+  it('keeps the lit share steady as the field drifts, where on its own it swings from empty to half', () => {
+    const cols = 72
+    const rows = 25
+    const share = (time: number, steady: boolean) => {
+      const values = Array.from({ length: cols * rows }, (_, i) => fieldAt(i % cols, Math.floor(i / cols), time))
+      const offset = steady ? steadyOffset(values) : 0
+      return values.filter((v) => v + offset >= GLYPH_LEVELS[0].min).length / values.length
+    }
+    const times = Array.from({ length: 25 }, (_, i) => i * 5)
+    const raw = times.map((t) => share(t, false))
+    expect(Math.min(...raw)).toBeLessThan(0.05)
+    expect(Math.max(...raw)).toBeGreaterThan(0.45)
+    for (const t of times) expect(share(t, true)).toBeCloseTo(0.26, 2)
+  })
+})

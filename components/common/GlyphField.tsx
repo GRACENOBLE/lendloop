@@ -10,6 +10,7 @@ import {
   glyphFor,
   glyphLevel,
   iconStrokes,
+  steadyOffset,
   toolFor,
 } from '@/lib/glyphField'
 import type { IconData } from '@/components/common/Icon'
@@ -69,6 +70,8 @@ export default function GlyphField({ color = '#ff6700', tools, cellRem = CELL_RE
     const patch = { x: 0, y: 0, targetX: 0, targetY: 0, strength: 0, target: 0 }
     let frame = 0
     let onScreen = true
+    // This frame's field, before the cursor: reused, to keep the lit share steady.
+    let values = new Float32Array(0)
 
     /**
      * Each glyph drawn once at full opacity; frames stamp these copies, which is cheap.
@@ -140,9 +143,15 @@ export default function GlyphField({ color = '#ff6700', tools, cellRem = CELL_RE
       const cols = Math.ceil(width / cell)
       const rows = Math.ceil(height / cell)
       context.clearRect(0, 0, width, height)
+      if (values.length !== cols * rows) values = new Float32Array(cols * rows)
+      for (let row = 0; row < rows; row++) {
+        for (let col = 0; col < cols; col++) values[row * cols + col] = fieldAt(col, row, time)
+      }
+      // About the same share lit in every frame, the first included (lib/glyphField.ts).
+      const offset = steadyOffset(values)
       for (let row = 0; row < rows; row++) {
         for (let col = 0; col < cols; col++) {
-          let value = fieldAt(col, row, time)
+          let value = values[row * cols + col] + offset
           if (patch.strength > 0.01) {
             const dx = (col + 0.5) * cell - patch.x
             const dy = (row + 0.5) * cell - patch.y
