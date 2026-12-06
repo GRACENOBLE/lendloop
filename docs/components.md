@@ -68,7 +68,7 @@ components/
   common/      — cross-feature reusable UI: GlyphField, Icon, Logo, ReloadButton (the error pages'
                  "Try again": a full page reload), PageLoader (the logo mark turning, a
                  role="status"; still and pulsing for reduced motion), container, h1, h2, h3
-  home/        — home page sections: hero (dark band: tagline and ToolSearch over GlyphField),
+  home/        — home page sections: hero (muted panel: tagline and ToolSearchCombobox size="lg" over GlyphField),
                  quick-links (How it works button, Lend a tool, My requests),
                  how-it-works (HowItWorks: dialog with the list, request, return steps,
                  opened by the element passed as children)
@@ -118,8 +118,8 @@ features/lending/
     ToolBoard.tsx        "use client"  board on /tools: the grid (search and filter are in the top bar)
     HeaderToolSearch.tsx "use client"  top bar: ToolSearchCombobox + CategoryFilter; filters /tools or navigates there
     CategoryFilter.tsx   "use client"  filter button with a count badge; dropdown menu of category checkboxes
-    ToolSearch.tsx       "use client"  the home page's search box; writes ?q= on submit, or calls onSearch
-    ToolSearchCombobox.tsx "use client" top bar search: shadcn Combobox suggesting tools (tools.suggest) as you type
+    ToolSearchCombobox.tsx "use client" top bar and home hero search (size lg): shadcn Combobox suggesting tools as
+                                       you type (tools.suggest, or tools.suggestPublic signed out)
     ToolDetailView.tsx   "use client"  tool page; renders BorrowForm or a note, BookmarkButton, and edit/remove
                                        actions from tools.get's canEdit / canRemove (never roles); skeleton,
                                        not ToolNotFound, while its own removal is in flight

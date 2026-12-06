@@ -15,6 +15,15 @@ vi.mock('@/components/common/GlyphField', () => ({
   default: ({ color }: { color?: string }) => <div data-testid="glyph-field" data-color={color} />,
 }))
 
+// The combobox reads Convex and the router; it has its own tests. Here, what the hero asks of it.
+vi.mock('@/features/lending/components/ToolSearchCombobox', () => ({
+  ToolSearchCombobox: ({ size, placeholder }: { size?: string; placeholder?: string }) => (
+    <form role="search" data-size={size}>
+      <input role="combobox" aria-label="Search tools" placeholder={placeholder} />
+    </form>
+  ),
+}))
+
 import Hero from '../hero'
 import QuickLinks from '../quick-links'
 
@@ -33,10 +42,13 @@ describe('Hero', () => {
     expect(screen.queryByText(/neighborhood tool-lending board/i)).not.toBeInTheDocument()
   })
 
-  it('has a search box for tools', () => {
+  it("searches with the dashboard's combobox, as the big box, suggesting tools as you type", () => {
     renderHero()
-    expect(screen.getByRole('search')).toBeInTheDocument()
-    expect(screen.getByRole('searchbox', { name: /search tools/i })).toBeInTheDocument()
+    expect(screen.getByRole('search')).toHaveAttribute('data-size', 'lg')
+    expect(screen.getByRole('combobox', { name: /search tools/i })).toHaveAttribute(
+      'placeholder',
+      'What do you need to borrow?',
+    )
   })
 
   it('has no sign-in button under the search when signed out (the header has one)', () => {

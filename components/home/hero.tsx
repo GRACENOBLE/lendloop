@@ -10,7 +10,7 @@ import {
 import { Suspense } from 'react'
 import Container from '@/components/common/container'
 import GlyphField from '@/components/common/GlyphField'
-import { ToolSearch } from '@/features/lending/components/ToolSearch'
+import { ToolSearchCombobox } from '@/features/lending/components/ToolSearchCombobox'
 
 /** What the hero's field is made of: tools, the things neighbours lend each other. */
 const HERO_TOOLS = [DrillIcon, HammerIcon, WrenchIcon, AxeIcon, ShovelIcon, PaintRollerIcon, TapeMeasureIcon]
@@ -22,7 +22,7 @@ const Hero = () => {
     // level with the header's own panel, which is see-through there: the logo, buttons and
     // glyphs share the hero.
     <section className="relative isolate mx-2 -mt-14 overflow-hidden rounded-[2rem] bg-muted text-foreground">
-      {/* A changing pattern of blaze orange glyphs behind the content, with a patch that follows
+      {/* A changing pattern of blaze orange tools behind the content, with a patch that follows
           the mouse. */}
       <div data-slot="hero-background" aria-hidden="true" className="absolute inset-0">
         <GlyphField color="#ff6700" tools={HERO_TOOLS} cellRem={1.25} />
@@ -34,9 +34,15 @@ const Hero = () => {
         <h1 className="max-w-3xl text-3xl leading-tight font-semibold tracking-tight text-balance sm:text-5xl">
           Borrow what you need. Lend what you don&apos;t.
         </h1>
-        {/* ToolSearch reads ?q= from the URL, which needs a Suspense boundary. */}
-        <Suspense fallback={<div className="mt-10 h-[3.25rem] w-full max-w-2xl rounded-xl bg-background sm:mt-12" />}>
-          <ToolSearch className="mt-10 max-w-2xl ring-0 sm:mt-12" />
+        {/* The dashboard's search, as the big box: it suggests available tools as you type,
+            each opening its page after sign-in, and Search filters the feed below (?q=). It
+            reads the URL, which needs a Suspense boundary. */}
+        <Suspense fallback={<div className="mt-10 h-13 w-full max-w-2xl rounded-xl bg-background sm:mt-12" />}>
+          <ToolSearchCombobox
+            size="lg"
+            placeholder="What do you need to borrow?"
+            className="mt-10 max-w-2xl sm:mt-12"
+          />
         </Suspense>
       </Container>
     </section>

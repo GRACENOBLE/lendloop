@@ -5,6 +5,7 @@ import { useConvexAuth, useQuery } from 'convex/react'
 import { useRouter } from 'next/navigation'
 import { useRef, useState } from 'react'
 import { Icon } from '@/components/common/Icon'
+import { Button } from '@/components/ui/button'
 import {
   Combobox,
   ComboboxContent,
@@ -27,21 +28,35 @@ type Suggestion = { kind: 'tool'; tool: PublicTool } | { kind: 'search'; query: 
 const SUGGEST_DELAY_MS = 150
 
 interface ToolSearchComboboxProps {
-  /** Searches the board for the typed text: Enter with nothing highlighted, or the last row. */
-  onSearch: (value: string) => void
+  /**
+   * Searches for the typed text: Enter with nothing highlighted, the last row, or the
+   * Search button. By default it writes `?q=` to the current URL (the home page's feed).
+   */
+  onSearch?: (value: string) => void
+  /** `lg`: the home hero's big white box, with a Search button. */
+  size?: 'default' | 'lg'
+  placeholder?: string
   className?: string
 }
 
 /**
- * The signed-in top bar's tool search, on shadcn's Combobox (Base UI). As you type it
- * suggests up to six tools by name (`tools.suggest`, within the board's picked
- * categories), each opening its page, then a "Search for “…”" row that searches the
- * board. Enter with no suggestion highlighted also searches the board. The box shows the
- * board's `?q=`. It reads the URL, so render it inside a Suspense boundary.
+ * Tool search on shadcn's Combobox (Base UI): the signed-in top bar's, and (size `lg`) the
+ * home hero's. As you type it suggests up to six tools by name, within the picked
+ * categories: `tools.suggest` when signed in, `tools.suggestPublic` (available tools only)
+ * when not. Each opens its page, which asks a signed-out visitor to sign in first and then
+ * goes on to it (proxy.ts). Then a "Search for “…”" row searches. Enter with no suggestion
+ * highlighted also searches. The box shows `?q=`. It reads the URL, so render it inside a
+ * Suspense boundary.
  */
-export function ToolSearchCombobox({ onSearch, className }: ToolSearchComboboxProps) {
+export function ToolSearchCombobox({
+  onSearch,
+  size = 'default',
+  placeholder = 'Search tools',
+  className,
+}: ToolSearchComboboxProps) {
   const router = useRouter()
-  const { search, categories } = useToolFilters()
+  const { search, categories, setSearch } = useToolFilters()
+  const runSearch = onSearch ?? ((query: string) => void setSearch(query))
   const [value, setValue] = useState(search)
   // Follow the URL when the search changes elsewhere, e.g. "Clear search".
   const [shown, setShown] = useState(search)
@@ -55,15 +70,15 @@ export function ToolSearchCombobox({ onSearch, className }: ToolSearchComboboxPr
   // The list opens under the whole box (icon included), not just the text input.
   const anchor = useRef<HTMLFormElement>(null)
 
-  // Ask once typing pauses, and not before Convex has the sign-in token (signed out,
-  // suggest answers []).
+  // Ask once typing pauses, and not before Convex knows whether there's a sign-in: then
+  // the signed-in query or the public one, never both.
   const query = value.trim()
   const term = useDebouncedValue(query, SUGGEST_DELAY_MS)
-  const { isLoading } = useConvexAuth()
-  const results = useQuery(
-    api.tools.suggest,
-    term && !isLoading ? { search: term, ...(categories.length ? { categories } : {}) } : 'skip',
-  )
+  const { isLoading, isAuthenticated } = useConvexAuth()
+  const args = term && !isLoading ? { search: term, ...(categories.length ? { categories } : {}) } : 'skip'
+  const signedIn = useQuery(api.tools.suggest, isAuthenticated ? args : 'skip')
+  const signedOut = useQuery(api.tools.suggestPublic, isAuthenticated ? 'skip' : args)
+  const results = isAuthenticated ? signedIn : signedOut
   // While the next term loads, keep showing the last results rather than emptying the list.
   const [kept, setKept] = useState<{ term: string; tools: PublicTool[] }>({ term: '', tools: [] })
   if (results !== undefined && kept.term !== term) setKept({ term, tools: results })
@@ -71,7 +86,7 @@ export function ToolSearchCombobox({ onSearch, className }: ToolSearchComboboxPr
 
   const searchBoard = () => {
     setOpen(false)
-    onSearch(value)
+    runSearch(value)
   }
 
   const items: Suggestion[] = query
@@ -98,7 +113,7 @@ export function ToolSearchCombobox({ onSearch, className }: ToolSearchComboboxPr
           setValue(search)
           router.push(`/tools/${picked.tool._id}`)
         } else {
-          onSearch(picked.query)
+          runSearch(picked.query)
         }
       }}
       itemToStringLabel={(item) => (item.kind === 'tool' ? item.tool.name : item.query)}
@@ -118,7 +133,7 @@ export function ToolSearchCombobox({ onSearch, className }: ToolSearchComboboxPr
         <ComboboxInput
           showTrigger={false}
           aria-label="Search tools"
-          placeholder="Search tools"
+          placeholder={placeholder}
           maxLength={100}
           // Enter with a suggestion highlighted picks it (Base UI). With none, search the
           // board: the open list keeps Enter from submitting the form, so do it here.
@@ -127,11 +142,23 @@ export function ToolSearchCombobox({ onSearch, className }: ToolSearchComboboxPr
             event.preventDefault()
             searchBoard()
           }}
-          className="h-9 w-full border-0 bg-muted dark:bg-muted"
+          className={
+            size === 'lg'
+              ? // The hero's box: white with a soft shadow on the muted panel, the text a size up.
+                'h-13 w-full rounded-xl border-0 bg-background pr-1.5 shadow-sm dark:bg-background [&_input]:text-base md:[&_input]:text-base'
+              : 'h-9 w-full border-0 bg-muted dark:bg-muted'
+          }
         >
-          <InputGroupAddon>
+          <InputGroupAddon className={size === 'lg' ? 'pl-3.5' : undefined}>
             <Icon icon={Search01Icon} />
           </InputGroupAddon>
+          {size === 'lg' && (
+            <InputGroupAddon align="inline-end" className="pr-0 has-[>button]:mr-0">
+              <Button type="submit" className="h-10 rounded-lg px-4">
+                Search
+              </Button>
+            </InputGroupAddon>
+          )}
         </ComboboxInput>
       </form>
       <ComboboxContent anchor={anchor}>
