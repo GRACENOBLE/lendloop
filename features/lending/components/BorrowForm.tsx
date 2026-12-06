@@ -16,7 +16,16 @@ interface BorrowFormProps {
   onLoan: boolean
 }
 
-/** Start and end dates for a borrow request, checked here with the server's rules. */
+/**
+ * White fields on the muted panel: the fill sets them apart, so neither needs an outline.
+ * In dark mode the native calendar icon follows the dark scheme, so it shows on the dark field.
+ */
+const FIELD = 'h-9 border-transparent bg-background dark:bg-background dark:scheme-dark'
+
+/**
+ * Start and end dates for a borrow request, checked here with the server's rules. The form is
+ * a muted panel with no outline, its date fields white on it.
+ */
 export function BorrowForm({ toolId, onLoan }: BorrowFormProps) {
   const request = useMutation(api.loans.request)
   const today = todayIso()
@@ -47,7 +56,7 @@ export function BorrowForm({ toolId, onLoan }: BorrowFormProps) {
   // messages are ours (noValidate).
   const startOrToday = startDate && startDate >= today ? startDate : today
   return (
-    <form noValidate onSubmit={handleSubmit} className="space-y-4 rounded-2xl border bg-card p-5 sm:p-6">
+    <form noValidate onSubmit={handleSubmit} className="space-y-4 rounded-2xl bg-muted p-5 sm:p-6">
       <div className="space-y-1">
         <h2 className="font-medium">Ask to borrow it</h2>
         <p className="text-sm text-muted-foreground">
@@ -62,6 +71,7 @@ export function BorrowForm({ toolId, onLoan }: BorrowFormProps) {
           <Input
             id={`${id}-start`}
             type="date"
+            className={FIELD}
             value={startDate}
             min={today}
             onChange={(e) => setStartDate(e.target.value)}
@@ -73,6 +83,7 @@ export function BorrowForm({ toolId, onLoan }: BorrowFormProps) {
           <Input
             id={`${id}-end`}
             type="date"
+            className={FIELD}
             value={endDate}
             min={startOrToday}
             max={addDays(startOrToday, MAX_LOAN_DAYS - 1)}

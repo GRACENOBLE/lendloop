@@ -208,6 +208,16 @@ describe('ToolDetailView after removing the listing', () => {
 describe('borrow form', () => {
   beforeEach(() => mocks.query.mockReturnValue(drillDetail))
 
+  it('sits on a muted panel with no outline, its date fields white on it', () => {
+    renderView()
+    const form = screen.getByRole('button', { name: /request to borrow/i }).closest('form')!
+    expect(form).toHaveClass('bg-muted')
+    expect(form.className).not.toMatch(/\bborder\b|bg-card/)
+    for (const field of [screen.getByLabelText(/^from/i), screen.getByLabelText(/^until/i)]) {
+      expect(field).toHaveClass('border-transparent', 'bg-background', 'dark:bg-background', 'dark:scheme-dark')
+    }
+  })
+
   it('starts on today', () => {
     renderView()
     expect(screen.getByLabelText(/^from/i)).toHaveValue(today)
