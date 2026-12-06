@@ -131,7 +131,7 @@ export function AppSidebar() {
           aria-label="LendLoop home"
           className="flex items-center gap-2 rounded-md px-2 text-foreground outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring group-data-[collapsible=icon]:w-8 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
         >
-          <LogoMark className="h-5 shrink-0 group-data-[collapsible=icon]:h-4" />
+          <LogoMark className="h-7 shrink-0" />
           <span className="font-semibold tracking-tight group-data-[collapsible=icon]:hidden">LendLoop</span>
         </Link>
       </SidebarHeader>

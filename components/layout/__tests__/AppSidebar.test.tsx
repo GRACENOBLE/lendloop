@@ -105,6 +105,13 @@ describe('AppSidebar', () => {
     for (const menu of menus) expect(menu).toHaveClass('gap-1', 'group-data-[collapsible=icon]:gap-2')
   })
 
+  it('keeps the logo the same size on the collapsed rail as expanded', () => {
+    renderSidebar(false)
+    const mark = screen.getByRole('link', { name: 'LendLoop home' }).querySelector('svg')
+    expect(mark).toHaveClass('h-7')
+    expect(mark?.getAttribute('class')).not.toMatch(/collapsible=icon\]:h-/)
+  })
+
   it('shows the Admin group to admins, under the other groups', () => {
     convex.me = { isAdmin: true }
     const { container } = renderSidebar()
