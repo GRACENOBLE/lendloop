@@ -118,10 +118,12 @@ Served on the deployment's site URL, `https://<deployment>.convex.site`. For n8n
 
 | Route | Body | 200 response | Backed by |
 |---|---|---|---|
-| `GET /automation/overdue-loans` | none (signed as `""`) | `{ date, loans: OverdueLoan[] }` | `automation.overdueLoans({ today: utcDate(Date.now()) })` |
+| `GET /automation/overdue-loans[?cursor=…]` | none (signed as `""`) | `{ date, loans: OverdueLoan[], nextCursor: string \| null }` | `automation.overdueLoans({ today: date, cursor })`, one page |
 | `POST /automation/activity` | `{ loanId, kind, ref, status, detail? }` | `{ outcome: 'created' \| 'updated' \| 'unchanged' }` | `automation.recordActivity` |
 
-`OverdueLoan`: `{ loanId, borrowerName, borrowerEmail (string | null), ownerName, toolName, endDate, daysOverdue }`. `date` is Convex's UTC date (`YYYY-MM-DD`) at the time of the request; n8n uses it as the reminder's `ref`.
+`OverdueLoan`: `{ loanId, borrowerName, borrowerEmail (string | null), ownerName, toolName, endDate, daysOverdue }`. `date` is Convex's UTC date (`YYYY-MM-DD`) at the time of the first page's request; n8n uses it as the reminder's `ref`.
+
+Paging: while `nextCursor` isn't null, request it as `?cursor=` for the next page (n8n's HTTP Request pagination does this). The cursor is `<date>.<Convex cursor>`: it carries the first page's date, so a walk that crosses midnight UTC stays on one day. A cursor whose date is neither today nor yesterday (UTC), or that is malformed, gets `400`; start again without one. The query string isn't part of the signature (a GET signs an empty body), but it only picks a page of the data a signed request may read.
 
 | Status | When |
 |---|---|
@@ -160,7 +162,7 @@ For a given `key`:
 
 So retried write-backs are harmless, one row exists per notification and per loan per reminder day, and a failed reminder can later turn into `sent`.
 
-`automation.overdueLoans({ today })` (`internalQuery`): approved loans with `endDate < today` via `loans.by_status_and_end_date` (oldest `endDate` first, at most `OVERDUE_LIMIT` = 500 read), skipping loans whose tool is gone and loans with a `sent` `overdue_reminder` for `today`. A loan whose reminder `failed` today is listed again. `daysOverdue = (today - endDate)` in days. `today` must be a real date (`invalid_argument`).
+`automation.overdueLoans({ today, cursor, pageSize? })` (`internalQuery`): one page (`OVERDUE_PAGE_SIZE` = 100 loans read) of the approved loans with `endDate < today` via `loans.by_status_and_end_date` (oldest `endDate` first), returned as `{ loans, cursor }` with `cursor` null after the last page. It skips loans whose tool is gone and loans with a `sent` `overdue_reminder` for `today`. A loan whose reminder `failed` today is listed again. Skipped loans still advance the cursor, so a page can be empty while later pages are not. `daysOverdue = (today - endDate)` in days. `today` must be a real date (`invalid_argument`).
 
 ## Workflows (`n8n/workflows/`)
 
@@ -210,14 +212,15 @@ Loan event (webhook) → Sign received body (Crypto, webhook secret) → Check s
 ### Overdue reminders
 
 ```
-Every day at 09:00 | Run now → Config → Prepare request → Sign request (Crypto, API secret)
-  → Fetch overdue loans (GET /automation/overdue-loans, 3 tries, 15 s timeout) → One item per loan (Split Out)
+Every day at 09:00 UTC | Run now → Config → Prepare request → Sign request (Crypto, API secret)
+  → Fetch overdue loans (GET /automation/overdue-loans, follows nextCursor, up to 100 pages, 3 tries, 15 s timeout) → One item per loan (Split Out)
   → Borrower has email? → Compose reminder (Code, error output) → Send reminder (SMTP, 3 tries, error output)
   → Mark sent | Mark failed (no email, Compose reminder error, or SMTP error)
   → Build write-back → Sign write-back → Record activity in LendLoop
 ```
 
-- The schedule runs at 09:00 in the instance timezone (`GENERIC_TIMEZONE`, `Africa/Addis_Ababa`), with misfire policy `coalesce` ("run most recent missed execution"): after downtime, one catch-up run.
+- The schedule runs at 09:00 UTC: the workflow's own timezone setting is `UTC`, the same day Convex keys reminders on, whatever the instance timezone (`GENERIC_TIMEZONE`). Misfire policy `coalesce` ("run most recent missed execution"): after downtime, one catch-up run.
+- Fetching follows `nextCursor` page by page (one output item per page, all with the same `date`); the signed headers stay valid for every page, as a GET signs only `<timestamp>.`.
 - The write-back `ref` is the `date` Convex returned, so the key matches the day Convex filtered on.
 - Re-running is safe: Convex leaves out loans already reminded (`sent`) that UTC day. A `failed` reminder is retried by the next run that day, or the next day.
 - No email on file → `failed` with `borrower has no email address`.
@@ -256,7 +259,7 @@ Open *LendLoop · Overdue reminders* in the editor and run it from the **Run now
 - **Events can arrive out of order.** Each loan event retries on its own schedule, so after an n8n outage a loan's `returned` email can go out before its `approved` one.
 - **The signature covers timestamp and body, not method or path.** A signed request could be replayed (within 300 s) against another route with the same body. Today the only empty-body route is the `GET`, so this doesn't matter; a future empty-body route should sign `<timestamp>.<METHOD>.<path>.<body>` instead.
 - **Reminders are at-least-once.** "Run now" while the scheduled run is in progress, or a re-run after emails went out but every write-back failed, can remind a borrower twice the same day (Convex only filters on recorded `sent` reminders).
-- **`overdueLoans` reads at most 500 overdue loans (`OVERDUE_LIMIT`) before filtering.** Loans whose tool was deleted and loans already reminded today count towards it, so past 500 the newest overdue loans could be missed. Far beyond a neighborhood board's size.
+- **One run reaches at most 10,000 overdue loans** (100 pages of 100). Beyond that, n8n stops paging and the rest wait for a re-run. Far beyond a neighborhood board's size.
 
 ## UI (`features/lending/`)
 
@@ -284,7 +287,7 @@ interface LoanAutomation {
 
 `timeAgo(at, now)`: `just now` (under a minute, or in the future), then minutes, hours, days (`yesterday` via `Intl.RelativeTimeFormat` `numeric: 'auto'`), months (30 days), years (365 days).
 
-`AutomationNote` (`"use client"`): a `text-xs` line with `Notification03Icon` (muted) or `Alert02Icon` (`text-destructive/80`) when `failed`, and a `<time>` whose `dateTime` is the ISO time and `title` the full date. `now` is read once in `useState`, so the label doesn't tick.
+`AutomationNote` (`"use client"`): a `text-xs` line with `Notification03Icon` (muted) or `Alert02Icon` (`text-destructive/80`) when `failed`, and a `<time>` whose `dateTime` is the ISO time and `title` the full date. `now` is read once in `useState`, so the label doesn't tick; the label is keyed by the activity's `at`, so a newer activity remounts it and reads the clock again.
 
 ## Testing
 

@@ -342,7 +342,7 @@ How the integration works (signing, routes, retries, idempotency): [docs/automat
 |---|---|---|
 | `automation-errors.json` | `LendLoopErrors01` | LendLoop · Automation errors |
 | `loan-event-notifications.json` | `LendLoopEvents01` | LendLoop · Loan event notifications |
-| `overdue-reminders.json` | `LendLoopOverdue1` | LendLoop · Overdue reminders (daily 09:00 `Africa/Addis_Ababa`) |
+| `overdue-reminders.json` | `LendLoopOverdue1` | LendLoop · Overdue reminders (daily 09:00 UTC; the workflow's timezone setting, not the instance's) |
 
 The second and third name `LendLoopErrors01` as their error workflow.
 

@@ -135,7 +135,25 @@
           ]
         },
         "options": {
-          "timeout": 15000
+          "timeout": 15000,
+          "pagination": {
+            "pagination": {
+              "paginationMode": "updateAParameterInEachRequest",
+              "parameters": {
+                "parameters": [
+                  {
+                    "type": "qs",
+                    "name": "cursor",
+                    "value": "={{ $response.body.nextCursor }}"
+                  }
+                ]
+              },
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ !$response.body.nextCursor }}",
+              "limitPagesFetched": true,
+              "maxRequests": 100
+            }
+          }
         }
       },
       "retryOnFail": true,
@@ -583,7 +601,8 @@
     "errorWorkflow": "LendLoopErrors01",
     "saveDataErrorExecution": "all",
     "saveDataSuccessExecution": "all",
-    "saveManualExecutions": true
+    "saveManualExecutions": true,
+    "timezone": "UTC"
   },
   "pinData": {},
   "meta": {
