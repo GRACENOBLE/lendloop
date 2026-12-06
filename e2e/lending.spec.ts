@@ -41,7 +41,7 @@ test.describe('public home page', () => {
     await page.goto('/')
     await expect(page.getByRole('heading', { level: 1 })).toHaveText("Borrow what you need. Lend what you don't.")
     await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible()
-    await expect(page.getByRole('searchbox', { name: /search tools/i })).toBeVisible()
+    await expect(page.getByRole('combobox', { name: /search tools/i })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Available now' })).toBeVisible()
   })
 
