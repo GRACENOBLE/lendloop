@@ -65,6 +65,15 @@ describe('ToolSearchCombobox', () => {
     expect(mocks.query).toHaveBeenLastCalledWith('tools:suggest', { search: 'r', categories: ['garden'] })
   })
 
+  it('keeps what was typed when the list closes, from a click outside or Escape', async () => {
+    const { user, box } = setup()
+    await user.type(box, 'dr')
+    await user.keyboard('{Escape}')
+    expect(box).toHaveValue('dr')
+    await user.click(document.body)
+    expect(box).toHaveValue('dr')
+  })
+
   it('opens a suggested tool when clicked', async () => {
     const { user, box, onSearch } = setup()
     await user.type(box, 'dr')

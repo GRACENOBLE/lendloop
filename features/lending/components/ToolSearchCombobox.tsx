@@ -84,7 +84,12 @@ export function ToolSearchCombobox({ onSearch, className }: ToolSearchComboboxPr
       // The server already matched the names; show its order as is.
       filter={null}
       inputValue={value}
-      onInputValueChange={setValue}
+      // Only the visitor's own typing (deleting included) changes the box. Base UI also
+      // empties it as the list closes ('input-clear': Escape, a click outside such as on
+      // Search), which would wipe the search before it's sent.
+      onInputValueChange={(next, { reason }) => {
+        if (reason === 'input-change') setValue(next)
+      }}
       value={null}
       onValueChange={(picked) => {
         if (!picked) return
