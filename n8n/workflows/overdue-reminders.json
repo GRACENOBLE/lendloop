@@ -204,7 +204,8 @@
       "parameters": {
         "mode": "runOnceForEachItem",
         "jsCode": "// Convex lists only loans not yet reminded today, so a re-run on the same day sends nothing twice.\nconst { borrowerName, borrowerEmail, ownerName, toolName, endDate, daysOverdue } = $json;\nconst { appUrl } = $('Config').first().json;\nconst late = daysOverdue === 1 ? '1 day' : `${daysOverdue} days`;\nreturn {\n  json: {\n    ...$json,\n    to: borrowerEmail,\n    subject: `Reminder: please return the ${toolName} to ${ownerName}`,\n    text: `Hi ${borrowerName},\\n\\nThe ${toolName} you borrowed from ${ownerName} was due back on ${endDate}, ${late} ago. Please return it, or get in touch with ${ownerName} if you need more time.\\n\\nYour loans: ${appUrl}/requests\\n\\n\u2014 LendLoop`,\n  },\n};\n"
-      }
+      },
+      "onError": "continueErrorOutput"
     },
     {
       "id": "610f275c-e4ac-531f-a5e6-298994d76a14",
@@ -523,6 +524,13 @@
         [
           {
             "node": "Send reminder",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark failed",
             "type": "main",
             "index": 0
           }

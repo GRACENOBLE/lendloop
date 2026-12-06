@@ -126,19 +126,6 @@
       }
     },
     {
-      "id": "74ae8698-34d2-59cd-9b81-4bb1b9988edb",
-      "name": "Fail: invalid signature",
-      "type": "n8n-nodes-base.stopAndError",
-      "typeVersion": 1,
-      "position": [
-        1100,
-        420
-      ],
-      "parameters": {
-        "errorMessage": "Rejected a loan event with a missing, stale or invalid signature"
-      }
-    },
-    {
       "id": "c57f402a-3374-5081-b660-5cebc607ba98",
       "name": "Config",
       "type": "n8n-nodes-base.set",
@@ -236,7 +223,8 @@
       "parameters": {
         "mode": "runOnceForEachItem",
         "jsCode": "// One email per loan event. The event carries only what the message needs: the recipient,\n// the other person's name, the tool and the dates.\nconst { event, appUrl } = $json;\nconst { recipient, counterpartName: other, toolName: tool } = event;\nconst dates = event.startDate === event.endDate ? event.startDate : `${event.startDate} to ${event.endDate}`;\nconst messages = {\n  pending: {\n    subject: `${other} would like to borrow your ${tool}`,\n    body: `${other} asked to borrow your ${tool} for ${dates}.\\n\\nApprove or decline the request: ${appUrl}/incoming`,\n  },\n  approved: {\n    subject: `${other} approved your request for the ${tool}`,\n    body: `Good news: ${other} will lend you the ${tool} for ${dates}. Get in touch to arrange pickup.\\n\\nYour requests: ${appUrl}/requests`,\n  },\n  declined: {\n    subject: `Your request for the ${tool} was declined`,\n    body: `${other} can't lend you the ${tool} for ${dates}.\\n\\nFind something else on the board: ${appUrl}/tools`,\n  },\n  returned: {\n    subject: `${other} confirmed the ${tool} is back`,\n    body: `Thanks for returning the ${tool}. ${other} marked the loan as returned.\\n\\nYour requests: ${appUrl}/requests`,\n  },\n};\nconst message = messages[event.status];\nif (!message) throw new Error(`Unknown loan status \"${event.status}\" in event ${event.eventId}`);\nreturn { json: { ...$json, to: recipient.email, subject: message.subject, text: `Hi ${recipient.name},\\n\\n${message.body}\\n\\n\u2014 LendLoop` } };\n"
-      }
+      },
+      "onError": "continueErrorOutput"
     },
     {
       "id": "542afc27-aaf8-5d25-9614-a63e48f62513",
@@ -506,17 +494,6 @@
         ]
       ]
     },
-    "Reject (401)": {
-      "main": [
-        [
-          {
-            "node": "Fail: invalid signature",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
     "Accept (202)": {
       "main": [
         [
@@ -573,6 +550,13 @@
         [
           {
             "node": "Send email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark failed",
             "type": "main",
             "index": 0
           }
