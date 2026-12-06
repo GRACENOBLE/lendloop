@@ -10,6 +10,7 @@
 
 import type * as admin from "../admin.js";
 import type * as bookmarks from "../bookmarks.js";
+import type * as crons from "../crons.js";
 import type * as files from "../files.js";
 import type * as lib_auth from "../lib/auth.js";
 import type * as lib_lending from "../lib/lending.js";
@@ -30,6 +31,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   admin: typeof admin;
   bookmarks: typeof bookmarks;
+  crons: typeof crons;
   files: typeof files;
   "lib/auth": typeof lib_auth;
   "lib/lending": typeof lib_lending;
