@@ -390,6 +390,16 @@ describe('automation.recordActivity', () => {
     expect(rows[0].detail).toBeUndefined()
   })
 
+  it('clears the failure reason on the upgrade to sent, even if the write-back sends a detail', async () => {
+    const { t, loanId } = await approvedLoan()
+    const base = { loanId, kind: 'overdue_reminder' as const, ref: day(0) }
+    await t.mutation(internal.automation.recordActivity, { ...base, status: 'failed', detail: 'SMTP timeout' })
+    await t.mutation(internal.automation.recordActivity, { ...base, status: 'sent', detail: 'SMTP timeout' })
+    const rows = await activity(t, loanId)
+    expect(rows[0].status).toBe('sent')
+    expect(rows[0].detail).toBeUndefined()
+  })
+
   it('never downgrades sent to failed', async () => {
     const { t, loanId } = await approvedLoan()
     const base = { loanId, kind: 'overdue_reminder' as const, ref: day(0) }

@@ -185,8 +185,8 @@ export const recordActivity = internalMutation({
       return 'created'
     }
     if (existing.status === 'failed' && status === 'sent') {
-      // Patching detail to undefined clears the old failure reason.
-      await ctx.db.patch('automationActivity', existing._id, { status, detail: trimmedDetail, at: Date.now() })
+      // A sent row carries no failure reason: patching detail to undefined clears the old one.
+      await ctx.db.patch('automationActivity', existing._id, { status, detail: undefined, at: Date.now() })
       return 'updated'
     }
     return 'unchanged'
