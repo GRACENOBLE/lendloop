@@ -21,11 +21,11 @@ describe('AuthShell', () => {
     expect(screen.getByText(/neighbo/i)).toBeInTheDocument()
   })
 
-  it('draws the green glyph field behind the panel, hidden from screen readers', () => {
+  it('draws the blaze orange glyph field behind the panel, hidden from screen readers', () => {
     const { container } = render(<AuthShell>form</AuthShell>)
     const background = container.querySelector('[data-slot="auth-background"]')
     expect(background).toHaveAttribute('aria-hidden', 'true')
-    expect(background?.querySelector('[data-testid="glyph-field"]')).toHaveAttribute('data-color', '#34d399')
+    expect(background?.querySelector('[data-testid="glyph-field"]')).toHaveAttribute('data-color', '#ff6700')
   })
 
   it('links the logo home on the panel and, for small screens, above the form', () => {

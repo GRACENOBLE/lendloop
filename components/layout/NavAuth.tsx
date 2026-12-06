@@ -16,12 +16,12 @@ export function NavAuth() {
         <Button asChild variant="ghost" size="sm">
           <Link href="/login">Sign in</Link>
         </Button>
-        <Button asChild size="sm" variant="secondary">
+        <Button asChild size="sm" variant="default">
           <Link href="/listings/new">Lend a tool</Link>
         </Button>
       </Show>
       <Show when="signed-in">
-        <Button asChild size="sm" variant="secondary">
+        <Button asChild size="sm" variant="default">
           <Link href="/tools">Go to the board</Link>
         </Button>
         <UserButton />

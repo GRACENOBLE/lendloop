@@ -49,7 +49,7 @@ describe('Hero', () => {
     const { container } = renderHero()
     const background = container.querySelector('[data-slot="hero-background"]')
     expect(background).toHaveAttribute('aria-hidden', 'true')
-    expect(background?.querySelector('[data-testid="glyph-field"]')).toHaveAttribute('data-color', '#34d399')
+    expect(background?.querySelector('[data-testid="glyph-field"]')).toHaveAttribute('data-color', '#ff6700')
   })
 
   it('leaves "Go to the board" to the header, signed in or not', () => {

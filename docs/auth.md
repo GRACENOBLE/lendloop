@@ -166,7 +166,7 @@ Signed-in visitors to `/login` or `/register` go straight to the destination. `/
 
 | Component | What it is |
 |---|---|
-| `AuthShell` | Server Component. Two columns from `lg`: a `bg-primary` brand panel (`GlyphField color="#34d399"` behind `data-slot="auth-background"`, inverted `Logo`, tagline as a `figure`/`blockquote`, not a heading) and the page centred in `max-w-sm`; below `lg` only the form, with a `Logo` above it. Each page brings its own `h1`. |
+| `AuthShell` | Server Component. Two columns from `lg`: a `bg-primary` brand panel (`GlyphField color="#ff6700"` (blaze orange) behind `data-slot="auth-background"`, inverted `Logo`, tagline as a `figure`/`blockquote`, not a heading) and the page centred in `max-w-sm`; below `lg` only the form, with a `Logo` above it. Each page brings its own `h1`. |
 | `AuthParts` | `AuthHeading` (the step's `h1` and a muted line), `FormAlert` (`role="alert"`, form-level error), `OrDivider`, `GoogleButton` ("Continue with Google" / "Redirecting to Google…") |
 | `SignInForm` | `"use client"`. Steps: `credentials`, `second-factor`, `reset-email`, `reset-code`, `reset-password` |
 | `SignUpForm` | `"use client"`. Steps: `details`, `verify` |

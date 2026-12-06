@@ -5,17 +5,20 @@ import { ToolSearch } from '@/features/lending/components/ToolSearch'
 
 const Hero = () => {
   return (
-    <section className="relative isolate overflow-hidden rounded-b-[2rem] bg-primary text-primary-foreground">
-      {/* A changing pattern of green glyphs behind the content, with a patch that follows
-          the mouse. It draws on the band's own color, the header's too, so the header and
-          the hero still read as one block. */}
+    // A muted panel inset 0.5rem from the page's sides and top, like a screen inside the
+    // screen. -mt-14 pulls it up under the sticky header (pt-2 + h-14) to 0.5rem from the top,
+    // level with the header's own panel, which is see-through there: the logo, buttons and
+    // glyphs share the hero.
+    <section className="relative isolate mx-2 -mt-14 overflow-hidden rounded-[2rem] bg-muted text-foreground">
+      {/* A changing pattern of blaze orange glyphs behind the content, with a patch that follows
+          the mouse. */}
       <div data-slot="hero-background" aria-hidden="true" className="absolute inset-0">
-        <GlyphField color="#34d399" />
+        <GlyphField color="#ff6700" />
       </div>
-      {/* The header above is the same color, so the dark block starts at the top of the
-          page. To center the content in that whole block, the bottom padding is the top
-          padding plus the header's height (h-14, 3.5rem). */}
-      <Container className="relative flex flex-col items-center pt-10 pb-24 text-center sm:px-8 sm:pt-16 sm:pb-30 lg:pt-20 lg:pb-34">
+      {/* The panel starts under the header, so the top padding includes the header's height
+          (h-14, 3.5rem) and matches the bottom padding: the content is centered in the panel
+          below the header. */}
+      <Container className="relative flex flex-col items-center pt-24 pb-24 text-center sm:px-8 sm:pt-30 sm:pb-30 lg:pt-34 lg:pb-34">
         <h1 className="max-w-3xl text-3xl leading-tight font-semibold tracking-tight text-balance sm:text-5xl">
           Borrow what you need. Lend what you don&apos;t.
         </h1>
