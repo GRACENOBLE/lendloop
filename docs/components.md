@@ -65,7 +65,8 @@ components/
   ui/          — shadcn primitives: avatar, badge, breadcrumb, button, calendar, card, combobox,
                  dialog, dropdown-menu, form, input, input-group, label, select, separator,
                  sheet, sidebar, skeleton, sonner, textarea, tooltip
-  common/      — cross-feature reusable UI: GlyphField, Icon, Logo, container, h1, h2, h3, loader
+  common/      — cross-feature reusable UI: GlyphField, Icon, Logo, ReloadButton (the error pages'
+                 "Try again": a full page reload), container, h1, h2, h3, loader
   home/        — home page sections: hero (dark band: tagline and ToolSearch over GlyphField),
                  quick-links (How it works button, Lend a tool, My requests),
                  how-it-works (HowItWorks: dialog with the list, request, return steps,

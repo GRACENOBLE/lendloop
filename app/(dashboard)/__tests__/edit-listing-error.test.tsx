@@ -1,6 +1,16 @@
 import { describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+const reloadPage = vi.hoisted(() => vi.fn())
+// The real one reloads the window, which jsdom can't do.
+vi.mock('@/components/common/ReloadButton', () => ({
+  ReloadButton: () => (
+    <button type="button" onClick={reloadPage}>
+      Try again
+    </button>
+  ),
+}))
+
 import EditListingError from '../listings/[toolId]/edit/error'
 
 describe('edit listing error boundary', () => {
@@ -17,6 +27,7 @@ describe('edit listing error boundary', () => {
     expect(screen.getByRole('link', { name: /back to the board/i })).toHaveAttribute('href', '/tools')
 
     await user.click(screen.getByRole('button', { name: /try again/i }))
-    expect(retry).toHaveBeenCalled()
+    expect(reloadPage).toHaveBeenCalledTimes(1)
+    expect(retry).not.toHaveBeenCalled()
   })
 })

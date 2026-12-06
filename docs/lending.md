@@ -210,9 +210,9 @@ The interfaces (`PublicTool`, `CategoryCounts`, `ToolSummary`, `ToolDetail`, `My
 
 ### Invalid tool ids
 
-`/tools/[toolId]` checks `isConvexIdShape(toolId)` (`features/lending/ids.ts`: 31–37 chars of Convex base32) before rendering `ToolDetailView`; a malformed id renders `ToolNotFound` without calling the query. A well-shaped id for another table still fails argument validation; `app/(dashboard)/tools/[toolId]/error.tsx` catches it, logs to the console, and renders `ToolNotFound` with a "Try again" button calling `retry()`.
+`/tools/[toolId]` checks `isConvexIdShape(toolId)` (`features/lending/ids.ts`: 31–37 chars of Convex base32) before rendering `ToolDetailView`; a malformed id renders `ToolNotFound` without calling the query. A well-shaped id for another table still fails argument validation; `app/(dashboard)/tools/[toolId]/error.tsx` catches it, logs to the console, and renders `ToolNotFound` with `ReloadButton`, a "Try again" that reloads the page.
 
-`/listings/[toolId]/edit` does the same: `isConvexIdShape` before `EditListing`, and `app/(dashboard)/listings/[toolId]/edit/error.tsx` renders `ToolNotFound` titled "We couldn't load this listing" with a "Try again" button calling `retry()`.
+`/listings/[toolId]/edit` does the same: `isConvexIdShape` before `EditListing`, and `app/(dashboard)/listings/[toolId]/edit/error.tsx` renders `ToolNotFound` titled "We couldn't load this listing" with `ReloadButton`, a "Try again" that reloads the page.
 
 ## Sign-in gate
 

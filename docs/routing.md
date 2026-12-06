@@ -129,11 +129,11 @@ Three special files handle runtime errors and missing routes at the root segment
 | File | Trigger | Component type | Notes |
 |---|---|---|---|
 | `app/not-found.tsx` | `notFound()` call or unmatched URL | Server Component | Renders a 404 page with a link back to `/`. No `"use client"` directive. |
-| `app/error.tsx` | Uncaught error thrown inside a route segment | Client Component | Receives `error: Error & { digest?: string }` and `reset: () => void` props. The "Try again" button calls `reset()` to re-render the segment. |
+| `app/error.tsx` | Uncaught error thrown inside a route segment | Client Component | Receives `error: Error & { digest?: string }` and `reset: () => void` props. Its "Try again" is `ReloadButton` (`components/common/`), which reloads the whole page; `reset` goes unused, since re-rendering the segment rarely gets past an error from the server render. `app/global-error.tsx` does the same. |
 | `app/global-error.tsx` | Uncaught error in the root layout itself | Client Component | Same props as `error.tsx`. Must render its own `<html>` and `<body>` tags because the root layout is unavailable when this boundary fires. |
 
 `error.tsx` and `global-error.tsx` must have `"use client"` at the top — Next.js requires error boundaries to be Client Components. `not-found.tsx` has no such requirement and is a Server Component.
 
-Segment-level boundaries sit next to their page. `app/(dashboard)/tools/[toolId]/error.tsx` receives `{ error, retry }`, logs `error` to the console, and renders `ToolNotFound` with a "Try again" button that calls `retry()` (Next.js 16.3+: re-fetches and re-renders the segment; `reset()` only re-renders). `app/(dashboard)/listings/[toolId]/edit/error.tsx` does the same, with `ToolNotFound` titled "We couldn't load this listing" (e.g. a well-shaped id for another table, rejected by `tools.get`'s argument validation).
+Segment-level boundaries sit next to their page. `app/(dashboard)/tools/[toolId]/error.tsx` receives `{ error, retry }`, logs `error` to the console, and renders `ToolNotFound` with `ReloadButton` ("Try again", a full page reload; `retry` goes unused). `app/(dashboard)/listings/[toolId]/edit/error.tsx` does the same, with `ToolNotFound` titled "We couldn't load this listing" (e.g. a well-shaped id for another table, rejected by `tools.get`'s argument validation).
 
 `error.digest` is an opaque server-generated hash surfaced in both the UI and server logs; display it as a reference string when present so users can report it.
