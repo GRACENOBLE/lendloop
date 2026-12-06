@@ -5,13 +5,16 @@
   "scripts": {
     "dev": "next dev",
     "dev:convex": "convex dev",
+    "dev:all": "pnpm run \"/^dev(:convex)?$/\"",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:ui": "vitest --ui",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "bootstrap": "node scripts/bootstrap.mjs",
+    "deploy:prod": "node scripts/deploy-prod.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

@@ -155,7 +155,7 @@ Production deploys from a `production` branch, kept separate from `main`; every 
 | Branch | Deploys to | Trigger |
 |---|---|---|
 | any PR branch | a Vercel preview with its own Convex preview deployment | opening or pushing to the PR |
-| `production` | Production | `make deploy-prod`, whenever you choose |
+| `production` | Production | `pnpm deploy:prod`, whenever you choose |
 
 Set Vercel's Production Branch to `production` rather than `main`. That way merges to `main` land safely, each PR can be tried on its preview first, and a production deploy only fires when you explicitly advance `production`.
 
@@ -164,10 +164,10 @@ Set Vercel's Production Branch to `production` rather than `main`. That way merg
 Advance `production` to match `main` with:
 
 ```bash
-make deploy-prod
+pnpm deploy:prod
 ```
 
-This runs `scripts/deploy-prod.sh` (macOS/Linux) or `scripts/deploy-prod.ps1` (Windows) via the `deploy-prod` Makefile target, which handles both platforms automatically. The script:
+This runs `scripts/deploy-prod.mjs`, a Node script, so it works the same on macOS, Linux and Windows. The script:
 
 1. Aborts if the working tree is dirty — commit, stash, or discard changes first.
 2. Fetches `origin/main` and `origin/production`.
@@ -179,12 +179,12 @@ This runs `scripts/deploy-prod.sh` (macOS/Linux) or `scripts/deploy-prod.ps1` (W
 Set `CONFIRM=yes` to skip the interactive prompt (e.g. from CI):
 
 ```bash
-CONFIRM=yes make deploy-prod
+CONFIRM=yes pnpm deploy:prod
 ```
 
 If the rebase hits conflicts, the script leaves the branch mid-rebase and prints next steps — resolve the conflicts, then run `git rebase --continue` followed by `git push --force-with-lease origin production`, or `git rebase --abort` to back out. The original branch is restored automatically on both success and abort.
 
-`make deploy-prod` only advances the branch. The hosting platform then builds the web app and deploys Convex functions and schema together; see [Deploying](#deploying).
+`pnpm deploy:prod` only advances the branch. The hosting platform then builds the web app and deploys Convex functions and schema together; see [Deploying](#deploying).
 
 ---
 
@@ -260,7 +260,7 @@ CONVEX_DEPLOY_KEY=<prod-key> npx convex deploy
 git checkout HEAD -- convex   # restore your working tree
 ```
 
-Or revert the commit on `main` and run `make deploy-prod`, which redeploys both web and Convex. Data written by the bad version stays; fix it with an internal mutation if needed. A rolled-back schema must still match the data, so a deploy that introduced new required fields can't be undone without first relaxing them.
+Or revert the commit on `main` and run `pnpm deploy:prod`, which redeploys both web and Convex. Data written by the bad version stays; fix it with an internal mutation if needed. A rolled-back schema must still match the data, so a deploy that introduced new required fields can't be undone without first relaxing them.
 
 ---
 
