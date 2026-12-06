@@ -296,7 +296,16 @@ export default async function SettingsPage() {
 }
 ```
 
-Use `auth()` instead of `currentUser()` when only the user id is needed: it reads the session without a Clerk API call.
+`currentUser()` calls Clerk's API, so the page waits on the network before it renders. Only Settings uses it, for the name and email it shows. A page that only needs someone signed in calls `requireSignedIn()` (`features/auth/server.ts`) instead: it reads the session with `auth()`, with no API call, and redirects to `/login` without one. Every other `(dashboard)` page does this.
+
+```tsx
+import { requireSignedIn } from '@/features/auth/server'
+
+export default async function ListingsPage() {
+  await requireSignedIn()
+  // …
+}
+```
 
 ## tRPC
 

@@ -1,4 +1,6 @@
+import { auth } from '@clerk/nextjs/server'
 import { headers } from 'next/headers'
+import { redirect } from 'next/navigation'
 import { safeRedirect } from './redirects'
 
 type SearchParams = Record<string, string | string[] | undefined>
@@ -20,4 +22,16 @@ export async function destinationFrom(searchParams: Promise<SearchParams>): Prom
   const { redirect_url: raw } = await searchParams
   const redirectUrl = Array.isArray(raw) ? raw[0] : raw
   return safeRedirect(redirectUrl, await requestOrigin())
+}
+
+/**
+ * The signed-in user's Clerk id, or a redirect to /login. Reads the session from the
+ * request, with no call to Clerk's API (`currentUser()` makes one), so a page that only
+ * needs to know someone is signed in doesn't wait on the network before it renders.
+ * `proxy.ts` already sends signed-out visitors to sign in; this keeps each page safe alone.
+ */
+export async function requireSignedIn(): Promise<string> {
+  const { userId } = await auth()
+  if (!userId) redirect('/login')
+  return userId
 }

@@ -1,11 +1,9 @@
-import { currentUser } from '@clerk/nextjs/server'
-import { redirect } from 'next/navigation'
 import { MyRequests } from '@/features/lending/components/MyRequests'
 import { PageContainer } from '@/features/lending/components/PageHeader'
+import { requireSignedIn } from '@/features/auth/server'
 
 export default async function RequestsPage() {
-  const user = await currentUser()
-  if (!user) redirect('/login')
+  await requireSignedIn()
 
   return (
     <PageContainer fill className="max-w-none">

@@ -1,11 +1,9 @@
-import { currentUser } from '@clerk/nextjs/server'
-import { redirect } from 'next/navigation'
 import { AdminLoans } from '@/features/admin/components/AdminLoans'
 import { PageContainer } from '@/features/lending/components/PageHeader'
+import { requireSignedIn } from '@/features/auth/server'
 
 export default async function AdminLoansPage() {
-  const user = await currentUser()
-  if (!user) redirect('/login')
+  await requireSignedIn()
 
   // Who may see it is Convex's call: AdminLoans shows "Admins only" to anyone else, and
   // admin.allLoans refuses them.

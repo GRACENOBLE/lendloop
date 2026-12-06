@@ -1,11 +1,9 @@
-import { currentUser } from '@clerk/nextjs/server'
-import { redirect } from 'next/navigation'
 import { IncomingRequests } from '@/features/lending/components/IncomingRequests'
 import { PageContainer } from '@/features/lending/components/PageHeader'
+import { requireSignedIn } from '@/features/auth/server'
 
 export default async function IncomingPage() {
-  const user = await currentUser()
-  if (!user) redirect('/login')
+  await requireSignedIn()
 
   // A full-height flex column, so the empty state can center itself in it.
   return (

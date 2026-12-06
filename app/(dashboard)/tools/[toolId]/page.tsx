@@ -1,14 +1,12 @@
-import { currentUser } from '@clerk/nextjs/server'
-import { redirect } from 'next/navigation'
 import type { Id } from '@/convex/_generated/dataModel'
 import { isConvexIdShape } from '@/features/lending/ids'
 import { PageContainer } from '@/features/lending/components/PageHeader'
 import { ToolDetailView } from '@/features/lending/components/ToolDetailView'
 import { ToolNotFound } from '@/features/lending/components/ToolNotFound'
+import { requireSignedIn } from '@/features/auth/server'
 
 export default async function ToolPage({ params }: { params: Promise<{ toolId: string }> }) {
-  const user = await currentUser()
-  if (!user) redirect('/login')
+  await requireSignedIn()
   const { toolId } = await params
 
   return (
