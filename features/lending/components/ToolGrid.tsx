@@ -32,16 +32,26 @@ export function ToolGrid({ children, dense = false }: ToolGridProps) {
   )
 }
 
-export function ToolGridSkeleton({ count = 8, dense = false }: { count?: number; dense?: boolean }) {
+interface ToolGridSkeletonProps {
+  count?: number
+  dense?: boolean
+  /** Whether the cards have a Save button at the end of the name's row. Not on my listings. */
+  action?: boolean
+}
+
+/** Placeholder cards shaped like ToolCard: the square photo, then the name's row. */
+export function ToolGridSkeleton({ count = 8, dense = false, action = true }: ToolGridSkeletonProps) {
   return (
     <div data-testid="tool-grid-skeleton" aria-busy="true" aria-label="Loading tools">
       <ToolGrid dense={dense}>
         {Array.from({ length: count }, (_, i) => (
           <div key={i} className="flex flex-col gap-2.5">
             <Skeleton className="aspect-square rounded-xl" />
-            <div className="space-y-2 px-0.5">
-              <Skeleton className="h-4 w-2/3" />
-              <Skeleton className="h-3 w-1/3" />
+            <div className="px-0.5">
+              <div data-part="title-row" className="flex items-center justify-between gap-2">
+                <Skeleton className="h-4 w-2/3" />
+                {action && <Skeleton className="size-5 shrink-0 rounded-sm" />}
+              </div>
             </div>
           </div>
         ))}

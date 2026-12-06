@@ -27,4 +27,25 @@ describe('ToolGrid', () => {
     expect(screen.getByTestId('tool-grid-skeleton')).toHaveAttribute('aria-busy', 'true')
     expect(screen.getByTestId('tool-grid-skeleton').querySelectorAll('.aspect-square')).toHaveLength(3)
   })
+
+  it("shapes each placeholder like a card: the photo, then one row with the name and the Save button's square", () => {
+    render(<ToolGridSkeleton count={2} />)
+    const rows = screen.getByTestId('tool-grid-skeleton').querySelectorAll('[data-part="title-row"]')
+    expect(rows).toHaveLength(2)
+    for (const row of rows) {
+      expect(row).toHaveClass('flex', 'items-center', 'justify-between')
+      expect(row.children).toHaveLength(2)
+      expect(row.firstElementChild).toHaveClass('h-4', 'w-2/3')
+      expect(row.lastElementChild).toHaveClass('size-5', 'shrink-0')
+      // No second line under the name: cards have none.
+      expect(row.nextElementSibling).toBeNull()
+    }
+  })
+
+  it('leaves out the Save square on grids without the button (my listings)', () => {
+    render(<ToolGridSkeleton count={2} action={false} />)
+    for (const row of screen.getByTestId('tool-grid-skeleton').querySelectorAll('[data-part="title-row"]')) {
+      expect(row.children).toHaveLength(1)
+    }
+  })
 })

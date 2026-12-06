@@ -13,7 +13,7 @@ import { ToolGrid, ToolGridSkeleton } from './ToolGrid'
 export function MyListings() {
   const listings = useSignedInQuery(api.tools.myListings, {})
 
-  if (listings === undefined) return <ToolGridSkeleton count={4} />
+  if (listings === undefined) return <ToolGridSkeleton count={4} action={false} />
   if (listings.length === 0) {
     return (
       <EmptyState
