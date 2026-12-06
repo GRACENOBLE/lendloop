@@ -90,6 +90,15 @@ AGENTS.md                   # Next.js + project rules — read before writing co
 - **Server Components and full flows:** Playwright (`pnpm test:e2e`).
 - See `docs/testing.md` and `docs/convex.md#testing`.
 
+## Branches
+- Before creating a branch, always update `main` from GitHub first: PRs merge there, so a local `main` is often behind.
+  ```bash
+  git fetch origin
+  git switch main && git merge --ff-only origin/main
+  git switch -c <type>/<short-name>
+  ```
+  Use `merge --ff-only`, not `git branch -f` or `reset --hard`: it refuses to discard local work, and the guard hook blocks `branch -f`.
+
 ## Commits
 - Format: `type(scope): description`, scope required. Types: `feat`, `fix`, `docs`, `refactor`, `test`, `chore`. Scopes: `web` (Next.js app code), `convex` (`convex/`), `repo` (tooling, CI, docs, config). A change spanning web and convex for one feature takes the scope where most of it lives.
 - One logical change per commit, committed as soon as it's done. Don't batch unrelated changes.

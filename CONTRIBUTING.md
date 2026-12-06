@@ -46,9 +46,11 @@ Feature suggestions are welcome. Open an issue with:
 
 ### Submitting Pull Requests
 
-1. **Fork** the repository and create your branch from `main`:
+1. **Fork** the repository and create your branch from an up-to-date `main`:
 
    ```bash
+   git fetch origin
+   git switch main && git merge --ff-only origin/main
    git checkout -b feat/my-feature
    # or
    git checkout -b fix/my-bug

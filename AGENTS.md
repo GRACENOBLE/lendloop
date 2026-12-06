@@ -167,7 +167,7 @@ See [`docs/testing.md`](docs/testing.md) for full setup details and conventions.
 
 ## PR instructions
 
-- Branch from `main` — no direct pushes to `main`
+- Branch from an up-to-date `main` — run `git fetch origin && git switch main && git merge --ff-only origin/main` first, then `git switch -c <type>/<name>`. No direct pushes to `main`
 - Before opening a PR, all must pass: `pnpm test && pnpm lint && pnpm build`
 - No new feature without tests — every Convex function, component, hook and utility ships with tests
 - One logical change per PR
