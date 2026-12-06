@@ -11,6 +11,7 @@ import { useSignedInQuery } from '../hooks/useSignedInQuery'
 import type { IncomingRequest } from '@/convex/loans'
 import { formatDateRange } from '../dates'
 import { errorMessage } from '../errors'
+import { AutomationNote } from './AutomationNote'
 import { LoanStatusBadge } from './Badges'
 import { EmptyState } from './EmptyState'
 import { RequestList, RequestListSkeleton } from './RequestList'
@@ -69,6 +70,7 @@ function IncomingRequestRow({ request }: { request: IncomingRequest }) {
           <span aria-hidden> · </span>
           <span>{formatDateRange(request.startDate, request.endDate)}</span>
         </p>
+        {request.lastAutomation && <AutomationNote activity={request.lastAutomation} viewer="owner" />}
       </div>
       <div className="flex items-center gap-2">
         <LoanStatusBadge status={request.status} />
