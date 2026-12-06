@@ -105,6 +105,15 @@ describe('AppSidebar', () => {
     for (const menu of menus) expect(menu).toHaveClass('gap-1', 'group-data-[collapsible=icon]:gap-2')
   })
 
+  it('keeps the logo in the same place expanded and collapsed, centered over the nav icons', () => {
+    renderSidebar()
+    const link = screen.getByRole('link', { name: 'LendLoop home' })
+    // The header pads 0.5rem and the link 2px, so the 28px mark centers 24px in: where the
+    // menu buttons (0.5rem group + 0.5rem button padding) center their 16px icons, in both states.
+    expect(link).toHaveClass('px-0.5')
+    expect(link.className).not.toMatch(/collapsible=icon\]:(px-|pl-|justify-)/)
+  })
+
   it('keeps the logo the same size on the collapsed rail as expanded', () => {
     renderSidebar(false)
     const mark = screen.getByRole('link', { name: 'LendLoop home' }).querySelector('svg')

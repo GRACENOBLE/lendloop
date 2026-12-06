@@ -124,12 +124,13 @@ export function AppSidebar() {
     <Sidebar variant="inset" collapsible="icon" className="[&_[data-slot=sidebar-inner]]:bg-transparent">
       <SidebarHeader className="min-h-14 flex-row items-center pt-0">
         {/* The mark and wordmark lead to the board, the signed-in home (/ redirects there).
-            On the rail the wordmark hides and the mark centers over the icons in a
-            button-wide box. */}
+            On the rail the wordmark hides and the box narrows to a button's width. The padding
+            is the same in both states (2px, plus the header's 0.5rem), so the 28px mark stays
+            put, centered over the nav icons, as the sidebar folds and unfolds. */}
         <Link
           href="/tools"
           aria-label="LendLoop home"
-          className="flex items-center gap-2 rounded-md px-2 text-foreground outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring group-data-[collapsible=icon]:w-8 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
+          className="flex items-center gap-2 rounded-md px-0.5 text-foreground outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring group-data-[collapsible=icon]:w-8"
         >
           <LogoMark className="h-7 shrink-0" />
           <span className="font-semibold tracking-tight group-data-[collapsible=icon]:hidden">LendLoop</span>
