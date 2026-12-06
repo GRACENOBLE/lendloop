@@ -21,7 +21,12 @@ export function PageContainer({
 }) {
   return (
     <div
-      className={cn('mx-auto w-full max-w-6xl space-y-8 px-4 pt-2 pb-8 sm:pb-10', fill && 'flex flex-1 flex-col', className)}
+      className={cn(
+        'mx-auto w-full max-w-6xl space-y-8 px-4 pt-2',
+        // Filling, the bottom gap matches the sides, so an EmptyState's box sits evenly.
+        fill ? 'flex flex-1 flex-col pb-4' : 'pb-8 sm:pb-10',
+        className,
+      )}
     >
       {children}
     </div>
