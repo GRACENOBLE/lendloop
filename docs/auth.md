@@ -4,8 +4,20 @@ last_verified: 2026-12-06
 sources:
   - proxy.ts
   - app/layout.tsx
-  - app/(auth)/login/[[...login]]/page.tsx
-  - app/(auth)/register/[[...register]]/page.tsx
+  - app/(auth)/layout.tsx
+  - app/(auth)/login/page.tsx
+  - app/(auth)/register/page.tsx
+  - app/(auth)/sso-callback/page.tsx
+  - app/(auth)/__tests__/auth-pages.test.tsx
+  - features/auth/redirects.ts
+  - features/auth/server.ts
+  - features/auth/errors.ts
+  - features/auth/flow.ts
+  - features/auth/forms.ts
+  - features/auth/hooks/useNavigateAfterAuth.ts
+  - features/auth/components/
+  - features/auth/components/__tests__/clerkFakes.ts
+  - e2e/auth.spec.ts
   - app/(dashboard)/dashboard/page.tsx
   - app/(dashboard)/dashboard/profileFromClerkUser.ts
   - app/(dashboard)/settings/page.tsx
@@ -23,7 +35,7 @@ sources:
 
 # Authentication (Clerk)
 
-Clerk owns sign-up, sign-in, sessions and the user profile UI. The app reads the session from Clerk on the server, and Convex verifies Clerk session tokens for data access.
+Clerk owns accounts, sessions and the user profile UI. The sign-in and sign-up pages are LendLoop's own forms (`features/auth/`) on Clerk's `useSignIn()` / `useSignUp()` hooks ([ADR 0014](adr/0014-custom-auth-forms.md)); `<UserButton>` and the profile modal are still Clerk's prebuilt UI. The app reads the session from Clerk on the server, and Convex verifies Clerk session tokens for data access.
 
 | Where | How it knows who the user is |
 |---|---|
@@ -35,8 +47,9 @@ Clerk owns sign-up, sign-in, sessions and the user profile UI. The app reads the
 
 ## Packages
 
-- `@clerk/nextjs` (Core 3) — provider, components, server helpers, middleware
-- `@clerk/ui` — the `shadcn` theme so Clerk's components match the app
+- `@clerk/nextjs` (Core 3) — provider, `useSignIn()` / `useSignUp()` signal hooks, `<HandleSSOCallback>`, `<Show>`, `<UserButton>`, server helpers, middleware
+- `@clerk/ui` — the `shadcn` theme for the Clerk UI that remains: `<UserButton>` (home header) and the profile modal (`SidebarUser`'s "Manage account"). Both still show Clerk's branding on the free plan.
+- `react-hook-form` + `zod` (`@hookform/resolvers`) — the auth forms' state and client-side validation
 
 ## Setup
 
@@ -67,7 +80,9 @@ npx convex env set CLERK_JWT_ISSUER_DOMAIN https://<your-app>.clerk.accounts.dev
 </body>
 ```
 
-`app/globals.css` imports `@clerk/ui/themes/shadcn.css` for the theme.
+`app/globals.css` imports `@clerk/ui/themes/shadcn.css` for the theme. `signInUrl` / `signUpUrl`, here and in `clerkMiddleware`'s options (used by `auth.protect()`), point Clerk at the custom pages.
+
+The Clerk Dashboard must match the forms: email address + password (minimum length 15, `PASSWORD_MIN`), email verification code, and Google. See [Adding a sign-in method](#adding-a-sign-in-method).
 
 ## Route protection (`proxy.ts`)
 
@@ -106,9 +121,19 @@ Add new protected sections to `createRouteMatcher`. Pages still check for a user
 
 ### Redirect back after sign-in
 
-1. `auth.protect()` redirects a signed-out request to `signInUrl` with the requested URL attached: `/login?redirect_url=<path and query>`.
-2. Clerk's `<SignIn>` (and `<SignUp>`, if the user switches to `/register`) prefers `redirect_url`, so the user lands back on the exact page, e.g. `/tools/<id>` or `/tools?category=garden`.
-3. `fallbackRedirectUrl="/tools"` applies only when there is no `redirect_url`, such as the header's plain `/login` link.
+1. `auth.protect()` redirects a signed-out request to `signInUrl` with the requested URL attached: `/login?redirect_url=<absolute URL>`.
+2. The page (`/login`, `/register` or `/sso-callback`) reads it with `destinationFrom(searchParams)` (`features/auth/server.ts`): the first `redirect_url` if repeated, passed through `safeRedirect(redirectUrl, origin)` (`features/auth/redirects.ts`) with the request's origin (`x-forwarded-host` / `x-forwarded-proto` first, then `host`). The result goes to the form as `redirectUrl`, and the user lands back on the exact page, e.g. `/tools/<id>` or `/tools?category=garden`.
+3. `DEFAULT_REDIRECT` (`/tools`) applies when there is no usable `redirect_url`, such as the header's plain `/login` link.
+
+`safeRedirect` returns the path with its query and hash, or `/tools` when the value is:
+- missing or blank, or unparseable;
+- protocol-relative (`//host`, `\\host`) or a same-origin URL whose path starts `//`;
+- not `http:` / `https:` (`javascript:`, `data:`, …) or on another origin;
+- an auth page: `/login`, `/register`, `/sso-callback` or anything under them (it would loop).
+
+It accepts absolute same-origin URLs (what `auth.protect()` and `signInToBookmarkUrl` send) and relative paths.
+
+`authHref(path, destination)` builds links between the auth pages that keep the destination: `/register?redirect_url=%2Flistings%2Fnew`, or a plain `/register` when the destination is `/tools`. The "Sign up" / "Sign in" links, the Google `redirectCallbackUrl` and the SSO callback's hand-backs all use it.
 
 The bookmark button builds the same kind of link itself: a signed-out click goes to `/login?redirect_url=<origin>/tools/<id>?bookmark=1`, and the tool's page bookmarks it after sign-in (see [lending.md](lending.md#bookmarks)).
 
@@ -116,16 +141,148 @@ The bookmark button builds the same kind of link itself: a signed-out click goes
 
 ## Sign-in and sign-up pages
 
-Clerk's prebuilt components on optional catch-all routes, so Clerk can use sub-paths for its steps (verification, SSO callbacks):
+LendLoop's own forms on Clerk Core 3's signal hooks (`useSignIn()` / `useSignUp()` from `@clerk/nextjs`, returning `{ signIn | signUp, errors, fetchStatus }`; not `@clerk/nextjs/legacy`). Plain routes, every step on the same URL:
 
-| Route | File | Component |
+| Route | File | Renders |
 |---|---|---|
-| `/login` | `app/(auth)/login/[[...login]]/page.tsx` | `<SignIn path="/login" signUpUrl="/register" fallbackRedirectUrl="/tools" />` |
-| `/register` | `app/(auth)/register/[[...register]]/page.tsx` | `<SignUp path="/register" signInUrl="/login" fallbackRedirectUrl="/tools" />` |
+| `/login` | `app/(auth)/login/page.tsx` | `<SignInForm redirectUrl={destination} />` |
+| `/register` | `app/(auth)/register/page.tsx` | `<SignUpForm redirectUrl={destination} />` |
+| `/sso-callback` | `app/(auth)/sso-callback/page.tsx` | `<SsoCallback redirectUrl={destination} />` |
 
-Which methods appear (email, Google, …) is configured in the Clerk Dashboard, not in code.
+`app/(auth)/layout.tsx` wraps all three in `AuthShell`. The pages are async Server Components with their own `metadata` titles:
+
+```tsx
+export default async function LoginPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const destination = await destinationFrom(searchParams)
+  const { userId } = await auth()
+  if (userId) redirect(destination)
+  return <SignInForm redirectUrl={destination} />
+}
+```
+
+Signed-in visitors to `/login` or `/register` go straight to the destination. `/sso-callback` has no such check: the callback itself activates the session. Sub-paths (`/login/factor-one`, `/login/tasks/*`, …) no longer exist and 404.
+
+### Components (`features/auth/components/`)
+
+| Component | What it is |
+|---|---|
+| `AuthShell` | Server Component. Two columns from `lg`: a `bg-primary` brand panel (`GlyphField color="#34d399"` behind `data-slot="auth-background"`, inverted `Logo`, tagline as a `figure`/`blockquote`, not a heading) and the page centred in `max-w-sm`; below `lg` only the form, with a `Logo` above it. Each page brings its own `h1`. |
+| `AuthParts` | `AuthHeading` (the step's `h1` and a muted line), `FormAlert` (`role="alert"`, form-level error), `OrDivider`, `GoogleButton` ("Continue with Google" / "Redirecting to Google…") |
+| `SignInForm` | `"use client"`. Steps: `credentials`, `second-factor`, `reset-email`, `reset-code`, `reset-password` |
+| `SignUpForm` | `"use client"`. Steps: `details`, `verify` |
+| `EmailCodeStep` | `"use client"`. "Check your email": 6-digit code (`autoComplete="one-time-code"`), Send / Resend with a 30s cooldown (`RESEND_SECONDS`, a `sonner` toast on resend), and a back link. `codeSent={false}` shows "Send code" first. |
+| `ResetPasswordSteps` | `"use client"`. `ResetEmailStep` ("Reset your password") and `NewPasswordStep` ("Choose a new password") |
+| `SsoCallback` | `"use client"`. "Signing you in…" with a `role="status"` spinner, around Clerk's `<HandleSSOCallback>` |
+
+Forms use react-hook-form with zod schemas from `features/auth/forms.ts`: `emailSchema` (trimmed, required, `z.email`), `newPasswordSchema` (`PASSWORD_MIN` = 15, matching the Clerk Dashboard rule), `codeSchema` (6 digits). Names are optional, trimmed, at most 100 characters.
+
+### Sign-in flow (`SignInForm`)
+
+| Action | Clerk call |
+|---|---|
+| Email + password | `signIn.password({ emailAddress, password })` |
+| Google | `signIn.sso({ strategy: 'oauth_google', redirectUrl, redirectCallbackUrl: authHref('/sso-callback', redirectUrl) })` |
+| Second factor | `signIn.mfa.sendEmailCode()`, `signIn.mfa.verifyEmailCode({ code })` |
+| Forgot password | `signIn.create({ identifier })`, `signIn.resetPasswordEmailCode.sendCode()`, `.verifyCode({ code })`, `.submitPassword({ password })` |
+| Finish | `signIn.finalize({ navigate })` |
+| Back / "Use a different account" | `signIn.reset()` |
+
+After each successful step, `signInNextStep(signIn.status, signIn.supportedSecondFactors)` (`features/auth/flow.ts`) decides what comes next:
+
+| `signIn.status` | Next |
+|---|---|
+| `complete` | `finalize` |
+| `needs_second_factor` or `needs_client_trust`, with an `email_code` factor | send the code, show `EmailCodeStep` (the address is the factor's `safeIdentifier`) |
+| `needs_new_password` (after the reset code) | `NewPasswordStep` |
+| anything else | `UNSUPPORTED_SIGN_IN`: "This account needs an extra sign-in step that LendLoop doesn't support yet…" |
+
+On first render, a sign-in that is already waiting for an email code (handed back by the SSO callback) opens on the code step with `codeSent={false}`.
+
+### Sign-up flow (`SignUpForm`)
+
+| Action | Clerk call |
+|---|---|
+| Details | `signUp.password({ emailAddress, password, firstName?, lastName? })` (names only when filled) |
+| Google | `signUp.sso({ … })`, same arguments as sign-in |
+| Verify email | `signUp.verifications.sendEmailCode()`, `signUp.verifications.verifyEmailCode({ code })` |
+| Finish | `signUp.finalize({ navigate })` |
+| "Use a different email" | `signUp.reset()` |
+
+`signUpNextStep(signUp.status, signUp.unverifiedFields)`: `complete` → finalize; `missing_requirements` with `email_address` unverified → send the code and show `EmailCodeStep`; anything else → `UNSUPPORTED_SIGN_UP`.
+
+The form has `<div id="clerk-captcha" />` above the submit button, where Clerk mounts its bot-protection challenge when the instance turns it on. `<HandleSSOCallback>` renders its own mount for Google sign-ups.
+
+### Finishing: `finalize({ navigate })`
+
+`useNavigateAfterAuth(destination)` (`features/auth/hooks/`) returns `navigateAfterAuth(destination, { replace: router.replace })` (`features/auth/flow.ts`), the `navigate` callback Clerk calls just before it activates the session:
+
+```ts
+export function navigateAfterAuth(destination: string, { replace, assign = (url) => window.location.assign(url) }: Navigation) {
+  return async ({ decorateUrl }: { decorateUrl: (url: string) => string }) => {
+    const url = decorateUrl(destination)
+    if (/^https?:\/\//i.test(url)) assign(url)   // Clerk's Safari cookie refresh: full page load
+    else replace(url)
+  }
+}
+```
+
+Every Clerk method is called through `attempt(() => signIn.password(…))`, which returns the `{ error }` the method resolved, or the error it threw (e.g. `resetPasswordEmailCode.sendCode()` without a sign-in), or `null`.
+
+### SSO callback (`SsoCallback`)
+
+Google returns to `/sso-callback?redirect_url=…`. `<HandleSSOCallback>` works out what the attempt needs:
+
+```tsx
+<HandleSSOCallback
+  navigateToApp={navigateAfterAuth(redirectUrl, { replace })}
+  navigateToSignIn={() => replace(authHref('/login', redirectUrl))}
+  navigateToSignUp={() => replace(authHref('/register', redirectUrl))}
+/>
+```
+
+### Error messages (`features/auth/errors.ts`)
+
+`authErrors(error, flow)` (`flow` is `'sign-in' | 'sign-up' | 'reset'`) turns a Clerk error into `{ fields, global }`: per-field messages keyed by `emailAddress | password | code | firstName | lastName`, and at most one form-level message. `applyAuthErrors(form.setError, errors, formFields)` (`forms.ts`) puts field messages on the form's fields and returns the rest for `FormAlert`; `errorSummary(errors)` gives one message where there are no fields (Google button, a failed first code send).
+
+| Clerk code | Message (`MESSAGES`) | Where |
+|---|---|---|
+| `form_password_incorrect`, `form_identifier_not_found`, `strategy_for_user_invalid` | `credentials` ("That email and password don't match."); `resetUnavailable` in the reset flow | form |
+| `form_identifier_exists` | `emailTaken` | email |
+| `form_password_pwned` | `breachedSignIn` (points to "Forgot password?") on sign-in, `breached` otherwise | password |
+| `form_password_length_too_short` | `shortPassword` | password |
+| `form_password_not_strong_enough`, `form_password_validation_failed`, `form_password_size_in_bytes_exceeded` | `weakPassword` | password |
+| `form_code_incorrect` / `verification_expired` / `verification_failed` | `wrongCode` / `expiredCode` / `tooManyCodes` | code |
+| `form_param_format_invalid`, `form_param_value_invalid` on the email | `invalidEmail` | email |
+| `too_many_requests`, or HTTP status 429 | `rateLimited` | form |
+| `user_locked` | `locked` | form |
+| `captcha_invalid`, `captcha_unavailable`, `captcha_missing_token` | `captcha` | form |
+| `session_exists`, `identifier_already_signed_in` | `alreadySignedIn` | form |
+| `factor_not_found` (reset flow) | `noPassword` ("Try “Continue with Google”") | form |
+
+Other codes use Clerk's `longMessage` (then `message`) on the field named by `meta.paramName`, or Clerk's `longMessage` as the form message; with nothing usable, `generic`.
+
+### Not supported
+
+The forms handle exactly what the Clerk Dashboard has enabled: email + password, email verification code, and Google. Not handled:
+
+- other second factors: TOTP, SMS, backup codes; passkeys;
+- `needs_first_factor`, `needs_protect_check` and other statuses (shown as the unsupported message);
+- session tasks (Clerk's `/login/tasks/*` pages are gone);
+- resuming a sign-up after a page reload (the form starts at the details step).
+
+### Adding a sign-in method
+
+Which methods Clerk accepts is set in the Clerk Dashboard, but the forms only offer the ones coded here. To add one (another OAuth provider, phone, passkeys, a second factor):
+
+1. Enable it in the Clerk Dashboard.
+2. Add the UI and the Clerk calls to `SignInForm` / `SignUpForm` (e.g. another `sso({ strategy: 'oauth_<provider>' })` button), any new status to `signInNextStep` / `signUpNextStep`, and its error codes to `errors.ts`.
+3. Extend `clerkFakes.ts` and the form tests.
+
+Enabling a method in the Dashboard without step 2 leaves users who need it on the unsupported message.
 
 ## Signed-in UI
+
+`<UserButton>` and the profile modal (`openUserProfile()`) below are Clerk's prebuilt UI, themed by `@clerk/ui`, and still show Clerk's branding on the free plan.
 
 - `components/layout/NavAuth.tsx` (home header, right side): `<Show when="signed-out">` shows a Sign in link to `/login`, then "Lend a tool" (`/listings/new`, which asks for sign-in first); `<Show when="signed-in">` shows "Go to the board" (`/tools`), then `<UserButton />`. It renders on the server, so it is wrapped in `<Suspense>`.
 - `components/layout/SidebarUser.tsx` (the sidebar footer, in `AppSidebar.tsx`): the signed-in user as a row styled like the nav items, a `SidebarMenuButton` with a 32px avatar filling its height (no padding around it) (`useUser()`'s `imageUrl`, initials as the fallback) and the name (the email when there is none). It opens a dropdown with the name and email, **Manage account** (`useClerk().openUserProfile()`: Clerk's profile modal) and **Sign out** (`useClerk().signOut({ redirectUrl: '/' })`). On the icon rail only the avatar shows. It renders nothing until Clerk has a signed-in user.
@@ -167,6 +324,9 @@ Clerk says who the user is; Convex says what they may do. The role (`admin` | `u
 ## Testing
 
 - Components: mock `@clerk/nextjs` (`Show`, `UserButton`, `useAuth`, `useUser`, `useClerk`) — see `components/layout/__tests__/NavAuth.test.tsx` and `SidebarUser.test.tsx`.
+- Auth forms: `features/auth/components/__tests__/` mocks `useSignIn` / `useSignUp` to return fakes of the signal objects from `clerkFakes.ts` (`fakeSignIn`, `fakeSignUp`, `finalizeNavigates`, `clerkError`, `pending`); see [testing.md](testing.md#faking-clerks-signal-hooks). `SsoCallback.test.tsx` mocks `HandleSSOCallback` to capture its `navigateTo*` props. `AuthShell.test.tsx` mocks `GlyphField`.
+- Pure helpers: `features/auth/{redirects,errors,flow,forms}.test.ts` and `hooks/useNavigateAfterAuth.test.ts`.
+- Pages: `app/(auth)/__tests__/auth-pages.test.tsx` awaits the async pages with `auth`, `redirect` and `headers` mocked and the forms replaced by recorders, checking the `redirectUrl` each form gets (default, absolute same-origin, first of several, other origin, forwarded headers), the signed-in redirect, and the layout.
 - tRPC: mock `@clerk/nextjs/server`'s `auth` to resolve `{ userId }` — see `server/routers/__tests__/auth.test.ts`.
 - Convex functions: `t.withIdentity({ subject: 'user_123', ... })` simulates a verified Clerk token. For an admin, store the user and run `internal.admin.setRole` ([testing.md](testing.md#admin-callers-in-convex-tests)).
-- E2E (`e2e/auth.spec.ts`, `e2e/lending.spec.ts`) checks the redirects (including `redirect_url`) and that the Clerk pages render. Full sign-in flows need `@clerk/testing` and a Clerk test user.
+- E2E: `e2e/auth.spec.ts` checks the auth guard, that `/login` and `/register` render LendLoop's forms with no "Secured by Clerk", that the links between them keep `redirect_url`, and that "Forgot password?" opens the reset step. `e2e/lending.spec.ts` checks the `redirect_url` per route. Full sign-in flows need `@clerk/testing` and a Clerk test user.

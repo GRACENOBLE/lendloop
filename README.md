@@ -20,7 +20,7 @@ A Next.js 16 web app with a [Convex](https://convex.dev) backend, written in Typ
 |---|---|
 | Web | Next.js 16 (App Router), React 19, TypeScript 5, Tailwind CSS 4, shadcn/ui |
 | Backend | Convex: database, queries and mutations, file storage, reactive updates |
-| Auth | Clerk: prebuilt sign-in UI, sessions in Next.js, tokens verified by Convex |
+| Auth | Clerk: custom sign-in forms on Clerk's hooks, sessions in Next.js, tokens verified by Convex |
 | Server-only API | tRPC v11 + React Query v5 |
 | Push notifications | Firebase Cloud Messaging; tokens stored in Convex |
 | Testing | Vitest + Testing Library, `convex-test`, Playwright |

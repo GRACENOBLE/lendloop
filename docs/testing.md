@@ -14,6 +14,10 @@ sources:
   - convex/crons.test.ts
   - convex/lib/permissions.test.ts
   - app/(dashboard)/__tests__/dashboard.test.tsx
+  - app/(auth)/__tests__/auth-pages.test.tsx
+  - features/auth/components/__tests__/clerkFakes.ts
+  - features/auth/components/__tests__/SignInForm.test.tsx
+  - features/auth/components/__tests__/SsoCallback.test.tsx
   - components/layout/__tests__/NavAuth.test.tsx
   - components/layout/__tests__/AppSidebar.test.tsx
   - features/admin/components/__tests__/AdminLoans.test.tsx
@@ -56,8 +60,10 @@ pnpm test:e2e      # playwright test — E2E tests in e2e/
 __tests__/                         # root-level page tests (page.test.tsx, button.test.tsx, sentry.test.ts)
 __mocks__/next/                    # image.tsx, link.tsx — aliased in vitest.config.ts
 app/(dashboard)/__tests__/         # tests for a route group's pieces
+app/(auth)/__tests__/              # the async auth pages and layout (auth-pages.test.tsx)
 components/layout/__tests__/       # tests in a __tests__/ subfolder next to the components
-features/<feature>/components/__tests__/   # feature component tests (lending, admin)
+features/<feature>/components/__tests__/   # feature component tests (lending, admin, auth; + fixtures.ts, clerkFakes.ts)
+features/<feature>/*.test.ts       # co-located tests for a feature's pure helpers
 lib/useUpload.test.ts              # co-located hook/utility tests
 convex/<module>.test.ts            # convex-test tests next to each module
 convex/test.setup.ts               # `modules` glob for convex-test
@@ -105,7 +111,7 @@ export default defineConfig({
 | `lib/` functions and hooks | `lib/foo.test.ts` | Pure unit, or `renderHook` for hooks |
 | Client Components (`"use client"`) | Co-located or `__tests__/` | `render` + `screen`; mock `convex/react` and `@clerk/nextjs` |
 | Route-level pages | `__tests__/<route>.test.tsx` | Render synchronous pages in jsdom |
-| Async Server Components | Extract logic and test that; render the pieces | Full page rendering via Playwright (`e2e/`) |
+| Async Server Components | Extract logic and test that; render the pieces | Full page rendering via Playwright (`e2e/`); small async pages can be awaited and rendered in jsdom with their server APIs mocked (`app/(auth)/__tests__/auth-pages.test.tsx`) |
 
 ## Patterns
 
@@ -299,6 +305,47 @@ describe('Home page', () => {
 
 To switch between signed-in and signed-out per test, keep the state in `vi.hoisted` and reset it in `beforeEach` (`components/layout/__tests__/NavAuth.test.tsx`).
 
+### Faking Clerk's signal hooks
+
+The auth forms (`features/auth/components/`) call methods on the `signIn` / `signUp` objects from `useSignIn()` / `useSignUp()`. `features/auth/components/__tests__/clerkFakes.ts` builds stand-ins for them:
+
+| Export | What it does |
+|---|---|
+| `fakeSignIn()` / `fakeSignUp()` | Objects with the fields the forms read (`status`, `identifier`, `supportedSecondFactors`; `emailAddress`, `unverifiedFields`) as plain properties, and every method (`password`, `sso`, `finalize`, `reset`, `create`, `mfa.*`, `resetPasswordEmailCode.*`, `verifications.*`) as a `vi.fn` resolving `{ error: null }` |
+| `finalizeNavigates(resource)` | Makes `finalize` call the `navigate` it was given with an identity `decorateUrl`, as Clerk does |
+| `clerkError(code, paramName?, status = 422)` | A Clerk API error, `{ status, errors: [{ code, meta: { paramName } }] }`, to resolve as `{ error }` |
+| `pending()` | A promise that never settles, to hold a method in flight (e.g. "Redirecting to Google…") |
+
+```tsx
+const mocks = vi.hoisted(() => ({ signIn: null as unknown, replace: vi.fn() }))
+vi.mock('@clerk/nextjs', () => ({
+  useSignIn: () => ({ signIn: mocks.signIn, errors: {}, fetchStatus: 'idle' }),
+}))
+vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: mocks.replace }) }))
+
+let signIn: FakeSignIn
+beforeEach(() => {
+  signIn = fakeSignIn()
+  mocks.signIn = signIn
+})
+
+// A step that moves Clerk's status: set it in the method's implementation.
+signIn.password.mockImplementation(async () => {
+  signIn.status = 'needs_second_factor'
+  signIn.supportedSecondFactors = [{ strategy: 'email_code', safeIdentifier: 'a**@example.com' }]
+  return { error: null }
+})
+
+// A failure: resolve the error, as Clerk's methods do.
+signIn.password.mockResolvedValue({ error: clerkError('form_password_incorrect', 'password') })
+```
+
+`SsoCallback.test.tsx` mocks `HandleSSOCallback` with a component that records its `navigateToApp` / `navigateToSignIn` / `navigateToSignUp` props, then calls them.
+
+### Async Server Component pages
+
+`app/(auth)/__tests__/auth-pages.test.tsx` renders the async auth pages in jsdom by awaiting them first (`render(await LoginPage({ searchParams: Promise.resolve({…}) }))`). It mocks `@clerk/nextjs/server`'s `auth`, `next/headers`' `headers` and `next/navigation`'s `redirect` (throwing `NEXT_REDIRECT`, as Next does), and replaces each form with a recorder of the props it receives.
+
 ### E2E test
 
 ```ts
@@ -310,7 +357,7 @@ test('redirects /dashboard to /login when signed out', async ({ page }) => {
 })
 ```
 
-Full sign-in flows need `@clerk/testing` and a Clerk test user (not set up).
+`e2e/auth.spec.ts` also checks that `/login` and `/register` render LendLoop's forms without "Secured by Clerk", that the links between them keep `redirect_url`, and that "Forgot password?" opens the reset step. Full sign-in flows need `@clerk/testing` and a Clerk test user (not set up).
 
 ## TDD mandate
 

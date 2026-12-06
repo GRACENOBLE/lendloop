@@ -2,8 +2,8 @@ import { test, expect, type Page } from '@playwright/test'
 
 // Signed-out visitors can see the public feed, but every lending page sits behind sign-in.
 // clerkMiddleware's auth.protect() sends them to /login?redirect_url=<the page they asked
-// for>, and Clerk's <SignIn> prefers that redirect_url over its fallbackRedirectUrl, so
-// signing in lands them back on that exact page. Completing sign-in needs @clerk/testing
+// for>, and the sign-in page (features/auth) sends them back to that redirect_url (made
+// safe by safeRedirect, /tools without one), so signing in lands them on that exact page. Completing sign-in needs @clerk/testing
 // and a test user, so these tests stop at the redirect.
 
 // Shaped like a Convex id; it doesn't need to exist for the redirect.
