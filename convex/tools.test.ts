@@ -640,6 +640,41 @@ describe('tools.update', () => {
   })
 })
 
+describe('photos shared before one-listing-per-photo', () => {
+  /** Alice's drill and Bob's rake share one photo, as tools.create allowed before by_image. */
+  async function sharedPhoto() {
+    const s = setup()
+    const imageId = await storeImage(s.t)
+    const aliceTool = await s.asAlice.mutation(api.tools.create, { ...drill, imageId })
+    const bobTool = await s.asBob.mutation(api.tools.create, rake)
+    await s.t.run((ctx) => ctx.db.patch('tools', bobTool, { imageId }))
+    return { ...s, imageId, aliceTool, bobTool }
+  }
+
+  it('keeps the photo when one of the listings is removed', async () => {
+    const { t, asBob, asAlice, imageId, aliceTool, bobTool } = await sharedPhoto()
+    await asBob.mutation(api.tools.remove, { toolId: bobTool })
+    expect(await imageExists(t, imageId)).toBe(true)
+    expect((await asAlice.query(api.tools.get, { toolId: aliceTool }))?.imageUrl).not.toBeNull()
+  })
+
+  it('keeps the photo when one of the listings drops or replaces it', async () => {
+    const { t, asBob, imageId, bobTool } = await sharedPhoto()
+    await asBob.mutation(api.tools.update, { toolId: bobTool, ...rake, imageId: null })
+    expect(await imageExists(t, imageId)).toBe(true)
+    await t.run((ctx) => ctx.db.patch('tools', bobTool, { imageId }))
+    await asBob.mutation(api.tools.update, { toolId: bobTool, ...rake, imageId: await storeImage(t) })
+    expect(await imageExists(t, imageId)).toBe(true)
+  })
+
+  it('deletes the photo once the last listing using it lets go', async () => {
+    const { t, asAlice, asBob, imageId, aliceTool, bobTool } = await sharedPhoto()
+    await asBob.mutation(api.tools.remove, { toolId: bobTool })
+    await asAlice.mutation(api.tools.remove, { toolId: aliceTool })
+    expect(await imageExists(t, imageId)).toBe(false)
+  })
+})
+
 describe('tools.remove', () => {
   it('rejects signed-out callers', async () => {
     const { t, asAlice } = setup()

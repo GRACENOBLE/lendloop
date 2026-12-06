@@ -118,13 +118,13 @@ Edit (`tools.update({ toolId, name, category, condition, description, imageId? }
 
 - Owner only (`canEditTool` in `convex/lib/permissions.ts`). Admins can't edit other people's listings (`forbidden`, `only the owner can edit this listing`).
 - Same trimming and length checks as `create`.
-- `imageId`: left out keeps the photo, `null` removes it, a storage id replaces it. A replacement goes through `requireImage` (must exist, not used by another listing). Passing the tool's current `imageId` is not a change: it is accepted and not checked. A replaced or removed photo is deleted from storage; on a rejected update both photos stay.
+- `imageId`: left out keeps the photo, `null` removes it, a storage id replaces it. A replacement goes through `requireImage` (must exist, not used by another listing). Passing the tool's current `imageId` is not a change: it is accepted and not checked. A replaced or removed photo is deleted from storage once no other listing uses it (`releaseImage`: listings made before the one-listing-per-photo check may share one); on a rejected update both photos stay.
 
 Remove (`tools.remove({ toolId })`):
 
 - The owner or any admin (`canRemoveTool`); anyone else gets `forbidden`.
 - The owner can't remove a tool while it is on loan (`conflict`, `this tool is on loan; mark it returned first`). An admin can.
-- Side effects: the tool's bookmarks are deleted (`by_tool`), its pending requests are declined (`decidedAt` set), and its photo is deleted from storage. Approved, returned and declined loans stay as history; `myRequests` and `incoming` skip them, and `admin.allLoans` shows them with `toolName: null`.
+- Side effects: the tool's bookmarks are deleted (`by_tool`), its pending requests are declined (`decidedAt` set), and its photo is deleted from storage after the tool, unless another listing still uses it (`releaseImage`). Approved, returned and declined loans stay as history; `myRequests` and `incoming` skip them, and `admin.allLoans` shows them with `toolName: null`.
 
 Who may do what is decided on the server only. The UI reads `canEdit` / `canRemove` from `tools.get` and never checks roles (see [convex.md](convex.md#roles-and-permissions)).
 

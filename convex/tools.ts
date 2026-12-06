@@ -295,8 +295,17 @@ async function requireImage(ctx: MutationCtx, imageId: Id<'_storage'>) {
   if (usedBy) fail('invalid_argument', 'image is already in use')
 }
 
-/** Deletes a tool's old photo from storage, if it is still there. */
-async function deleteImage(ctx: MutationCtx, imageId: Id<'_storage'>) {
+/**
+ * Deletes a photo a listing has just let go of, unless another listing still uses it or it
+ * is already gone. Call it after the listing's own reference is cleared: listings made
+ * before `requireImage` checked `by_image` can share a photo.
+ */
+async function releaseImage(ctx: MutationCtx, imageId: Id<'_storage'>) {
+  const stillUsed = await ctx.db
+    .query('tools')
+    .withIndex('by_image', (q) => q.eq('imageId', imageId))
+    .first()
+  if (stillUsed) return
   if (await ctx.db.system.get('_storage', imageId)) await ctx.storage.delete(imageId)
 }
 
@@ -362,7 +371,7 @@ export const update = mutation({
       // Patching a field to undefined removes it.
       ...(photoChanges ? { imageId: imageId ?? undefined } : {}),
     })
-    if (photoChanges && tool.imageId) await deleteImage(ctx, tool.imageId)
+    if (photoChanges && tool.imageId) await releaseImage(ctx, tool.imageId)
     return null
   },
 })
@@ -399,8 +408,9 @@ export const remove = mutation({
       pending.map((loan) => ctx.db.patch('loans', loan._id, { status: 'declined', decidedAt })),
     )
 
-    if (tool.imageId) await deleteImage(ctx, tool.imageId)
+    // Delete the tool first so releaseImage only finds other listings' references.
     await ctx.db.delete('tools', toolId)
+    if (tool.imageId) await releaseImage(ctx, tool.imageId)
     return null
   },
 })
