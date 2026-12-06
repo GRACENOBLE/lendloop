@@ -43,14 +43,13 @@ const renderSidebar = (open = true) =>
   )
 
 describe('AppSidebar navItems', () => {
-  it('puts the lending pages first, then dashboard and settings, then the admin pages', () => {
+  it('puts the lending pages first, then settings, then the admin pages', () => {
     expect(navItems.map(({ title, url, group }) => [title, url, group])).toEqual([
       ['Board', '/tools', 'lending'],
       ['My listings', '/listings', 'lending'],
       ['My requests', '/requests', 'lending'],
       ['Saved items', '/bookmarks', 'lending'],
       ['Incoming requests', '/incoming', 'lending'],
-      ['Dashboard', '/dashboard', 'account'],
       ['Settings', '/settings', 'account'],
       ['All loans', '/admin/loans', 'admin'],
     ])

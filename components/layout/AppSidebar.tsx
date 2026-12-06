@@ -3,7 +3,6 @@
 import {
   ArrowDataTransferHorizontalIcon,
   Bookmark01Icon,
-  DashboardSquare02Icon,
   GridViewIcon,
   InboxIcon,
   PackageIcon,
@@ -42,7 +41,6 @@ export const navItems: { title: string; url: string; icon: IconData; group: NavG
   { title: 'My requests', url: '/requests', icon: SentIcon, group: 'lending' },
   { title: 'Saved items', url: '/bookmarks', icon: Bookmark01Icon, group: 'lending' },
   { title: 'Incoming requests', url: '/incoming', icon: InboxIcon, group: 'lending' },
-  { title: 'Dashboard', url: '/dashboard', icon: DashboardSquare02Icon, group: 'account' },
   { title: 'Settings', url: '/settings', icon: Settings01Icon, group: 'account' },
   // Shown to admins only (AdminNav); the pages and functions check the role themselves.
   { title: 'All loans', url: '/admin/loans', icon: ArrowDataTransferHorizontalIcon, group: 'admin' },

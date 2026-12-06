@@ -15,10 +15,7 @@ sources:
   - features/auth/redirects.ts
   - proxy.ts
   - app/(dashboard)/layout.tsx
-  - app/(dashboard)/dashboard/page.tsx
-  - app/(dashboard)/dashboard/ProfileCard.tsx
   - app/(dashboard)/settings/page.tsx
-  - app/(dashboard)/dashboard/profileFromClerkUser.ts
   - app/(dashboard)/tools/page.tsx
   - app/(dashboard)/tools/[toolId]/page.tsx
   - app/(dashboard)/tools/[toolId]/error.tsx
@@ -60,10 +57,10 @@ App Router only. No Pages Router. Never create files in a `pages/` directory.
 Add route segments as directories under `app/`:
 ```
 app/
-  dashboard/
-    page.tsx        → /dashboard
-    settings/
-      page.tsx      → /dashboard/settings
+  listings/
+    page.tsx        → /listings
+    new/
+      page.tsx      → /listings/new
 ```
 
 ## Route groups
@@ -86,7 +83,6 @@ app/
                           whose content scrolls inside it: AppScroll, its own
                           Lenis instance ([data-app-scroll]). Top bar: SidebarTrigger,
                           HeaderToolSearch, "List a tool".
-    dashboard/page.tsx        → /dashboard
     settings/page.tsx         → /settings
     tools/page.tsx            → /tools              (the lending board; ?category= (any number) and ?q= filters, set from the top bar)
     tools/[toolId]/page.tsx   → /tools/:toolId      (tool detail + borrow form)
@@ -107,7 +103,7 @@ No route file checks roles. `/admin/loans` is protected for sign-in like the res
 
 ### Protection and redirect-back
 
-`proxy.ts` protects `/dashboard(.*)`, `/settings(.*)`, `/tools(.*)`, `/listings(.*)`, `/requests(.*)`, `/incoming(.*)`, `/bookmarks(.*)` and `/admin(.*)` with Clerk's `auth.protect()`. It checks sign-in only, not roles. A signed-out request is redirected to `/login?redirect_url=<requested URL>` (query string included, e.g. `/tools?category=garden`). The auth pages read it with `destinationFrom(searchParams)` (`features/auth/server.ts`), which runs it through `safeRedirect` (`features/auth/redirects.ts`): same-origin paths are kept, anything else (another origin, `javascript:`, an auth page) becomes `/tools`, as does a missing `redirect_url`. The forms send the user there after sign-in or sign-up.
+`proxy.ts` protects `/settings(.*)`, `/tools(.*)`, `/listings(.*)`, `/requests(.*)`, `/incoming(.*)`, `/bookmarks(.*)` and `/admin(.*)` with Clerk's `auth.protect()`. It checks sign-in only, not roles. A signed-out request is redirected to `/login?redirect_url=<requested URL>` (query string included, e.g. `/tools?category=garden`). The auth pages read it with `destinationFrom(searchParams)` (`features/auth/server.ts`), which runs it through `safeRedirect` (`features/auth/redirects.ts`): same-origin paths are kept, anything else (another origin, `javascript:`, an auth page) becomes `/tools`, as does a missing `redirect_url`. The forms send the user there after sign-in or sign-up.
 
 Every `(dashboard)` page also calls `currentUser()` from `@clerk/nextjs/server` and redirects to `/login` when it is null. The sign-in and sign-up routes are plain routes: every step (code entry, forgot password) is a state of the form on the same URL, and sub-paths such as `/login/tasks/*` 404. See [auth.md](auth.md#sign-in-and-sign-up-pages).
 

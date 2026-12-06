@@ -18,8 +18,6 @@ sources:
   - features/auth/components/
   - features/auth/components/__tests__/clerkFakes.ts
   - e2e/auth.spec.ts
-  - app/(dashboard)/dashboard/page.tsx
-  - app/(dashboard)/dashboard/profileFromClerkUser.ts
   - app/(dashboard)/settings/page.tsx
   - components/layout/NavAuth.tsx
   - components/layout/SidebarUser.tsx
@@ -88,7 +86,6 @@ The Clerk Dashboard must match the forms: email address + password (minimum leng
 
 ```ts
 const isProtectedRoute = createRouteMatcher([
-  '/dashboard(.*)',
   '/settings(.*)',
   '/tools(.*)',
   '/listings(.*)',
@@ -299,7 +296,7 @@ export default async function SettingsPage() {
 }
 ```
 
-The dashboard turns the Clerk user into its profile fallback with `profileFromClerkUser` and swaps in the live Convex profile on the client ([data-fetching.md](data-fetching.md#server-components)). Use `auth()` instead of `currentUser()` when only the user id is needed: it reads the session without a Clerk API call.
+Use `auth()` instead of `currentUser()` when only the user id is needed: it reads the session without a Clerk API call.
 
 ## tRPC
 
