@@ -123,7 +123,7 @@ Change the schema by editing `schema.ts`. `convex dev` applies it on push and re
 | `tools` | `listPublic({ categories?, search? })`, `publicCategoryCounts` | query | none (no owner details; counts only) |
 | `tools` | `list({ categories?, search? })`, `suggest({ search, categories? })`, `get({ toolId })`, `myListings` | query | optional (`[]` / `null` when signed out). `get` also returns `ownerTrusted`, `canEdit` (`canEditTool`) and `canRemove` (`canRemoveTool`); both flags are `false` for a caller with no `users` row |
 | `tools` | `create({ name, category, condition, description, imageId? })` | mutation | required. `imageId` must exist and not be used by any other listing (`requireImage`) |
-| `tools` | `update({ toolId, name, category, condition, description, imageId? })` | mutation | required; owner only (`canEditTool`), admins included. `imageId`: omitted keeps the photo, `null` removes it, an id replaces it; a replaced or removed photo is deleted from storage. A new id goes through `requireImage`; passing the tool's current id is not a change and is not checked |
+| `tools` | `update({ toolId, name, category, condition, description, imageId? })` | mutation | required; owner only (`canEditTool`), admins included. `imageId`: omitted keeps the photo, `null` removes it, an id replaces it; a replaced or removed photo is deleted from storage once no other listing uses it (`releaseImage`). A new id goes through `requireImage`; passing the tool's current id is not a change and is not checked |
 | `tools` | `remove({ toolId })` | mutation | required; owner or admin (`canRemoveTool`). Owner can't remove while on loan; an admin can. Deletes the tool's bookmarks and photo, declines its pending requests, keeps other loans as history |
 | `loans` | `myRequests`, `incoming` | query | optional (`[]` when signed out). `myRequests` rows include `ownerTrusted` |
 | `loans` | `request({ toolId, startDate, endDate })` | mutation | required; not the tool's owner |
@@ -277,7 +277,7 @@ it('returns the profile for a signed-in user', async () => {
   await t.finishAllScheduledFunctions(vi.runAllTimers)   // runs the self-scheduled batches
   ```
 
-  Storage and scheduled jobs are read with `t.run(ctx => ctx.db.system.query('_storage' | '_scheduled_functions').collect())` and `ctx.db.system.get('_storage', id)`.
+  Storage and scheduled jobs are read with `t.run(ctx => ctx.db.system.query('_storage').collect())` (or `'_scheduled_functions'` for scheduled jobs) and `ctx.db.system.get('_storage', id)`.
 - Cron definitions (`convex/crons.test.ts`): import the default export of `crons.ts` and assert on `crons.crons`; nothing runs:
 
   ```ts
