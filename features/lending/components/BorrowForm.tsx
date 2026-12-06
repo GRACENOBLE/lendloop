@@ -116,7 +116,7 @@ export function BorrowForm({ toolId, onLoan }: BorrowFormProps) {
             </span>
           </>
         ) : (
-          <span className="text-muted-foreground">Pick the first and last day.</span>
+          <span className="text-muted-foreground">No dates picked yet.</span>
         )}
       </p>
       {error && (

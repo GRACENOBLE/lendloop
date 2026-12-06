@@ -237,7 +237,7 @@ describe('borrow form', () => {
   it('starts with nothing picked, and says what to do', async () => {
     const user = userEvent.setup()
     renderView()
-    expect(summary()).toHaveTextContent(/pick the first and last day/i)
+    expect(summary()).toHaveTextContent('No dates picked yet.')
     await send(user)
     expect(screen.getByRole('alert')).toHaveTextContent(/choose a start date/i)
     expect(mocks.request).not.toHaveBeenCalled()
