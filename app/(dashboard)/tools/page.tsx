@@ -13,7 +13,7 @@ export default async function ToolsPage() {
   return (
     <PageContainer fill className="max-w-none">
       {/* No visible title: the board speaks for itself. The h1 stays for screen readers. */}
-      <h1 className="sr-only">The board</h1>
+      <h1 className="sr-only">Tools</h1>
       {/* ToolBoard reads ?category= from the URL. */}
       <Suspense fallback={<ToolGridSkeleton />}>
         <ToolBoard />

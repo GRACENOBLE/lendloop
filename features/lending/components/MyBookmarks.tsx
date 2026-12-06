@@ -23,7 +23,7 @@ export function MyBookmarks() {
         description="Save a tool from its card or its page to find it again here."
         action={
           <Button asChild>
-            <Link href="/tools">Browse the board</Link>
+            <Link href="/tools">Browse tools</Link>
           </Button>
         }
       />

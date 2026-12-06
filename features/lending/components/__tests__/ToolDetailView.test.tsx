@@ -89,7 +89,7 @@ describe('ToolDetailView', () => {
     mocks.query.mockReturnValue(null)
     renderView()
     expect(screen.getByRole('heading', { name: /tool not found/i })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /back to the board/i })).toHaveAttribute('href', '/tools')
+    expect(screen.getByRole('link', { name: 'Back to tools' })).toHaveAttribute('href', '/tools')
   })
 
   it('shows the tool, its owner and availability', () => {

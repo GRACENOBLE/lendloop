@@ -24,7 +24,7 @@ describe('edit listing error boundary', () => {
     expect(screen.getByRole('heading', { name: /couldn.t load this listing/i })).toBeInTheDocument()
     expect(screen.queryByText(/ArgumentValidationError/)).not.toBeInTheDocument()
     expect(log).toHaveBeenCalledWith(error)
-    expect(screen.getByRole('link', { name: /back to the board/i })).toHaveAttribute('href', '/tools')
+    expect(screen.getByRole('link', { name: 'Back to tools' })).toHaveAttribute('href', '/tools')
 
     await user.click(screen.getByRole('button', { name: /try again/i }))
     expect(reloadPage).toHaveBeenCalledTimes(1)

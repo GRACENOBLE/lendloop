@@ -27,11 +27,11 @@ describe('MyBookmarks', () => {
     expect(screen.getByTestId('tool-grid-skeleton')).toBeInTheDocument()
   })
 
-  it('explains saved items when there are none, and points to the board', () => {
+  it('explains saved items when there are none, and points to Tools', () => {
     mocks.query.mockReturnValue([])
     render(<MyBookmarks />)
     expect(screen.getByText(/nothing saved yet/i)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /browse the board/i })).toHaveAttribute('href', '/tools')
+    expect(screen.getByRole('link', { name: 'Browse tools' })).toHaveAttribute('href', '/tools')
   })
 
   it('shows each bookmarked tool with its availability and a way to un-bookmark it', () => {
