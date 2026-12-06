@@ -232,8 +232,8 @@ It fires when an execution of either workflow fails: Convex unreachable or answe
 
 1. Create the credentials first (see the table under [Secrets](#secrets)), with those exact names.
 2. Import the error workflow first, or all three together, so `LendLoopErrors01` exists when the others reference it. `n8n import:workflow --input=<file>` keeps the ids in the file. (The editor's *Import from File* into a new workflow assigns a new id; then set each workflow's Settings → Error workflow by hand.)
-3. Open each workflow, edit **Config**, and check that every Crypto and Send Email node shows its credential.
-4. Activate: `n8n publish:workflow --id=<id>`, or the editor's Active toggle.
+3. Open each workflow, edit **Config**, and check that every Crypto and Send Email node shows its credential. Only *Sign received body* uses the webhook secret; every other Crypto node uses the API secret.
+4. Publish all three, the error workflow first (n8n 3.4.4 won't link an unpublished error workflow): `n8n publish:workflow --id=<id>`, or the editor's Publish button.
 
 Step-by-step commands for production are in [RUNBOOK.md](../RUNBOOK.md#lendloop-workflows).
 

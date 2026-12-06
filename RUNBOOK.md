@@ -382,13 +382,14 @@ npx convex env set --prod N8N_LOAN_EVENTS_URL https://n8n-production-f858a4d0.up
    - `fromEmail`: the sender, e.g. `LendLoop <lendloop@your-domain>`
    - `alertEmail` (error workflow only): who receives failure alerts
 
-   Check every Crypto and Send Email node shows its credential; select it if not. Save.
-4. Activate the two triggered workflows:
+   Check every Crypto and Send Email node shows its credential; select it if not. The two Crypto credentials are easy to swap: only *Sign received body* (loan events) uses **LendLoop webhook secret**; every other Crypto node uses **LendLoop API secret**. With them swapped, every loan event gets `401`. Save.
+4. Publish all three workflows, the error workflow first: n8n 3.4.4 refuses to set an unpublished workflow as another's error workflow.
    ```bash
+   n8n publish:workflow --id=LendLoopErrors01
    n8n publish:workflow --id=LendLoopEvents01
    n8n publish:workflow --id=LendLoopOverdue1
    ```
-   or with the editor's toggle. The loan-event webhook (`/webhook/lendloop/loan-events`) answers only while its workflow is active; until then Convex's deliveries fail and retry.
+   or with the editor's Publish button. The loan-event webhook (`/webhook/lendloop/loan-events`) answers only while its workflow is active; until then Convex's deliveries fail and retry.
 5. Check: run *Overdue reminders* by hand (below). A green execution whose *Fetch overdue loans* node got `200` proves `convexSiteUrl` and the API secret.
 
 #### Updating workflows
