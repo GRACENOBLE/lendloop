@@ -114,6 +114,19 @@ describe('EditListing', () => {
     expect(screen.getByRole('button', { name: /replace photo/i })).toBeInTheDocument()
   })
 
+  it('leaves a photo added elsewhere while the form was open alone', async () => {
+    const user = userEvent.setup()
+    mocks.query.mockReturnValue({ ...myDrill, imageUrl: null })
+    const { rerender } = renderEdit()
+    // Another tab adds a photo; the live query updates under the open form.
+    mocks.query.mockReturnValue(myDrill)
+    rerender(<EditListing toolId={myDrill._id} />)
+    await user.click(save())
+
+    await waitFor(() => expect(mocks.update).toHaveBeenCalled())
+    expect(mocks.update.mock.calls[0][0]).not.toHaveProperty('imageId')
+  })
+
   it('saves the edits without touching the photo, then returns to the tool page', async () => {
     const user = userEvent.setup()
     renderEdit()

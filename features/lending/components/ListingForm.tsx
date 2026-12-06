@@ -76,8 +76,9 @@ interface ListingFormProps {
 export function ListingForm({ initial, submitLabel, submittingLabel, cancelHref, onSubmit }: ListingFormProps) {
   const photo = useUpload()
   const [hasPhoto, setHasPhoto] = useState(false)
-  // The listing's own photo, until it is removed or replaced by a finished upload.
-  const [keepsCurrent, setKeepsCurrent] = useState(initial?.imageUrl != null)
+  // The URL of the listing's photo the user removed, if they did. Recording which photo
+  // (not just "removed") keeps a photo added in another tab meanwhile from being removed.
+  const [removedUrl, setRemovedUrl] = useState<string | null>(null)
   const [photoError, setPhotoError] = useState<string | null>(null)
   const photoInputId = useId()
   const photoInput = useRef<HTMLInputElement>(null)
@@ -93,7 +94,8 @@ export function ListingForm({ initial, submitLabel, submittingLabel, cancelHref,
   const photoReady = hasPhoto && !photo.isUploading && !photo.error && photo.storageId !== null
   const uploadFailed = hasPhoto && !photo.isUploading && photo.error !== null
   const shownPhotoError = photoError ?? (uploadFailed ? "Couldn't upload that photo. Please try another." : null)
-  const currentUrl = keepsCurrent ? (initial?.imageUrl ?? null) : null
+  const listingUrl = initial?.imageUrl ?? null
+  const currentUrl = listingUrl !== null && listingUrl !== removedUrl ? listingUrl : null
   const showsUpload = hasPhoto && (photo.isUploading || photoReady)
 
   function handlePhoto(event: ChangeEvent<HTMLInputElement>) {
@@ -109,13 +111,13 @@ export function ListingForm({ initial, submitLabel, submittingLabel, cancelHref,
 
   function removePhoto() {
     setHasPhoto(false)
-    setKeepsCurrent(false)
+    if (currentUrl) setRemovedUrl(currentUrl)
     setPhotoError(null)
   }
 
   function photoChange(): PhotoChange {
     if (photoReady && photo.storageId) return photo.storageId
-    if (initial?.imageUrl != null && !keepsCurrent) return null
+    if (listingUrl !== null && listingUrl === removedUrl) return null
     return undefined
   }
 
