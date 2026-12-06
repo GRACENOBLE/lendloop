@@ -2,6 +2,7 @@
 
 import { ArrowLeft02Icon, Clock01Icon, InboxIcon, PencilEdit02Icon, ShieldUserIcon } from '@hugeicons/core-free-icons'
 import Link from 'next/link'
+import { useState } from 'react'
 import { Icon, type IconData } from '@/components/common/Icon'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -23,14 +24,22 @@ import { ToolNotFound } from './ToolNotFound'
  * One tool, with the borrow form, the caller's pending request, or an owner note, and a
  * bookmark button on other people's tools. `?bookmark=1` bookmarks it after sign-in.
  * Edit and remove actions follow the server's `canEdit` / `canRemove`, not roles.
+ * While a removal is under way the tool vanishing from the query is expected, so it keeps
+ * showing the skeleton until `RemoveListingButton` navigates away.
  */
 export function ToolDetailView({ toolId }: { toolId: Id<'tools'> }) {
   const tool = useSignedInQuery(api.tools.get, { toolId })
+  const [leaving, setLeaving] = useState(false)
   // Not for your own listing: there is nothing to bookmark, and no button to show for it.
   useBookmarkAfterSignIn(toolId, tool && !tool.isMine ? tool.name : undefined)
 
   if (tool === undefined) return <ToolDetailSkeleton />
-  if (tool === null) return <ToolNotFound />
+  if (tool === null) return leaving ? <ToolDetailSkeleton /> : <ToolNotFound />
+
+  const removeCallbacks: RemoveCallbacks = {
+    onRemoveStart: () => setLeaving(true),
+    onRemoveFailed: () => setLeaving(false),
+  }
 
   return (
     <div className="space-y-8">
@@ -68,16 +77,21 @@ export function ToolDetailView({ toolId }: { toolId: Id<'tools'> }) {
             </div>
           </dl>
           <p className="leading-relaxed whitespace-pre-line">{tool.description}</p>
-          <BorrowSection tool={tool} />
+          <BorrowSection tool={tool} {...removeCallbacks} />
           {/* Allowed to remove it without owning it: an admin. They can still borrow it too. */}
-          {tool.canRemove && !tool.canEdit && <AdminRemove tool={tool} />}
+          {tool.canRemove && !tool.canEdit && <AdminRemove tool={tool} {...removeCallbacks} />}
         </div>
       </div>
     </div>
   )
 }
 
-function BorrowSection({ tool }: { tool: ToolDetail }) {
+interface RemoveCallbacks {
+  onRemoveStart: () => void
+  onRemoveFailed: () => void
+}
+
+function BorrowSection({ tool, ...removeCallbacks }: { tool: ToolDetail } & RemoveCallbacks) {
   if (tool.isMine) {
     return (
       <div className="space-y-4">
@@ -96,7 +110,7 @@ function BorrowSection({ tool }: { tool: ToolDetail }) {
                 Edit listing
               </Link>
             </Button>
-            <RemoveListingButton tool={tool} />
+            <RemoveListingButton tool={tool} {...removeCallbacks} />
           </div>
         )}
       </div>
@@ -118,14 +132,14 @@ function BorrowSection({ tool }: { tool: ToolDetail }) {
   return <BorrowForm toolId={tool._id} onLoan={tool.availability === 'on_loan'} />
 }
 
-function AdminRemove({ tool }: { tool: ToolDetail }) {
+function AdminRemove({ tool, ...removeCallbacks }: { tool: ToolDetail } & RemoveCallbacks) {
   return (
     <div className="flex flex-col gap-4 rounded-2xl border border-dashed p-5 sm:flex-row sm:items-center">
       <Icon icon={ShieldUserIcon} className="size-5 shrink-0 text-muted-foreground" />
       <p className="flex-1 text-sm text-muted-foreground">
         As an admin, you can take this listing off the board.
       </p>
-      <RemoveListingButton tool={tool} />
+      <RemoveListingButton tool={tool} {...removeCallbacks} />
     </div>
   )
 }

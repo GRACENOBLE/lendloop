@@ -112,4 +112,45 @@ describe('RemoveListingButton', () => {
     expect(mocks.toast.success).not.toHaveBeenCalled()
     expect(mocks.push).not.toHaveBeenCalled()
   })
+
+  it('reports the start before calling the mutation, and no failure on success', async () => {
+    const user = userEvent.setup()
+    const calls: string[] = []
+    const onRemoveStart = vi.fn(() => calls.push('start'))
+    const onRemoveFailed = vi.fn(() => calls.push('failed'))
+    mocks.remove.mockImplementation(async () => {
+      calls.push('mutate')
+      return null
+    })
+    render(<RemoveListingButton tool={mine} onRemoveStart={onRemoveStart} onRemoveFailed={onRemoveFailed} />)
+    await user.click(screen.getByRole('button', { name: 'Delete listing' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete listing' }))
+
+    await waitFor(() => expect(mocks.push).toHaveBeenCalledWith('/listings'))
+    expect(calls).toEqual(['start', 'mutate'])
+    expect(onRemoveStart).toHaveBeenCalledTimes(1)
+    expect(onRemoveFailed).not.toHaveBeenCalled()
+  })
+
+  it('reports a failure after the start when the mutation throws', async () => {
+    const user = userEvent.setup()
+    const calls: string[] = []
+    mocks.remove.mockImplementation(async () => {
+      calls.push('mutate')
+      throw new ConvexError({ code: 'conflict', message: 'this tool is on loan; mark it returned first' })
+    })
+    render(
+      <RemoveListingButton
+        tool={mine}
+        onRemoveStart={() => calls.push('start')}
+        onRemoveFailed={() => calls.push('failed')}
+      />,
+    )
+    await user.click(screen.getByRole('button', { name: 'Delete listing' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete listing' }))
+
+    await waitFor(() => expect(mocks.toast.error).toHaveBeenCalled())
+    expect(calls).toEqual(['start', 'mutate', 'failed'])
+    expect(mocks.push).not.toHaveBeenCalled()
+  })
 })

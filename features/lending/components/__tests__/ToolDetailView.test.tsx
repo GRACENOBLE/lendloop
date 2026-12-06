@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ConvexError } from 'convex/values'
 import { withNuqsTestingAdapter, type UrlUpdateEvent } from 'nuqs/adapters/testing'
@@ -49,10 +49,11 @@ beforeEach(() => {
 
 function renderView(searchParams = '') {
   const onUrlUpdate = vi.fn<(event: UrlUpdateEvent) => void>()
-  render(<ToolDetailView toolId={drillDetail._id} />, {
+  const view = <ToolDetailView toolId={drillDetail._id} />
+  const { rerender } = render(view, {
     wrapper: withNuqsTestingAdapter({ searchParams, onUrlUpdate }),
   })
-  return { onUrlUpdate }
+  return { onUrlUpdate, rerender: () => rerender(view) }
 }
 
 function fillDates(start: string, end: string) {
@@ -154,6 +155,53 @@ describe('ToolDetailView permissions', () => {
     expect(screen.getByRole('button', { name: /request to borrow/i })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /edit listing/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Delete listing' })).not.toBeInTheDocument()
+  })
+})
+
+describe('ToolDetailView after removing the listing', () => {
+  const mine = { ...drillDetail, isMine: true, canEdit: true, canRemove: true }
+
+  /** Deletes the listing with a `tools.remove` that settles only when the test says so. */
+  async function startDeleting() {
+    const user = userEvent.setup()
+    const settle: { resolve: (value: null) => void; reject: (err: unknown) => void } = {
+      resolve: () => undefined,
+      reject: () => undefined,
+    }
+    mocks.removeTool.mockReturnValue(
+      new Promise<null>((resolve, reject) => Object.assign(settle, { resolve, reject })),
+    )
+    mocks.query.mockReturnValue(mine)
+    const { rerender } = renderView()
+    await user.click(screen.getByRole('button', { name: 'Delete listing' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete listing' }))
+    expect(mocks.removeTool).toHaveBeenCalledWith({ toolId: mine._id })
+    return { settle, rerender }
+  }
+
+  it('shows the skeleton, not "Tool not found", while it navigates away', async () => {
+    const { settle, rerender } = await startDeleting()
+
+    // Convex drops the tool from the query before the mutation's promise resolves.
+    mocks.query.mockReturnValue(null)
+    rerender()
+    expect(screen.getByTestId('tool-detail-skeleton')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /tool not found/i })).not.toBeInTheDocument()
+
+    await act(async () => settle.resolve(null))
+    await waitFor(() => expect(mocks.push).toHaveBeenCalledWith('/listings'))
+    expect(screen.queryByRole('heading', { name: /tool not found/i })).not.toBeInTheDocument()
+  })
+
+  it('shows "Tool not found" if the tool is gone but the removal failed', async () => {
+    const { settle, rerender } = await startDeleting()
+
+    mocks.query.mockReturnValue(null)
+    rerender()
+    await act(async () => settle.reject(new ConvexError({ code: 'not_found', message: 'tool not found' })))
+
+    expect(await screen.findByRole('heading', { name: /tool not found/i })).toBeInTheDocument()
+    expect(mocks.push).not.toHaveBeenCalled()
   })
 })
 

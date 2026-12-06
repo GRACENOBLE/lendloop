@@ -24,6 +24,10 @@ import { errorMessage } from '../errors'
 interface RemoveListingButtonProps {
   tool: Pick<ToolDetail, '_id' | 'name' | 'ownerName' | 'canEdit' | 'canRemove'>
   className?: string
+  /** Called just before `tools.remove` runs, e.g. so the page can stop showing the tool. */
+  onRemoveStart?: () => void
+  /** Called when `tools.remove` throws, after `onRemoveStart`. */
+  onRemoveFailed?: () => void
 }
 
 /**
@@ -32,8 +36,17 @@ interface RemoveListingButtonProps {
  * listings; anyone else allowed to remove it is an admin, who is told so and goes back
  * to the board. The server decides who may, and refuses an owner while the tool is on
  * loan; that message shows in a toast.
+ *
+ * Convex drops the tool from its queries before the mutation's promise resolves, so the
+ * page around this button sees the tool vanish before we navigate. `onRemoveStart` /
+ * `onRemoveFailed` let it tell that apart from a tool that never existed.
  */
-export function RemoveListingButton({ tool, className }: RemoveListingButtonProps) {
+export function RemoveListingButton({
+  tool,
+  className,
+  onRemoveStart,
+  onRemoveFailed,
+}: RemoveListingButtonProps) {
   const router = useRouter()
   const remove = useMutation(api.tools.remove)
   const [open, setOpen] = useState(false)
@@ -45,12 +58,14 @@ export function RemoveListingButton({ tool, className }: RemoveListingButtonProp
 
   async function confirm() {
     setIsRemoving(true)
+    onRemoveStart?.()
     try {
       await remove({ toolId: tool._id })
       toast.success(`${tool.name} was ${asOwner ? 'deleted' : 'removed'}.`)
       setOpen(false)
       router.push(asOwner ? '/listings' : '/tools')
     } catch (err) {
+      onRemoveFailed?.()
       toast.error(errorMessage(err, `Couldn't ${asOwner ? 'delete' : 'remove'} the listing. Please try again.`))
       setOpen(false)
     } finally {
