@@ -1,19 +1,8 @@
-import {
-  AxeIcon,
-  DrillIcon,
-  HammerIcon,
-  PaintRollerIcon,
-  ShovelIcon,
-  TapeMeasureIcon,
-  WrenchIcon,
-} from '@hugeicons/core-free-icons'
 import { Suspense } from 'react'
 import Container from '@/components/common/container'
 import GlyphField from '@/components/common/GlyphField'
+import { TOOL_CELL_REM, TOOL_GLYPHS } from '@/components/common/toolGlyphs'
 import { ToolSearchCombobox } from '@/features/lending/components/ToolSearchCombobox'
-
-/** What the hero's field is made of: tools, the things neighbours lend each other. */
-const HERO_TOOLS = [DrillIcon, HammerIcon, WrenchIcon, AxeIcon, ShovelIcon, PaintRollerIcon, TapeMeasureIcon]
 
 const Hero = () => {
   return (
@@ -25,7 +14,7 @@ const Hero = () => {
       {/* A changing pattern of blaze orange tools behind the content, with a patch that follows
           the mouse. At half strength, so it stays a background: the brightest are under 50%. */}
       <div data-slot="hero-background" aria-hidden="true" className="absolute inset-0 opacity-50">
-        <GlyphField color="#ff6700" tools={HERO_TOOLS} cellRem={1.25} />
+        <GlyphField color="#ff6700" tools={TOOL_GLYPHS} cellRem={TOOL_CELL_REM} />
       </div>
       {/* The panel starts under the header, so the top padding includes the header's height
           (h-14, 3.5rem) and matches the bottom padding: the content is centered in the panel

@@ -3,9 +3,12 @@ import { render, screen } from '@testing-library/react'
 
 // A canvas, which jsdom can't draw; GlyphField has its own tests.
 vi.mock('@/components/common/GlyphField', () => ({
-  default: ({ color }: { color?: string }) => <div data-testid="glyph-field" data-color={color} />,
+  default: ({ color, tools, cellRem }: { color?: string; tools?: unknown[]; cellRem?: number }) => (
+    <div data-testid="glyph-field" data-color={color} data-tools={tools?.length ?? 0} data-cell={cellRem} />
+  ),
 }))
 
+import { TOOL_CELL_REM, TOOL_GLYPHS } from '@/components/common/toolGlyphs'
 import { AuthShell } from '../AuthShell'
 
 describe('AuthShell', () => {
@@ -25,7 +28,12 @@ describe('AuthShell', () => {
     const { container } = render(<AuthShell>form</AuthShell>)
     const background = container.querySelector('[data-slot="auth-background"]')
     expect(background).toHaveAttribute('aria-hidden', 'true')
-    expect(background?.querySelector('[data-testid="glyph-field"]')).toHaveAttribute('data-color', '#ff6700')
+    const field = background?.querySelector('[data-testid="glyph-field"]')
+    expect(field).toHaveAttribute('data-color', '#ff6700')
+    // The hero's tools, at its size and half strength, rather than crosses.
+    expect(field).toHaveAttribute('data-tools', String(TOOL_GLYPHS.length))
+    expect(field).toHaveAttribute('data-cell', String(TOOL_CELL_REM))
+    expect(background).toHaveClass('opacity-50')
   })
 
   it('links the logo home on the panel and, for small screens, above the form', () => {

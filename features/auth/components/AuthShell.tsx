@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import GlyphField from '@/components/common/GlyphField'
+import { TOOL_CELL_REM, TOOL_GLYPHS } from '@/components/common/toolGlyphs'
 import { Logo } from '@/components/common/Logo'
 
 /**
@@ -10,9 +11,9 @@ export function AuthShell({ children }: { children: ReactNode }) {
   return (
     <div className="grid min-h-svh flex-1 lg:grid-cols-2">
       <aside className="relative isolate hidden overflow-hidden bg-primary text-primary-foreground lg:flex lg:flex-col lg:justify-between lg:p-12 xl:p-16">
-        {/* The hero's drifting blaze orange glyphs, on the same dark surface. */}
-        <div data-slot="auth-background" aria-hidden="true" className="absolute inset-0">
-          <GlyphField color="#ff6700" />
+        {/* The hero's drifting blaze orange tools, at half strength like the hero's, on the dark surface. */}
+        <div data-slot="auth-background" aria-hidden="true" className="absolute inset-0 opacity-50">
+          <GlyphField color="#ff6700" tools={TOOL_GLYPHS} cellRem={TOOL_CELL_REM} />
         </div>
         {/* Fades the glyphs out behind the tagline so it stays readable. */}
         <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-linear-to-t from-primary via-primary/80 to-transparent" />
