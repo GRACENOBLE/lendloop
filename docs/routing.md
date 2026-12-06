@@ -1,14 +1,18 @@
 ---
 topic: routing
-last_verified: 2026-12-05
+last_verified: 2026-12-06
 sources:
   - app/layout.tsx
   - app/page.tsx
   - app/not-found.tsx
   - app/error.tsx
   - app/global-error.tsx
-  - app/(auth)/login/[[...login]]/page.tsx
-  - app/(auth)/register/[[...register]]/page.tsx
+  - app/(auth)/layout.tsx
+  - app/(auth)/login/page.tsx
+  - app/(auth)/register/page.tsx
+  - app/(auth)/sso-callback/page.tsx
+  - features/auth/server.ts
+  - features/auth/redirects.ts
   - proxy.ts
   - app/(dashboard)/layout.tsx
   - app/(dashboard)/dashboard/page.tsx
@@ -22,6 +26,7 @@ sources:
   - app/(dashboard)/listings/new/page.tsx
   - app/(dashboard)/requests/page.tsx
   - app/(dashboard)/incoming/page.tsx
+  - app/(dashboard)/bookmarks/page.tsx
   - components/layout/AppSidebar.tsx
   - next.config.ts
 ---
@@ -64,8 +69,11 @@ Use `(groupName)/` to group routes without affecting the URL. The project curren
 ```text
 app/
   (auth)/
-    login/[[...login]]/page.tsx        → /login/*    (Clerk <SignIn>)
-    register/[[...register]]/page.tsx  → /register/* (Clerk <SignUp>)
+    layout.tsx                → shared AuthShell: brand panel (from lg) beside the form
+    login/page.tsx            → /login         (SignInForm; signed in → redirect to the destination)
+    register/page.tsx         → /register      (SignUpForm; signed in → redirect to the destination)
+    sso-callback/page.tsx     → /sso-callback  (SsoCallback: Google's return, Clerk <HandleSSOCallback>)
+    __tests__/auth-pages.test.tsx
   (dashboard)/
     layout.tsx          → shared layout: SidebarProvider + AppSidebar + SidebarInset;
                           reads sidebar_state cookie to set default open state.
@@ -84,15 +92,16 @@ app/
     listings/new/page.tsx     → /listings/new       (list a tool)
     requests/page.tsx         → /requests           (the caller's borrow requests)
     incoming/page.tsx         → /incoming           (requests on the caller's tools)
+    bookmarks/page.tsx        → /bookmarks          (the caller's bookmarked tools)
 ```
 
 `app/page.tsx` (`/`) is public: a search band, then categories beside the public tool feed (`?category=`, `?q=`). Everything under `(dashboard)` is signed-in only. `AppSidebar` links to Board (`/tools`), My listings, My requests, Bookmarks, Incoming requests, Dashboard and Settings. The lending routes are described in [lending.md](lending.md#routes-and-views).
 
 ### Protection and redirect-back
 
-`proxy.ts` protects `/dashboard(.*)`, `/settings(.*)`, `/tools(.*)`, `/listings(.*)`, `/requests(.*)`, `/incoming(.*)` and `/bookmarks(.*)` with Clerk's `auth.protect()`. A signed-out request is redirected to `/login?redirect_url=<requested URL>` (query string included, e.g. `/tools?category=garden`), and Clerk sends the user back there after sign-in or sign-up. Without a `redirect_url`, `<SignIn>` / `<SignUp>` fall back to `/tools` (`fallbackRedirectUrl`).
+`proxy.ts` protects `/dashboard(.*)`, `/settings(.*)`, `/tools(.*)`, `/listings(.*)`, `/requests(.*)`, `/incoming(.*)` and `/bookmarks(.*)` with Clerk's `auth.protect()`. A signed-out request is redirected to `/login?redirect_url=<requested URL>` (query string included, e.g. `/tools?category=garden`). The auth pages read it with `destinationFrom(searchParams)` (`features/auth/server.ts`), which runs it through `safeRedirect` (`features/auth/redirects.ts`): same-origin paths are kept, anything else (another origin, `javascript:`, an auth page) becomes `/tools`, as does a missing `redirect_url`. The forms send the user there after sign-in or sign-up.
 
-Every `(dashboard)` page also calls `currentUser()` from `@clerk/nextjs/server` and redirects to `/login` when it is null. The sign-in and sign-up routes are optional catch-alls so Clerk can use sub-paths for its steps. See [auth.md](auth.md).
+Every `(dashboard)` page also calls `currentUser()` from `@clerk/nextjs/server` and redirects to `/login` when it is null. The sign-in and sign-up routes are plain routes: every step (code entry, forgot password) is a state of the form on the same URL, and sub-paths such as `/login/tasks/*` 404. See [auth.md](auth.md#sign-in-and-sign-up-pages).
 
 ## Dynamic segments
 ```

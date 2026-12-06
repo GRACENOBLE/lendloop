@@ -1,9 +1,11 @@
 # ADR 0011 — Clerk for authentication
 
-**Status:** Accepted  
+**Status:** Accepted; the prebuilt `<SignIn>` / `<SignUp>` part is superseded by [0014](0014-custom-auth-forms.md)  
 **Date:** 2026-12-05  
 **Supersedes:** [0004](0004-firebase-auth.md)  
 **Amends:** [0009](0009-convex-backend.md)
+
+> **Note (2026-12-06):** `/login` and `/register` are now LendLoop's own forms on Clerk's `useSignIn()` / `useSignUp()` hooks, to avoid the "Secured by Clerk" branding of the prebuilt components on the free plan. See [ADR 0014](0014-custom-auth-forms.md). The rest of this decision stands, including `<UserButton>` and the `@clerk/ui` theme.
 
 ## Context
 

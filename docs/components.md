@@ -31,6 +31,11 @@ sources:
   - features/lending/components/
   - features/lending/hooks/useSignedInQuery.ts
   - features/lending/labels.ts
+  - features/auth/components/
+  - features/auth/forms.ts
+  - components/ui/breadcrumb.tsx
+  - components/ui/combobox.tsx
+  - components/ui/input-group.tsx
   - lib/utils.ts
 ---
 
@@ -52,9 +57,9 @@ Do not add `"use client"` to layouts, pages, or wrapper components just because 
 ## Directory structure
 ```
 components/
-  ui/          — shadcn primitives: avatar, badge, button, card, dialog, dropdown-menu,
-                 form, input, label, select, separator, sheet, sidebar, skeleton, sonner,
-                 textarea, tooltip
+  ui/          — shadcn primitives: avatar, badge, breadcrumb, button, card, combobox, dialog,
+                 dropdown-menu, form, input, input-group, label, select, separator, sheet,
+                 sidebar, skeleton, sonner, textarea, tooltip
   common/      — cross-feature reusable UI: GlyphField, Icon, Logo, container, h1, h2, h3, loader
   home/        — home page sections: hero (dark band: tagline and ToolSearch over GlyphField),
                  quick-links (How it works button, Lend a tool, My requests),
@@ -80,6 +85,7 @@ components/
   data-table/  — DataTable (TanStack Table v8) + columns; see data-table.md
 features/
   lending/     — the tool-lending board; see below and lending.md
+  auth/        — sign-in, sign-up and SSO callback on Clerk's hooks; see below and auth.md
 lib/
   utils.ts     — cn() utility and other non-React helpers
 types/         — shared TypeScript type definitions
@@ -123,6 +129,30 @@ features/lending/
 - Shared primitives still come from `components/ui/` (`Button`, `Badge`, `Skeleton`, `Input`, `Select`, `Textarea`, `Form`).
 
 See [lending.md](lending.md) for what each view does.
+
+```
+features/auth/
+  components/
+    AuthShell.tsx          (server)      app/(auth)/layout.tsx's shell: brand panel with GlyphField from lg, form column
+    AuthParts.tsx          (server)      AuthHeading (the step's h1), FormAlert (role="alert"), OrDivider, GoogleButton
+    SignInForm.tsx         "use client"  useSignIn(): credentials → email code / forgot-password steps
+    SignUpForm.tsx         "use client"  useSignUp(): details (+ #clerk-captcha) → email code
+    EmailCodeStep.tsx      "use client"  6-digit code, send/resend with a 30s cooldown, back link
+    ResetPasswordSteps.tsx "use client"  ResetEmailStep, NewPasswordStep
+    SsoCallback.tsx        "use client"  spinner around Clerk's <HandleSSOCallback>
+    __tests__/             component tests + clerkFakes.ts (fake signIn / signUp objects)
+  hooks/
+    useNavigateAfterAuth.ts   the finalize({ navigate }) callback, on router.replace
+  redirects.ts         safeRedirect, authHref, DEFAULT_REDIRECT ('/tools')
+  server.ts            destinationFrom(searchParams) for the auth pages (reads headers())
+  errors.ts            authErrors: Clerk error codes → field and form messages
+  flow.ts              signInNextStep, signUpNextStep, navigateAfterAuth, attempt
+  forms.ts             zod schemas (emailSchema, newPasswordSchema, codeSchema, PASSWORD_MIN), applyAuthErrors
+```
+
+- The forms are built from the shared primitives (`Form`, `Input`, `Button`, `Separator`) and react-hook-form + zod, like `NewListingForm`. Each step's errors go on its fields via `applyAuthErrors`, the rest in a `FormAlert`.
+- Components that don't use hooks (`AuthShell`, `AuthParts`) have no `"use client"`; `GoogleButton` takes its `onClick` from the client form that renders it.
+- The `app/(auth)/` pages stay Server Components and pass the checked destination as `redirectUrl`. See [auth.md](auth.md#sign-in-and-sign-up-pages).
 
 `Logo` (`components/common/Logo.tsx`) is a named export: a `next/link` to `/` showing the mark and the "LendLoop" wordmark, with optional `tone` and `className`. `LogoMark` is the mark alone: an inline SVG, `aria-hidden`, sized with a height class (2:1).
 
@@ -233,7 +263,7 @@ const Container = ({ children, className }: { children: React.ReactNode; classNa
 
 `Loader` — accepts a required `className` prop and renders a `div` with those classes applied via `cn()`.
 
-`GlyphField` (default export, client) — a grid of small glyphs (`·`, `+`, `×`) on a canvas that fills its positioned parent (`absolute inset-0`, `pointer-events-none`, `aria-hidden`). The pattern comes from `lib/glyphField.ts` (pure, unit tested): two octaves of value noise drift over the grid, so clusters grow, fade and wander (about a quarter of the cells lit, brighter toward their cores), lit cells reshuffle between `+` and `×` a couple of times a second, and the mouse lifts the field in a patch around it (10 cells across its radius, eased in and out). Cells are `0.75rem`, so the grid follows the wide-screen scale. Each glyph is drawn once as a shape (strokes, not a font's thin `×`) and stamped per cell. It reads the pointer from the window, ignores touch, pauses off screen and in hidden tabs, holds a still frame under `prefers-reduced-motion` (the patch still follows the pointer), and stays an empty canvas without a 2D context. Prop: `color` (any CSS color; each level draws it at its own opacity). Tests give it a fake 2D context, since jsdom can't draw; components that use it mock the module.
+`GlyphField` (default export, client) — a grid of small glyphs (`·`, `+`, `×`) on a canvas that fills its positioned parent (`absolute inset-0`, `pointer-events-none`, `aria-hidden`). The pattern comes from `lib/glyphField.ts` (pure, unit tested): two octaves of value noise drift over the grid, so clusters grow, fade and wander (about a quarter of the cells lit, brighter toward their cores), lit cells reshuffle between `+` and `×` a couple of times a second, and the mouse lifts the field in a patch around it (10 cells across its radius, eased in and out). Cells are `0.75rem`, so the grid follows the wide-screen scale. Each glyph is drawn once as a shape (strokes, not a font's thin `×`) and stamped per cell. It reads the pointer from the window, ignores touch, pauses off screen and in hidden tabs, holds a still frame under `prefers-reduced-motion` (the patch still follows the pointer), and stays an empty canvas without a 2D context. Prop: `color` (any CSS color; each level draws it at its own opacity). Used by the home hero (`components/home/hero.tsx`) and the auth pages' brand panel (`features/auth/components/AuthShell.tsx`), both green (`#34d399`) on `bg-primary`. Tests give it a fake 2D context, since jsdom can't draw; components that use it mock the module.
 
 ## `components/home/` — home page sections
 Components specific to the home page (`hero.tsx`, `quick-links.tsx`, `how-it-works.tsx`). Scoped to avoid polluting `common/`. The hero's background is `GlyphField` in an `aria-hidden` `absolute inset-0` wrapper (`data-slot="hero-background"`), drawing green glyphs (`#34d399`, a fixed color: the theme is all neutrals) on the band's own `bg-primary`, the header's color too, so the header and hero still read as one block. The hero is `relative isolate overflow-hidden` so it is clipped to the rounded corners, and the content sits above it with `relative`. The home page's tool feed comes from `features/lending/components/PublicToolFeed.tsx`.

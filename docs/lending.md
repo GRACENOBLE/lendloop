@@ -11,8 +11,10 @@ sources:
   - convex/seedImages.ts
   - proxy.ts
   - app/page.tsx
-  - app/(auth)/login/[[...login]]/page.tsx
-  - app/(auth)/register/[[...register]]/page.tsx
+  - app/(auth)/login/page.tsx
+  - app/(auth)/register/page.tsx
+  - features/auth/redirects.ts
+  - features/auth/server.ts
   - app/(dashboard)/layout.tsx
   - app/(dashboard)/tools/page.tsx
   - app/(dashboard)/tools/[toolId]/page.tsx
@@ -163,8 +165,8 @@ Signed-out visitors see only `/` and its public feed. Every lending route is in 
 
 1. A signed-out visitor opens a protected URL, e.g. a public card's `/tools/<id>` or `/tools?category=garden`.
 2. `auth.protect()` (with `signInUrl: '/login'`) redirects to `/login?redirect_url=<that URL>`.
-3. Clerk's `<SignIn>` prefers `redirect_url`, so after sign-in (or sign-up via `/register`) the user lands back on the exact page, query string included.
-4. `fallbackRedirectUrl="/tools"` on `<SignIn>` and `<SignUp>` applies only when there is no `redirect_url` (e.g. the header's plain `/login` link).
+3. The login page turns `redirect_url` into a same-origin path with `safeRedirect` (via `destinationFrom`, `features/auth/`), so after sign-in (or sign-up via the "Sign up" link, which keeps `redirect_url`) the user lands back on the exact page, query string included.
+4. `/tools` applies when there is no usable `redirect_url` (e.g. the header's plain `/login` link, or a URL on another origin). See [auth.md](auth.md#redirect-back-after-sign-in).
 
 On `/`, signed-out visitors sign in from the header's "Sign in" link (`/login`, which falls back to `/tools`) or by opening a card. Signed-in visitors never see `/`: `proxy.ts` redirects them to `/tools`, keeping `?q=` and `?category=`. The header's signed-in state ("Go to the board", then the avatar, in `components/layout/NavAuth.tsx`) only shows if they sign in elsewhere, e.g. another tab, while the home page is open, since Clerk updates the open page without a request. `e2e/lending.spec.ts` asserts the `redirect_url` for each protected route.
 
