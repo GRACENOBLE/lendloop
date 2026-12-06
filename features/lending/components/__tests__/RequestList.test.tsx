@@ -15,6 +15,13 @@ describe('RequestList', () => {
     expect(list.className).not.toMatch(/\bborder\b|divide-|bg-card/)
   })
 
+  it('caps its own width and centers, so the pages can leave empty states full width', () => {
+    render(<RequestList>{null}</RequestList>)
+    expect(screen.getByRole('list')).toHaveClass('mx-auto', 'w-full', 'max-w-4xl')
+    render(<RequestListSkeleton />)
+    expect(screen.getByTestId('request-list-skeleton')).toHaveClass('mx-auto', 'w-full', 'max-w-4xl')
+  })
+
   it('shapes its skeleton the same way', () => {
     render(<RequestListSkeleton rows={2} />)
     const skeleton = screen.getByTestId('request-list-skeleton')

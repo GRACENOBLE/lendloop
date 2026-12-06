@@ -9,7 +9,7 @@ export default async function IncomingPage() {
 
   // A full-height flex column, so the empty state can center itself in it.
   return (
-    <PageContainer fill className="max-w-4xl">
+    <PageContainer fill className="max-w-none">
       {/* No visible title, like the board's. The h1 stays for screen readers. */}
       <h1 className="sr-only">Incoming requests</h1>
       <IncomingRequests />

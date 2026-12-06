@@ -10,7 +10,7 @@ export default async function AdminLoansPage() {
   // Who may see it is Convex's call: AdminLoans shows "Admins only" to anyone else, and
   // admin.allLoans refuses them.
   return (
-    <PageContainer fill className="max-w-4xl">
+    <PageContainer fill className="max-w-none">
       {/* No visible title, like the other signed-in pages. The h1 stays for screen readers. */}
       <h1 className="sr-only">All loans</h1>
       <AdminLoans />
