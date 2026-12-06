@@ -27,10 +27,11 @@ interface BookmarkButtonProps {
 }
 
 /**
- * A bookmark toggle, pressed while the tool is bookmarked: a filled bookmark icon with no
- * background, muted until saved. Signed-out visitors are sent to sign in first, and come
- * back to the tool's page, which bookmarks it for them. A tooltip names the action; it
- * needs the TooltipProvider in app/providers.tsx.
+ * The Save toggle, pressed while the tool is saved: a filled bookmark icon with no
+ * background, muted until saved. The UI says "Save" and "Saved items"; the code and the
+ * database still call them bookmarks. Signed-out visitors are sent to sign in first, and
+ * come back to the tool's page, which saves it for them. A tooltip names the action ("Save",
+ * or "Remove from saved items"); it needs the TooltipProvider in app/providers.tsx.
  */
 export function BookmarkButton({ toolId, toolName, className }: BookmarkButtonProps) {
   const { isLoading, isAuthenticated } = useConvexAuth()
@@ -52,7 +53,7 @@ export function BookmarkButton({ toolId, toolName, className }: BookmarkButtonPr
     try {
       await (bookmarked ? remove : add)({ toolId })
     } catch {
-      toast.error(bookmarked ? "Couldn't remove the bookmark. Try again." : "Couldn't bookmark it. Try again.")
+      toast.error(bookmarked ? "Couldn't remove it from your saved items. Try again." : "Couldn't save it. Try again.")
     }
   }
 
@@ -61,7 +62,7 @@ export function BookmarkButton({ toolId, toolName, className }: BookmarkButtonPr
       <TooltipTrigger asChild>
         <button
           type="button"
-          aria-label={`Bookmark ${toolName}`}
+          aria-label={`Save ${toolName}`}
           aria-pressed={bookmarked}
           disabled={isLoading}
           onClick={() => void toggle()}
@@ -81,7 +82,7 @@ export function BookmarkButton({ toolId, toolName, className }: BookmarkButtonPr
           />
         </button>
       </TooltipTrigger>
-      <TooltipContent>{bookmarked ? 'Remove bookmark' : 'Bookmark'}</TooltipContent>
+      <TooltipContent>{bookmarked ? 'Remove from saved items' : 'Save'}</TooltipContent>
     </Tooltip>
   )
 }

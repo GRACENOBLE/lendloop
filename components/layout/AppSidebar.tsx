@@ -40,7 +40,7 @@ export const navItems: { title: string; url: string; icon: IconData; group: NavG
   { title: 'Board', url: '/tools', icon: GridViewIcon, group: 'lending' },
   { title: 'My listings', url: '/listings', icon: PackageIcon, group: 'lending' },
   { title: 'My requests', url: '/requests', icon: SentIcon, group: 'lending' },
-  { title: 'Bookmarks', url: '/bookmarks', icon: Bookmark01Icon, group: 'lending' },
+  { title: 'Saved items', url: '/bookmarks', icon: Bookmark01Icon, group: 'lending' },
   { title: 'Incoming requests', url: '/incoming', icon: InboxIcon, group: 'lending' },
   { title: 'Dashboard', url: '/dashboard', icon: DashboardSquare02Icon, group: 'account' },
   { title: 'Settings', url: '/settings', icon: Settings01Icon, group: 'account' },

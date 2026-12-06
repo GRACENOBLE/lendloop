@@ -12,7 +12,7 @@ vi.mock('convex/react', async () => {
   }
 })
 vi.mock('../BookmarkButton', () => ({
-  BookmarkButton: ({ toolName }: { toolName: string }) => <button type="button">Bookmark {toolName}</button>,
+  BookmarkButton: ({ toolName }: { toolName: string }) => <button type="button">Save {toolName}</button>,
 }))
 
 import { MyBookmarks } from '../MyBookmarks'
@@ -27,10 +27,10 @@ describe('MyBookmarks', () => {
     expect(screen.getByTestId('tool-grid-skeleton')).toBeInTheDocument()
   })
 
-  it('explains bookmarks when there are none, and points to the board', () => {
+  it('explains saved items when there are none, and points to the board', () => {
     mocks.query.mockReturnValue([])
     render(<MyBookmarks />)
-    expect(screen.getByText(/no bookmarks yet/i)).toBeInTheDocument()
+    expect(screen.getByText(/nothing saved yet/i)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /browse the board/i })).toHaveAttribute('href', '/tools')
   })
 
@@ -43,7 +43,7 @@ describe('MyBookmarks', () => {
     expect(within(drill.closest('article')!).getByText('Available')).toBeInTheDocument()
     expect(within(screen.getByRole('link', { name: /leaf rake/i }).closest('article')!).getByText('On loan')).toBeInTheDocument()
 
-    expect(screen.getByRole('button', { name: 'Bookmark Cordless drill' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Bookmark Leaf rake' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Save Cordless drill' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Save Leaf rake' })).toBeInTheDocument()
   })
 })

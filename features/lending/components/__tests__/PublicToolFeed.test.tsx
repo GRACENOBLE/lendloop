@@ -15,7 +15,7 @@ vi.mock('convex/react', async () => {
 })
 
 vi.mock('../BookmarkButton', () => ({
-  BookmarkButton: ({ toolName }: { toolName: string }) => <button type="button">Bookmark {toolName}</button>,
+  BookmarkButton: ({ toolName }: { toolName: string }) => <button type="button">Save {toolName}</button>,
 }))
 
 import { PublicToolFeed } from '../PublicToolFeed'
@@ -84,8 +84,8 @@ describe('PublicToolFeed', () => {
   it('puts a bookmark button on every card', () => {
     serve([drill, rake])
     setup()
-    expect(screen.getByRole('button', { name: 'Bookmark Cordless drill' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Bookmark Leaf rake' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Save Cordless drill' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Save Leaf rake' })).toBeInTheDocument()
   })
 
   it('never shows owner details or availability', () => {

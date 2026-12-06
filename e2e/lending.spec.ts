@@ -59,7 +59,7 @@ test.describe('public home page', () => {
 
     const toolPath = await firstCard.getAttribute('href')
     const toolName = (await firstCard.innerText()).split('\n')[0].trim()
-    await page.getByRole('button', { name: `Bookmark ${toolName}` }).click()
+    await page.getByRole('button', { name: `Save ${toolName}` }).click()
 
     await expectSignInReturningTo(page, `${toolPath}?bookmark=1`)
   })

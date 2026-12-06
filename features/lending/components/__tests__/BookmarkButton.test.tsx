@@ -45,7 +45,7 @@ beforeEach(() => {
   mocks.remove.mockResolvedValue(null)
 })
 
-const button = () => screen.getByRole('button', { name: 'Bookmark Cordless drill' })
+const button = () => screen.getByRole('button', { name: 'Save Cordless drill' })
 const renderButton = () =>
   render(<BookmarkButton toolId={drillId} toolName="Cordless drill" />, { wrapper: TooltipProvider })
 
@@ -108,13 +108,13 @@ describe('BookmarkButton', () => {
   it('names its action in a tooltip on hover', async () => {
     renderButton()
     await userEvent.hover(button())
-    expect(await screen.findByRole('tooltip')).toHaveTextContent('Bookmark')
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(/^Save$/)
   })
 
   it('offers to remove the bookmark in the tooltip once bookmarked', async () => {
     mocks.bookmarkIds = [drillId]
     renderButton()
     await userEvent.hover(button())
-    expect(await screen.findByRole('tooltip')).toHaveTextContent('Remove bookmark')
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('Remove from saved items')
   })
 })

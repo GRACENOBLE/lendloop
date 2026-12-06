@@ -11,7 +11,7 @@ export default async function BookmarksPage() {
   return (
     <PageContainer className="max-w-none">
       {/* No visible title, like the board's. The h1 stays for screen readers. */}
-      <h1 className="sr-only">My bookmarks</h1>
+      <h1 className="sr-only">Saved items</h1>
       <MyBookmarks />
     </PageContainer>
   )
