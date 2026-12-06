@@ -40,8 +40,8 @@ describe('MyBookmarks', () => {
 
     const drill = screen.getByRole('link', { name: /cordless drill/i })
     expect(drill).toHaveAttribute('href', `/tools/${drillSummary._id}`)
-    expect(within(drill).getByText('Available')).toBeInTheDocument()
-    expect(within(screen.getByRole('link', { name: /leaf rake/i })).getByText('On loan')).toBeInTheDocument()
+    expect(within(drill.closest('article')!).getByText('Available')).toBeInTheDocument()
+    expect(within(screen.getByRole('link', { name: /leaf rake/i }).closest('article')!).getByText('On loan')).toBeInTheDocument()
 
     expect(screen.getByRole('button', { name: 'Bookmark Cordless drill' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Bookmark Leaf rake' })).toBeInTheDocument()

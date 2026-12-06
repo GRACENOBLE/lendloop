@@ -68,15 +68,17 @@ describe('PublicToolFeed', () => {
 
     const drillLink = screen.getByRole('link', { name: /cordless drill/i })
     expect(drillLink).toHaveAttribute('href', `/tools/${drill._id}`)
-    expect(within(drillLink).getByRole('img', { name: 'Cordless drill' })).toHaveAttribute('src', drill.imageUrl)
+    const drillCard = drillLink.closest('article')!
+    expect(drillCard.querySelector('img')).toHaveAttribute('src', drill.imageUrl)
     // The home grid leaves the category out; the category list beside it covers that.
-    expect(within(drillLink).queryByText('Power tools')).not.toBeInTheDocument()
+    expect(within(drillCard).queryByText('Power tools')).not.toBeInTheDocument()
 
     const rakeLink = screen.getByRole('link', { name: /leaf rake/i })
     expect(rakeLink).toHaveAttribute('href', `/tools/${rake._id}`)
     // No photo: a category placeholder instead of an <img>
-    expect(within(rakeLink).queryByRole('img', { name: 'Leaf rake' })).not.toBeInTheDocument()
-    expect(within(rakeLink).getByTestId('tool-image-placeholder')).toBeInTheDocument()
+    const rakeCard = rakeLink.closest('article')!
+    expect(rakeCard.querySelector('img')).not.toBeInTheDocument()
+    expect(within(rakeCard).getByTestId('tool-image-placeholder')).toBeInTheDocument()
   })
 
   it('puts a bookmark button on every card', () => {

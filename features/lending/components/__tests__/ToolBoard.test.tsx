@@ -32,7 +32,7 @@ describe('ToolBoard', () => {
   it("leaves the category off the cards, as on the home page", () => {
     mocks.query.mockReturnValue([drillSummary, rakeSummary])
     render(<ToolBoard />, { wrapper: withNuqsTestingAdapter() })
-    const drillCard = screen.getByRole('link', { name: /cordless drill/i })
+    const drillCard = screen.getByRole('link', { name: /cordless drill/i }).closest('article')!
     expect(within(drillCard).queryByText('Power tools')).not.toBeInTheDocument()
   })
 
@@ -47,12 +47,13 @@ describe('ToolBoard', () => {
     mocks.query.mockReturnValue([drillSummary, rakeSummary])
     render(<ToolBoard />, { wrapper: withNuqsTestingAdapter() })
 
-    const drillCard = screen.getByRole('link', { name: /cordless drill/i })
-    expect(drillCard).toHaveAttribute('href', `/tools/${drillSummary._id}`)
+    const drillLink = screen.getByRole('link', { name: /cordless drill/i })
+    expect(drillLink).toHaveAttribute('href', `/tools/${drillSummary._id}`)
+    const drillCard = drillLink.closest('article')!
     expect(within(drillCard).getByText('Available')).toBeInTheDocument()
     expect(within(drillCard).queryByText('Yours')).not.toBeInTheDocument()
 
-    const rakeCard = screen.getByRole('link', { name: /leaf rake/i })
+    const rakeCard = screen.getByRole('link', { name: /leaf rake/i }).closest('article')!
     expect(within(rakeCard).getByText('On loan')).toBeInTheDocument()
     expect(within(rakeCard).getByText('Yours')).toBeInTheDocument()
   })

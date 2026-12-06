@@ -37,11 +37,11 @@ describe('MyListings', () => {
 
     const rake = screen.getByRole('link', { name: /leaf rake/i })
     expect(rake).toHaveAttribute('href', `/tools/${myListing._id}`)
-    expect(within(rake).getByText('2 requests waiting')).toBeInTheDocument()
-    expect(within(rake).getByText('Available')).toBeInTheDocument()
+    expect(within(rake.closest('article')!).getByText('2 requests waiting')).toBeInTheDocument()
+    expect(within(rake.closest('article')!).getByText('Available')).toBeInTheDocument()
 
     const drill = screen.getByRole('link', { name: /cordless drill/i })
-    expect(within(drill).queryByText(/waiting/)).not.toBeInTheDocument()
+    expect(within(drill.closest('article')!).queryByText(/waiting/)).not.toBeInTheDocument()
   })
 
   it('uses the singular for one request', () => {
