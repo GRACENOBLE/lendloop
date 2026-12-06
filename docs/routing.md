@@ -41,7 +41,7 @@ App Router only. No Pages Router. Never create files in a `pages/` directory.
 |---|---|
 | `app/layout.tsx` | Shared layout wrapping children. Root layout is required. |
 | `app/page.tsx` | Route UI — the public face of a URL segment |
-| `app/loading.tsx` | Suspense boundary shown while page data loads |
+| `loading.tsx` | Suspense boundary shown while a segment's server render is on its way. There is no root one: `app/(dashboard)/loading.tsx` shows `PageLoader` (the logo mark, turning) centered in the content area, so a sidebar click changes the page at once while the sidebar and top bar stay. The page then shows its own skeleton while its Convex data loads, then the data. |
 | `app/error.tsx` | Error boundary for a segment (must be `"use client"`) |
 | `app/not-found.tsx` | 404 UI for the segment |
 | `app/global-error.tsx` | Top-level error boundary that catches errors in the root layout (must be `"use client"`; must include its own `<html>` and `<body>` tags) |

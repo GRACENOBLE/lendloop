@@ -16,7 +16,7 @@ sources:
   - components/common/h1.tsx
   - components/common/h2.tsx
   - components/common/h3.tsx
-  - components/common/loader.tsx
+  - components/common/PageLoader.tsx
   - components/home/hero.tsx
   - components/home/quick-links.tsx
   - components/home/how-it-works.tsx
@@ -66,7 +66,8 @@ components/
                  dialog, dropdown-menu, form, input, input-group, label, select, separator,
                  sheet, sidebar, skeleton, sonner, textarea, tooltip
   common/      — cross-feature reusable UI: GlyphField, Icon, Logo, ReloadButton (the error pages'
-                 "Try again": a full page reload), container, h1, h2, h3, loader
+                 "Try again": a full page reload), PageLoader (the logo mark turning, a
+                 role="status"; still and pulsing for reduced motion), container, h1, h2, h3
   home/        — home page sections: hero (dark band: tagline and ToolSearch over GlyphField),
                  quick-links (How it works button, Lend a tool, My requests),
                  how-it-works (HowItWorks: dialog with the list, request, return steps,
