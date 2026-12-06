@@ -7,8 +7,11 @@ import {
   glyphFor,
   glyphLevel,
   hash3,
+  iconStrokes,
   noise3,
+  toolFor,
 } from './glyphField'
+import { DrillIcon, HammerIcon } from '@hugeicons/core-free-icons'
 
 describe('hash3', () => {
   it('is deterministic and stays in [0, 1)', () => {
@@ -106,3 +109,38 @@ describe('glyphFor', () => {
     expect(later).not.toEqual(now)
   })
 })
+
+describe('toolFor', () => {
+  it('leaves the faintest level a dot (-1), so blobs still fade out at their edges', () => {
+    expect(toolFor(0, 4, 9, 1, 6)).toBe(-1)
+  })
+
+  it('picks one of the tools for a lit cell, all of them across the grid', () => {
+    const picks = Array.from({ length: 300 }, (_, c) => toolFor(2, c, 7, 0, 6))
+    expect(picks.every((t) => Number.isInteger(t) && t >= 0 && t < 6)).toBe(true)
+    expect(new Set(picks).size).toBe(6)
+  })
+
+  it('keeps a cell on its tool for a few seconds, then swaps some', () => {
+    const at = (time: number) => Array.from({ length: 200 }, (_, c) => toolFor(3, c, 2, time, 6))
+    expect(at(1)).toEqual(at(0))
+    expect(at(12)).not.toEqual(at(0))
+  })
+})
+
+describe('iconStrokes', () => {
+  it("reads an icon's paths and stroke widths, in its 24-unit box", () => {
+    const strokes = iconStrokes(HammerIcon)
+    expect(strokes.length).toBe(HammerIcon.length)
+    for (const { d, width } of strokes) {
+      expect(d).toMatch(/^M/)
+      expect(width).toBe(1.5)
+    }
+    expect(iconStrokes(DrillIcon).length).toBeGreaterThan(1)
+  })
+
+  it('skips anything that is not a path', () => {
+    expect(iconStrokes([['circle', { cx: 12, cy: 12, r: 4 }]] as never)).toEqual([])
+  })
+})
+

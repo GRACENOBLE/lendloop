@@ -82,3 +82,29 @@ export function glyphFor(level: number, col: number, row: number, time: number):
   if (level <= 0) return '·'
   return hash3(col, row, Math.floor(time * FLICKER)) < 0.28 ? '+' : '×'
 }
+
+/** How often a lit cell may swap its tool, per second: slower than the marks' flicker. */
+const TOOL_SWAP = 0.2
+
+/**
+ * The tool a lit cell shows, as an index into `count` tools; -1 (a dot) at the faintest
+ * level, as with the marks. Each cell keeps its tool for a few seconds before some swap.
+ */
+export function toolFor(level: number, col: number, row: number, time: number, count: number): number {
+  if (level <= 0 || count <= 0) return -1
+  return Math.floor(hash3(col, row, Math.floor(time * TOOL_SWAP) + 7919) * count)
+}
+
+/** An icon as `@hugeicons/core-free-icons` gives it: SVG elements in a 24-unit box. */
+export type IconElements = readonly (readonly [string, { readonly [attr: string]: string | number | undefined }])[]
+
+/**
+ * An icon's paths and their stroke widths, for drawing it on a canvas with Path2D. Its
+ * other elements (circles, rects) are skipped; the tool icons are paths only.
+ */
+export function iconStrokes(icon: IconElements): { d: string; width: number }[] {
+  return icon.flatMap(([tag, attrs]) =>
+    tag === 'path' && typeof attrs.d === 'string' ? [{ d: attrs.d, width: Number(attrs.strokeWidth ?? 1.5) }] : [],
+  )
+}
+

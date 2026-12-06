@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
 import { render } from '@testing-library/react'
+import { DrillIcon, HammerIcon } from '@hugeicons/core-free-icons'
 import GlyphField from '../GlyphField'
 
 /** A stand-in 2D context that records what is drawn; jsdom can't draw on a canvas. */
@@ -18,7 +19,16 @@ function fakeContext() {
     lineTo: vi.fn(),
     stroke: vi.fn(),
     fillRect: vi.fn(),
+    save: vi.fn(),
+    restore: vi.fn(),
+    translate: vi.fn(),
+    scale: vi.fn(),
   }
+}
+
+/** jsdom has no Path2D: this one keeps the path data it was given. */
+class FakePath2D {
+  constructor(public d?: string) {}
 }
 
 let contexts: ReturnType<typeof fakeContext>[]
@@ -26,6 +36,7 @@ let getContext: MockInstance<HTMLCanvasElement['getContext']>
 let reducedMotion: boolean
 
 beforeEach(() => {
+  vi.stubGlobal('Path2D', FakePath2D)
   contexts = []
   reducedMotion = false
   getContext = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => {
@@ -82,6 +93,33 @@ describe('GlyphField', () => {
       expect(sprite.strokeStyle).toBe('#22c55e')
     }
     expect(main.drawImage).toHaveBeenCalled()
+  })
+
+  it('draws tools in place of + and × when given them, a sprite each, from their paths', () => {
+    render(<GlyphField color="#ff6700" tools={[DrillIcon, HammerIcon]} />)
+    const [main, dot, drill, hammer] = contexts
+    expect(dot.fillRect).toHaveBeenCalledOnce()
+    expect(contexts).toHaveLength(4)
+    for (const [sprite, icon] of [
+      [drill, DrillIcon],
+      [hammer, HammerIcon],
+    ] as const) {
+      expect(sprite.strokeStyle).toBe('#ff6700')
+      expect(sprite.stroke).toHaveBeenCalledTimes(icon.length)
+      const paths = sprite.stroke.mock.calls.map(([path]) => (path as FakePath2D).d)
+      expect(paths).toEqual(icon.map(([, attrs]) => (attrs as { d: string }).d))
+      // Scaled from the icon's 24-unit box into the cell.
+      expect(sprite.scale).toHaveBeenCalled()
+    }
+    expect(main.drawImage).toHaveBeenCalled()
+  })
+
+  it('takes a cell size, in rem, for glyphs that need more room than a mark', () => {
+    render(<GlyphField tools={[HammerIcon]} cellRem={1.25} />)
+    const [main] = contexts
+    // jsdom's root font size falls back to 16px: 1.25rem is 20px.
+    const sizes = new Set(main.drawImage.mock.calls.map((call) => call[3]))
+    expect([...sizes]).toEqual([20])
   })
 
   it('animates, unless the visitor asks for reduced motion', () => {

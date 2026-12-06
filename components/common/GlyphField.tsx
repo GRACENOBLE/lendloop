@@ -9,18 +9,31 @@ import {
   fieldAt,
   glyphFor,
   glyphLevel,
-  type Glyph,
+  iconStrokes,
+  toolFor,
 } from '@/lib/glyphField'
+import type { IconData } from '@/components/common/Icon'
 import { cn } from '@/lib/utils'
 
 interface GlyphFieldProps {
   /** The glyphs' color, any CSS color. Each level draws it at its own opacity. */
   color?: string
+  /**
+   * Tool icons to show in place of + and × (lit cells take one each, the faintest stay
+   * dots). Pass a stable array, such as a module constant: a new one redraws the sprites.
+   */
+  tools?: readonly IconData[]
+  /** A cell's size in rem. Icons need more room than the marks' default. */
+  cellRem?: number
   className?: string
 }
 
 /** A cell's size, in rem, so the grid follows the app's wide-screen scale (styling.md). */
 const CELL_REM = 0.75
+/** An icon fills this much of its cell, leaving a gap between neighbours. */
+const ICON_FILL = 0.78
+/** Icons' strokes, thickened a little from their 1.5 so they read at this small size. */
+const ICON_STROKE_SCALE = 1.2
 /** The cursor's patch, in cells from its center to where it fades out. */
 const CURSOR_RADIUS_CELLS = 10
 /** How quickly the patch catches up with the pointer, and fades in and out, per frame. */
@@ -28,8 +41,8 @@ const FOLLOW = 0.2
 const FADE = 0.08
 
 /**
- * A grid of small glyphs (·, + and ×) in clusters that grow, fade and drift
- * (lib/glyphField.ts), with a patch that follows the mouse. Drawn on a canvas that
+ * A grid of small glyphs (·, + and ×, or tool icons when `tools` is given) in clusters
+ * that grow, fade and drift (lib/glyphField.ts), with a patch that follows the mouse. Drawn on a canvas that
  * fills its positioned parent, as a background: hidden from screen readers, and it
  * doesn't take pointer events, so the page reads the pointer from the window instead.
  *
@@ -37,7 +50,7 @@ const FADE = 0.08
  * visitors who prefer reduced motion it holds one still frame and moves the patch
  * only when the pointer moves. Without a 2D context it stays an empty canvas.
  */
-export default function GlyphField({ color = '#ff6700', className }: GlyphFieldProps) {
+export default function GlyphField({ color = '#ff6700', tools, cellRem = CELL_REM, className }: GlyphFieldProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => {
@@ -50,7 +63,8 @@ export default function GlyphField({ color = '#ff6700', className }: GlyphFieldP
     let width = 0
     let height = 0
     let cell = 12
-    let sprites = new Map<Glyph, HTMLCanvasElement>()
+    // Keyed by glyph ('·', '+', '×') or by `tool:<index>`.
+    let sprites = new Map<string, HTMLCanvasElement>()
     // Where the patch is (eased toward the pointer), and how strongly it shows.
     const patch = { x: 0, y: 0, targetX: 0, targetY: 0, strength: 0, target: 0 }
     let frame = 0
@@ -66,21 +80,45 @@ export default function GlyphField({ color = '#ff6700', className }: GlyphFieldP
       const mid = size / 2
       const arm = size * 0.24
       sprites = new Map()
-      for (const glyph of GLYPHS) {
-        const sprite = document.createElement('canvas')
-        sprite.width = size
-        sprite.height = size
-        const draw = sprite.getContext('2d')
+      const sprite = (key: string, paint: (draw: CanvasRenderingContext2D) => void) => {
+        const canvas = document.createElement('canvas')
+        canvas.width = size
+        canvas.height = size
+        const draw = canvas.getContext('2d')
         if (draw) {
           draw.fillStyle = color
           draw.strokeStyle = color
-          draw.lineWidth = Math.max(1, size * 0.13)
           draw.lineCap = 'round'
+          draw.lineJoin = 'round'
+          paint(draw)
+        }
+        sprites.set(key, canvas)
+      }
+      // The dot, for the faintest level in both modes.
+      sprite('·', (draw) => {
+        const dot = Math.max(1, size * 0.14)
+        draw.fillRect(mid - dot / 2, mid - dot / 2, dot, dot)
+      })
+      if (tools?.length) {
+        // Each icon scaled from its 24-unit box into the middle of the cell.
+        const scale = (size * ICON_FILL) / 24
+        tools.forEach((icon, index) =>
+          sprite(`tool:${index}`, (draw) => {
+            draw.translate((size - 24 * scale) / 2, (size - 24 * scale) / 2)
+            draw.scale(scale, scale)
+            for (const { d, width } of iconStrokes(icon)) {
+              draw.lineWidth = width * ICON_STROKE_SCALE
+              draw.stroke(new Path2D(d))
+            }
+          }),
+        )
+        return
+      }
+      for (const glyph of GLYPHS.filter((g) => g !== '·')) {
+        sprite(glyph, (draw) => {
+          draw.lineWidth = Math.max(1, size * 0.13)
           draw.beginPath()
-          if (glyph === '·') {
-            const dot = Math.max(1, size * 0.14)
-            draw.fillRect(mid - dot / 2, mid - dot / 2, dot, dot)
-          } else if (glyph === '+') {
+          if (glyph === '+') {
             draw.moveTo(mid - arm, mid)
             draw.lineTo(mid + arm, mid)
             draw.moveTo(mid, mid - arm)
@@ -92,8 +130,7 @@ export default function GlyphField({ color = '#ff6700', className }: GlyphFieldP
             draw.lineTo(mid - arm, mid + arm)
           }
           draw.stroke()
-        }
-        sprites.set(glyph, sprite)
+        })
       }
     }
 
@@ -113,7 +150,9 @@ export default function GlyphField({ color = '#ff6700', className }: GlyphFieldP
           }
           const level = glyphLevel(value)
           if (level < 0) continue
-          const sprite = sprites.get(glyphFor(level, col, row, time))
+          const tool = tools?.length ? toolFor(level, col, row, time, tools.length) : null
+          const key = tool === null ? glyphFor(level, col, row, time) : tool < 0 ? '·' : `tool:${tool}`
+          const sprite = sprites.get(key)
           if (!sprite) continue
           context.globalAlpha = GLYPH_LEVELS[level].alpha
           context.drawImage(sprite, col * cell, row * cell, cell, cell)
@@ -141,7 +180,7 @@ export default function GlyphField({ color = '#ff6700', className }: GlyphFieldP
       const rootFont = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
       width = rect.width
       height = rect.height
-      cell = CELL_REM * rootFont
+      cell = cellRem * rootFont
       canvas.width = Math.round(width * dpr)
       canvas.height = Math.round(height * dpr)
       context.setTransform(dpr, 0, 0, dpr, 0, 0)
@@ -196,7 +235,7 @@ export default function GlyphField({ color = '#ff6700', className }: GlyphFieldP
       window.removeEventListener('pointermove', onPointerMove)
       document.documentElement.removeEventListener('pointerleave', onPointerLeave)
     }
-  }, [color])
+  }, [color, tools, cellRem])
 
   return (
     <canvas
