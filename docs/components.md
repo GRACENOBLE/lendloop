@@ -68,10 +68,11 @@ components/
                  quick-links (How it works button, Lend a tool, My requests),
                  how-it-works (HowItWorks: dialog with the list, request, return steps,
                  opened by the element passed as children)
-  layout/      — header.tsx    (Header: Logo + NavAuth in the page's Container, inside HeaderBar;
-                                used by app/page.tsx)
-                 HeaderBar.tsx ("use client": the sticky <header>; bg-transparent at the top of the page,
-                                so the hero's glyphs show behind it, bg-primary once scrolled (useScrolled))
+  layout/      — header.tsx    (Header: Logo + NavAuth inside HeaderBar; used by app/page.tsx)
+                 HeaderBar.tsx ("use client": the sticky <header>, pt-2, around a rounded-xl panel (like the
+                                tool cards) inside the page's Container, so it is as wide as the content:
+                                bg-transparent at the top of the page, so the hero's glyphs show behind it,
+                                bg-muted once scrolled (useScrolled); contents never move)
                  footer.tsx    (Footer: currently an empty <div>)
                  NavAuth.tsx   (Clerk <Show>: signed out, Sign in + "Lend a tool"; signed in, "Go to the
                    board" + <UserButton>; inside <Suspense>)
@@ -219,8 +220,8 @@ features/auth/
 
 `Logo` (`components/common/Logo.tsx`) is a named export: a `next/link` to `/` showing the mark and the "LendLoop" wordmark, with optional `tone` and `className`. `LogoMark` is the mark alone: an inline SVG, `aria-hidden`, sized with a height class (2:1).
 
-- `tone="default"`: the navy mark (`#131927`) as exported, for light surfaces, and light in dark mode. `AppSidebar` uses `LogoMark` in that tone with its own wordmark, which hides on the icon rail.
-- `tone="inverted"`: a `primary-foreground` mark for the black header and hero. `Header` uses it.
+- `tone="default"`: the navy mark (`#131927`) as exported, for light surfaces, and light in dark mode. `AppSidebar` uses `LogoMark` in that tone with its own wordmark, which hides on the icon rail; `Header` uses `Logo` in it, over the muted hero.
+- `tone="inverted"`: a `primary-foreground` mark for dark surfaces. The auth pages' brand panel uses it.
 
 The mark is two fill paths (the arms) and a cut path drawn over them in the surface color (`stroke-background` or `stroke-primary`), which separates the fingers and wrists. To place it on another surface, add a tone whose cut color matches that surface.
 
@@ -326,10 +327,10 @@ const Container = ({ children, className }: { children: React.ReactNode; classNa
 
 `Loader` — accepts a required `className` prop and renders a `div` with those classes applied via `cn()`.
 
-`GlyphField` (default export, client) — a grid of small glyphs (`·`, `+`, `×`) on a canvas that fills its positioned parent (`absolute inset-0`, `pointer-events-none`, `aria-hidden`). The pattern comes from `lib/glyphField.ts` (pure, unit tested): two octaves of value noise drift over the grid, so clusters grow, fade and wander (about a quarter of the cells lit, brighter toward their cores), lit cells reshuffle between `+` and `×` a couple of times a second, and the mouse lifts the field in a patch around it (10 cells across its radius, eased in and out). Cells are `0.75rem`, so the grid follows the wide-screen scale. Each glyph is drawn once as a shape (strokes, not a font's thin `×`) and stamped per cell. It reads the pointer from the window, ignores touch, pauses off screen and in hidden tabs, holds a still frame under `prefers-reduced-motion` (the patch still follows the pointer), and stays an empty canvas without a 2D context. Prop: `color` (any CSS color; each level draws it at its own opacity). Used by the home hero (`components/home/hero.tsx`) and the auth pages' brand panel (`features/auth/components/AuthShell.tsx`), both blaze orange (`#ff6700`, also the default) on `bg-primary`. Tests give it a fake 2D context, since jsdom can't draw; components that use it mock the module.
+`GlyphField` (default export, client) — a grid of small glyphs (`·`, `+`, `×`) on a canvas that fills its positioned parent (`absolute inset-0`, `pointer-events-none`, `aria-hidden`). The pattern comes from `lib/glyphField.ts` (pure, unit tested): two octaves of value noise drift over the grid, so clusters grow, fade and wander (about a quarter of the cells lit, brighter toward their cores), lit cells reshuffle between `+` and `×` a couple of times a second, and the mouse lifts the field in a patch around it (10 cells across its radius, eased in and out). Cells are `0.75rem`, so the grid follows the wide-screen scale. Each glyph is drawn once as a shape (strokes, not a font's thin `×`) and stamped per cell. It reads the pointer from the window, ignores touch, pauses off screen and in hidden tabs, holds a still frame under `prefers-reduced-motion` (the patch still follows the pointer), and stays an empty canvas without a 2D context. Prop: `color` (any CSS color; each level draws it at its own opacity). Used by the home hero (`components/home/hero.tsx`) and the auth pages' brand panel (`features/auth/components/AuthShell.tsx`), both blaze orange (`#ff6700`, also the default): on the hero's `bg-muted` and on the auth panel's `bg-primary`. Tests give it a fake 2D context, since jsdom can't draw; components that use it mock the module.
 
 ## `components/home/` — home page sections
-Components specific to the home page (`hero.tsx`, `quick-links.tsx`, `how-it-works.tsx`). Scoped to avoid polluting `common/`. The hero's background is `GlyphField` in an `aria-hidden` `absolute inset-0` wrapper (`data-slot="hero-background"`), drawing blaze orange glyphs (`#ff6700`, a fixed color: the theme is all neutrals) on the band's own `bg-primary`. The hero has `-mt-14`, so it starts at the top of the page under the sticky header (`h-14`), which is see-through until the page scrolls (`HeaderBar`); the pattern therefore runs behind the logo and buttons. Its top padding includes the header's height and equals the bottom padding, so the content is centered in the dark block below the header. The hero is `relative isolate overflow-hidden` so it is clipped to the rounded corners, and the content sits above it with `relative`. The home page's tool feed comes from `features/lending/components/PublicToolFeed.tsx`.
+Components specific to the home page (`hero.tsx`, `quick-links.tsx`, `how-it-works.tsx`). Scoped to avoid polluting `common/`. The hero's background is `GlyphField` in an `aria-hidden` `absolute inset-0` wrapper (`data-slot="hero-background"`), drawing blaze orange glyphs (`#ff6700`, a fixed color: the theme is all neutrals). The hero is a `bg-muted` panel with dark text, `rounded-[2rem]` on every corner and inset `mx-2` from the page's sides, like a screen inside the screen. `-mt-14` pulls it up under the sticky header (`pt-2` + `h-14`) to 0.5rem from the top, level with the header's panel, which is see-through until the page scrolls (`HeaderBar`), so the logo, buttons and pattern share the hero. Its top padding includes the header's height and equals the bottom padding, so the content is centered in the panel below the header. The hero is `relative isolate overflow-hidden` so it is clipped to the rounded corners, and the content sits above it with `relative`. The home page's tool feed comes from `features/lending/components/PublicToolFeed.tsx`.
 
 ## TypeScript rules
 - No `any`. Use proper interfaces or `unknown`.
