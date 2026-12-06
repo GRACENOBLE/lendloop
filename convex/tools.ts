@@ -1,8 +1,9 @@
 import { ConvexError, v, type Infer } from 'convex/values'
 import type { Doc, Id } from './_generated/dataModel'
-import { mutation, query, type QueryCtx } from './_generated/server'
-import { getCurrentUser, upsertCurrentUser } from './lib/auth'
-import { toolAvailability, toolImageUrl, userName, type Availability } from './lib/lending'
+import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server'
+import { getCurrentUser, isAdmin, requireCurrentUser, upsertCurrentUser } from './lib/auth'
+import { isTrustedLender, toolAvailability, toolImageUrl, userName, type Availability } from './lib/lending'
+import { canEditTool, canRemoveTool } from './lib/permissions'
 import { toolCategory, toolCondition } from './schema'
 
 export type ToolCategory = Infer<typeof toolCategory>
@@ -25,7 +26,13 @@ export interface ToolSummary extends PublicTool {
 
 export interface ToolDetail extends ToolSummary {
   ownerName: string
+  /** An admin marked the owner a Trusted Lender. */
+  ownerTrusted: boolean
   myPendingRequest: { _id: Id<'loans'>; startDate: string; endDate: string } | null
+  /** The caller may call `tools.update` (owner only). */
+  canEdit: boolean
+  /** The caller may call `tools.remove` (owner or admin). */
+  canRemove: boolean
 }
 
 export interface MyListing extends ToolSummary {
@@ -198,7 +205,10 @@ export const suggest = query({
   },
 })
 
-/** One tool with its owner's name and the caller's own pending request, if any. */
+/**
+ * One tool with its owner's name and Trusted Lender mark, the caller's own pending request,
+ * if any, and whether the caller may edit or remove it.
+ */
 export const get = query({
   args: { toolId: v.id('tools') },
   handler: async (ctx, { toolId }): Promise<ToolDetail | null> => {
@@ -221,7 +231,10 @@ export const get = query({
     return {
       ...(await summarize(ctx, tool, me?._id)),
       ownerName: await userName(ctx, tool.ownerId),
+      ownerTrusted: await isTrustedLender(ctx, tool.ownerId),
       myPendingRequest,
+      canEdit: canEditTool(me, tool),
+      canRemove: canRemoveTool(me, tool),
     }
   },
 })
@@ -249,13 +262,39 @@ export const myListings = query({
   },
 })
 
+function fail(code: 'invalid_argument' | 'not_found' | 'forbidden' | 'conflict', message: string): never {
+  throw new ConvexError({ code, message })
+}
+
 function requireLength(field: string, value: string, max: number) {
   if (value.length < 1 || value.length > max) {
-    throw new ConvexError({
-      code: 'invalid_argument',
-      message: `${field} must be between 1 and ${max} characters`,
-    })
+    fail('invalid_argument', `${field} must be between 1 and ${max} characters`)
   }
+}
+
+/** Trims a listing's name and description and checks their lengths (`invalid_argument`). */
+function listingText(args: { name: string; description: string }) {
+  const name = args.name.trim()
+  const description = args.description.trim()
+  requireLength('name', name, NAME_MAX)
+  requireLength('description', description, DESCRIPTION_MAX)
+  return { name, description }
+}
+
+/** Throws `invalid_argument` unless the uploaded file exists. */
+async function requireImage(ctx: MutationCtx, imageId: Id<'_storage'>) {
+  if (!(await ctx.db.system.get('_storage', imageId))) fail('invalid_argument', 'image not found')
+}
+
+/** Deletes a tool's old photo from storage, if it is still there. */
+async function deleteImage(ctx: MutationCtx, imageId: Id<'_storage'>) {
+  if (await ctx.db.system.get('_storage', imageId)) await ctx.storage.delete(imageId)
+}
+
+/** The caller's `users` row, created on first use; throws `unauthorized` when signed out. */
+async function caller(ctx: MutationCtx): Promise<Doc<'users'>> {
+  await upsertCurrentUser(ctx)
+  return requireCurrentUser(ctx)
 }
 
 /** Lists a tool owned by the caller. Upload the photo first with `files.generateUploadUrl`. */
@@ -269,13 +308,8 @@ export const create = mutation({
   },
   handler: async (ctx, args): Promise<Id<'tools'>> => {
     const ownerId = await upsertCurrentUser(ctx)
-    const name = args.name.trim()
-    const description = args.description.trim()
-    requireLength('name', name, NAME_MAX)
-    requireLength('description', description, DESCRIPTION_MAX)
-    if (args.imageId && !(await ctx.db.system.get('_storage', args.imageId))) {
-      throw new ConvexError({ code: 'invalid_argument', message: 'image not found' })
-    }
+    const { name, description } = listingText(args)
+    if (args.imageId) await requireImage(ctx, args.imageId)
     return ctx.db.insert('tools', {
       ownerId,
       name,
@@ -284,5 +318,80 @@ export const create = mutation({
       description,
       ...(args.imageId ? { imageId: args.imageId } : {}),
     })
+  },
+})
+
+/**
+ * Edits one of the caller's listings. Owner only (`canEditTool`): admins can remove other
+ * people's listings but not edit them. `imageId`: left out keeps the photo, `null` removes
+ * it, a storage id replaces it. A replaced or removed photo is deleted from storage.
+ */
+export const update = mutation({
+  args: {
+    toolId: v.id('tools'),
+    name: v.string(),
+    category: toolCategory,
+    condition: toolCondition,
+    description: v.string(),
+    imageId: v.optional(v.union(v.id('_storage'), v.null())),
+  },
+  handler: async (ctx, { toolId, imageId, ...args }): Promise<null> => {
+    const user = await caller(ctx)
+    const tool = await ctx.db.get('tools', toolId)
+    if (!tool) fail('not_found', 'tool not found')
+    if (!canEditTool(user, tool)) fail('forbidden', 'only the owner can edit this listing')
+    const { name, description } = listingText(args)
+
+    const photoChanges = imageId !== undefined && imageId !== tool.imageId
+    if (photoChanges && imageId !== null) await requireImage(ctx, imageId)
+
+    await ctx.db.patch('tools', toolId, {
+      name,
+      description,
+      category: args.category,
+      condition: args.condition,
+      // Patching a field to undefined removes it.
+      ...(photoChanges ? { imageId: imageId ?? undefined } : {}),
+    })
+    if (photoChanges && tool.imageId) await deleteImage(ctx, tool.imageId)
+    return null
+  },
+})
+
+/**
+ * Removes a listing. The owner, or any admin (`canRemoveTool`). The owner can't remove a
+ * tool while it is on loan (`conflict`); an admin can. Deletes the tool's bookmarks and
+ * photo and declines its pending requests; approved, returned and declined loans stay as
+ * history (the lists skip loans whose tool is gone).
+ */
+export const remove = mutation({
+  args: { toolId: v.id('tools') },
+  handler: async (ctx, { toolId }): Promise<null> => {
+    const user = await caller(ctx)
+    const tool = await ctx.db.get('tools', toolId)
+    if (!tool) fail('not_found', 'tool not found')
+    if (!canRemoveTool(user, tool)) fail('forbidden', 'only the owner or an admin can remove this listing')
+    if (!isAdmin(user) && (await toolAvailability(ctx, toolId)) === 'on_loan') {
+      fail('conflict', 'this tool is on loan; mark it returned first')
+    }
+
+    const bookmarks = await ctx.db
+      .query('bookmarks')
+      .withIndex('by_tool', (q) => q.eq('toolId', toolId))
+      .collect()
+    await Promise.all(bookmarks.map((bookmark) => ctx.db.delete('bookmarks', bookmark._id)))
+
+    const pending = await ctx.db
+      .query('loans')
+      .withIndex('by_tool_and_status', (q) => q.eq('toolId', toolId).eq('status', 'pending'))
+      .collect()
+    const decidedAt = Date.now()
+    await Promise.all(
+      pending.map((loan) => ctx.db.patch('loans', loan._id, { status: 'declined', decidedAt })),
+    )
+
+    if (tool.imageId) await deleteImage(ctx, tool.imageId)
+    await ctx.db.delete('tools', toolId)
+    return null
   },
 })
