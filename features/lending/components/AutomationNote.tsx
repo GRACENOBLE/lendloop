@@ -9,17 +9,21 @@ import { describeAutomation } from '../automation'
 
 const fullDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
-/**
- * The newest thing an n8n automation did for a loan ("Owner notified 3 hours ago"), as a
- * small line under a request. The relative time is fixed when the row first renders.
- */
-export function AutomationNote({
-  activity,
-  viewer,
-}: {
+interface AutomationNoteProps {
   activity: LoanAutomation
   viewer: LoanAutomation['recipient']
-}) {
+}
+
+/**
+ * The newest thing an n8n automation did for a loan ("Owner notified 3 hours ago"), as a
+ * small line under a request. The relative time is fixed when an activity first shows.
+ */
+export function AutomationNote(props: AutomationNoteProps) {
+  // Keyed by the activity's time, so a newer activity remounts the label and reads the clock again.
+  return <AutomationLabel key={props.activity.at} {...props} />
+}
+
+function AutomationLabel({ activity, viewer }: AutomationNoteProps) {
   // Read the clock once, outside render's pure path; the label doesn't tick.
   const [now] = useState(() => Date.now())
   const failed = activity.status === 'failed'

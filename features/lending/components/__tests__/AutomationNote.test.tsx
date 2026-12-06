@@ -40,6 +40,13 @@ describe('AutomationNote', () => {
     expect(screen.getByText("Couldn't notify the owner 3 hours ago")).toBeInTheDocument()
   })
 
+  it('reads the clock again when a newer activity arrives', () => {
+    const { rerender } = render(<AutomationNote activity={notice} viewer="owner" />)
+    vi.setSystemTime(NOW + 3 * 3_600_000)
+    rerender(<AutomationNote activity={{ ...notice, at: NOW + 2 * 3_600_000 }} viewer="owner" />)
+    expect(screen.getByText('You were notified 1 hour ago')).toBeInTheDocument()
+  })
+
   it('hides its icon from screen readers', () => {
     const { container } = render(<AutomationNote activity={notice} viewer="owner" />)
     expect(container.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
