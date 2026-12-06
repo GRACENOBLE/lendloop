@@ -1,6 +1,16 @@
 'use client'
 
-import { Bookmark01Icon, DashboardSquare02Icon, GridViewIcon, InboxIcon, PackageIcon, SentIcon, Settings01Icon } from '@hugeicons/core-free-icons'
+import {
+  ArrowDataTransferHorizontalIcon,
+  Bookmark01Icon,
+  DashboardSquare02Icon,
+  GridViewIcon,
+  InboxIcon,
+  PackageIcon,
+  SentIcon,
+  Settings01Icon,
+} from '@hugeicons/core-free-icons'
+import { useQuery } from 'convex/react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { Icon, type IconData } from '@/components/common/Icon'
@@ -18,12 +28,13 @@ import {
   SidebarMenuItem,
   SidebarSeparator,
 } from '@/components/ui/sidebar'
+import { api } from '@/convex/_generated/api'
 import { SidebarUser } from './SidebarUser'
 
-type NavGroup = 'lending' | 'account'
+type NavGroup = 'lending' | 'account' | 'admin'
 
 /** The sidebar's group headings, also the first crumb in the top bar's breadcrumb. */
-export const groupLabels: Record<NavGroup, string> = { lending: 'Lending', account: 'Account' }
+export const groupLabels: Record<NavGroup, string> = { lending: 'Lending', account: 'Account', admin: 'Admin' }
 
 export const navItems: { title: string; url: string; icon: IconData; group: NavGroup }[] = [
   { title: 'Board', url: '/tools', icon: GridViewIcon, group: 'lending' },
@@ -33,6 +44,8 @@ export const navItems: { title: string; url: string; icon: IconData; group: NavG
   { title: 'Incoming requests', url: '/incoming', icon: InboxIcon, group: 'lending' },
   { title: 'Dashboard', url: '/dashboard', icon: DashboardSquare02Icon, group: 'account' },
   { title: 'Settings', url: '/settings', icon: Settings01Icon, group: 'account' },
+  // Shown to admins only (AdminNav); the pages and functions check the role themselves.
+  { title: 'All loans', url: '/admin/loans', icon: ArrowDataTransferHorizontalIcon, group: 'admin' },
 ]
 
 /** True on the item's page and the pages under it (/tools/<id> keeps Board lit). */
@@ -79,6 +92,27 @@ function RailDivider() {
 }
 
 /**
+ * The Admin group, for admins only (`users.me`'s `isAdmin`). Hidden while loading and
+ * when signed out. Hiding it is only tidiness: `/admin/loans` and `admin.*` check the
+ * role on their own.
+ */
+function AdminNav() {
+  const me = useQuery(api.users.me)
+  if (!me?.isAdmin) return null
+  return (
+    <>
+      <RailDivider />
+      <SidebarGroup>
+        <SidebarGroupLabel>{groupLabels.admin}</SidebarGroupLabel>
+        <SidebarGroupContent>
+          <NavMenu group="admin" />
+        </SidebarGroupContent>
+      </SidebarGroup>
+    </>
+  )
+}
+
+/**
  * The signed-in sidebar, after Gigz's: inset on a grey frame (its panel is transparent;
  * the page is the white card beside it, see app/(dashboard)/layout.tsx). The header's
  * toggle (or ⌘/Ctrl+B) folds it to an icon rail rather than hiding it; on the rail only
@@ -115,6 +149,7 @@ export function AppSidebar() {
             <NavMenu group="account" />
           </SidebarGroupContent>
         </SidebarGroup>
+        <AdminNav />
       </SidebarContent>
       {/* The user, as a row like the nav items; on the rail only the avatar shows. */}
       <SidebarFooter className="pb-0">

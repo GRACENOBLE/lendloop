@@ -11,8 +11,9 @@ beforeEach(() => {
 })
 
 describe('showsCrumbs', () => {
-  it('trades the search for a breadcrumb on Incoming requests only', () => {
+  it('trades the search for a breadcrumb on Incoming requests and the admin pages only', () => {
     expect(showsCrumbs('/incoming')).toBe(true)
+    expect(showsCrumbs('/admin/loans')).toBe(true)
     for (const path of ['/tools', '/tools/abc', '/listings', '/requests', '/bookmarks']) {
       expect(showsCrumbs(path)).toBe(false)
     }
@@ -22,6 +23,10 @@ describe('showsCrumbs', () => {
 describe('crumbsFor', () => {
   it("names the sidebar group, then the page, as the sidebar does", () => {
     expect(crumbsFor('/incoming')).toEqual([{ label: 'Lending' }, { label: 'Incoming requests' }])
+  })
+
+  it('files All loans under Admin', () => {
+    expect(crumbsFor('/admin/loans')).toEqual([{ label: 'Admin' }, { label: 'All loans' }])
   })
 
   it('has nothing for a page outside the nav', () => {

@@ -12,7 +12,7 @@ import {
 import { groupLabels, isActivePath, navItems } from './AppSidebar'
 
 /** Pages whose top bar shows a breadcrumb in place of the tool search and filter. */
-const CRUMB_PAGES = ['/incoming']
+const CRUMB_PAGES = ['/incoming', '/admin']
 
 export interface Crumb {
   label: string
