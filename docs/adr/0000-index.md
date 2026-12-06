@@ -28,6 +28,7 @@ Each ADR follows this structure:
 | [0010](0010-web-only.md) | Web-only for now | Accepted |
 | [0011](0011-clerk-auth.md) | Clerk for authentication | Accepted |
 | [0012](0012-n8n-on-railway.md) | Self-hosted n8n on Railway for workflow automation | Accepted |
+| [0013](0013-roles-in-convex.md) | Roles stored and enforced in Convex | Accepted |
 
 ## Adding a new ADR
 

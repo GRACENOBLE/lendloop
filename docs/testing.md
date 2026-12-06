@@ -1,6 +1,6 @@
 ---
 topic: testing
-last_verified: 2026-12-05
+last_verified: 2026-12-06
 sources:
   - package.json
   - vitest.config.ts
@@ -9,6 +9,8 @@ sources:
   - __tests__/page.test.tsx
   - convex/test.setup.ts
   - convex/users.test.ts
+  - convex/admin.test.ts
+  - convex/lib/permissions.test.ts
   - app/(dashboard)/__tests__/dashboard.test.tsx
   - components/layout/__tests__/NavAuth.test.tsx
   - lib/useUpload.test.ts
@@ -140,6 +142,26 @@ it('rejects signed-out callers', async () => {
 - `t.withIdentity({...})` simulates a verified Clerk token; a second user is `t.withIdentity({ ...alice, subject: 'user_bob' })`.
 - `t.run(ctx => ...)` seeds or reads the database directly.
 - Don't mock `ctx.db`.
+
+### Admin callers in Convex tests
+
+Roles live on the `users` row and are set only by `admin.setRole`, an internal mutation (see [convex.md](convex.md#roles-and-permissions)). Store the user first, then call it with `internal`, as `convex/admin.test.ts` does:
+
+```ts
+import { api, internal } from './_generated/api'
+
+const dana = { ...alice, subject: 'user_dana', email: 'dana@example.com', name: 'Dana' }
+
+const t = convexTest(schema, modules)
+const asDana = t.withIdentity(dana)
+await asDana.mutation(api.users.store, {}) // setRole throws not_found without the row
+await t.mutation(internal.admin.setRole, { clerkUserId: dana.subject, role: 'admin' })
+
+await asDana.query(api.admin.allLoans, { paginationOpts: { numItems: 10, cursor: null } })
+```
+
+- Test both sides of every rule: a regular user gets `forbidden` (`rejects.toThrow(/forbidden/)`), a signed-out caller gets `unauthorized`.
+- Pure predicates in `convex/lib/permissions.ts` are unit tested with hand-built `Doc<'users'>` / `Doc<'tools'>` objects, no `convexTest` (`convex/lib/permissions.test.ts`).
 
 ### Mocking `convex/react` in Client Component and hook tests
 

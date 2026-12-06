@@ -67,9 +67,15 @@ npx convex env set CLERK_JWT_ISSUER_DOMAIN https://<your-app>.clerk.accounts.dev
 # Then start Convex + Next.js together:
 ./scripts/dev.sh          # macOS / Linux
 .\scripts\dev.ps1         # Windows PowerShell
+
+# Optional: make yourself an admin. Sign in to the app once first, then use
+# your Clerk user id (user_…; the clerkUserId on your row in the users table):
+npx convex run admin:setRole '{"clerkUserId":"user_…","role":"admin"}'
 ```
 
 The app runs at http://localhost:3000.
+
+Roles live in Convex, not Clerk; see [ADR 0013](docs/adr/0013-roles-in-convex.md) and [`docs/convex.md`](docs/convex.md#roles-and-permissions).
 
 To try Convex without an account, use `CONVEX_AGENT_MODE=anonymous pnpm dev:convex`. It runs a local deployment on your machine.
 

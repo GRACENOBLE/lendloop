@@ -5,15 +5,20 @@ sources:
   - convex/schema.ts
   - convex/auth.config.ts
   - convex/lib/auth.ts
+  - convex/lib/permissions.ts
   - convex/lib/lending.ts
   - convex/users.ts
   - convex/notifications.ts
   - convex/files.ts
   - convex/tools.ts
   - convex/loans.ts
+  - convex/bookmarks.ts
+  - convex/admin.ts
   - convex/seed.ts
   - convex/seedImages.ts
   - convex/test.setup.ts
+  - convex/admin.test.ts
+  - convex/lib/permissions.test.ts
   - lib/convex/ConvexClientProvider.tsx
 ---
 
@@ -47,23 +52,56 @@ In functions, use the helpers in `convex/lib/auth.ts`:
 
 | Helper | Use |
 |---|---|
-| `requireIdentity(ctx)` | Throws a `ConvexError` with code `unauthorized` when signed out |
-| `getCurrentUser(ctx)` | The caller's `users` row, or `null` |
-| `upsertCurrentUser(ctx, name?)` | Create or refresh the caller's row from token claims; returns its id |
+| `requireIdentity(ctx)` | The verified identity; throws `ConvexError` code `unauthorized` when signed out |
+| `getCurrentUser(ctx)` | The caller's `users` row, or `null` (signed out or not stored yet) |
+| `requireCurrentUser(ctx)` | The caller's `users` row; throws `unauthorized` when signed out or not stored yet |
+| `requireAdmin(ctx)` | The caller's `users` row if `role` is `admin`; throws `unauthorized` (as above) or `forbidden` |
+| `isAdmin(user)` | Pure: `true` only when `user?.role === 'admin'`; `false` for `null` or no role |
+| `upsertCurrentUser(ctx, name?)` | Create or refresh the caller's row from token claims (`clerkUserId`, `email`, `photoUrl`, and `name` on insert or when passed); returns its id. Never writes `role` or `trustedLender` |
 
 The Clerk user id (`user_…`) is `identity.subject`.
+
+## Roles and permissions
+
+Roles live on the Convex `users` row, not in Clerk ([ADR 0013](adr/0013-roles-in-convex.md)):
+
+- `users.role`: `'admin' | 'user'` (validator `userRole` in `schema.ts`); absent means `user`.
+- `users.trustedLender`: boolean; absent means `false`.
+
+Only `convex/admin.ts` writes them: `admin.setRole` (internal, CLI or dashboard) and `admin.setTrustedLender` (admins). Never derive a role from token claims or arguments; load the caller's row with the helpers above and check `isAdmin(user)`.
+
+Listing rules are pure predicates in `convex/lib/permissions.ts`, used by the mutations that enforce them and by `tools.get` to report them:
+
+| Predicate | True when |
+|---|---|
+| `canEditTool(user, tool)` | `user` owns the tool. Admins can't edit other people's listings |
+| `canRemoveTool(user, tool)` | `canEditTool`, or `isAdmin(user)` |
+
+`user` is the caller's row or `null`; both return `false` for `null`. Loan decisions (`loans.approve` / `decline` / `markReturned`) are owner only, admins included.
+
+The UI reads server-computed flags, never the role: `tools.get` → `canEdit`, `canRemove`; `users.me` → `isAdmin`, `trustedLender`.
+
+### Bootstrapping the first admin
+
+The user signs in once (so `users.store` creates their row), then:
+
+```bash
+npx convex run admin:setRole '{"clerkUserId":"user_…","role":"admin"}'
+```
+
+Add `--prod` for the production deployment. The Clerk user id is the `clerkUserId` field on their `users` row (Convex dashboard → Data → `users`), and the `uid` that `users.me` returns. Demote with `"role":"user"`. An unknown `clerkUserId` throws `not_found`.
 
 ## Schema (`convex/schema.ts`)
 
 | Table | Fields | Indexes |
 |---|---|---|
-| `users` | `clerkUserId`, `name`, `email?`, `photoUrl?` | `by_clerk_user_id` |
+| `users` | `clerkUserId`, `name`, `email?`, `photoUrl?`, `role?` (`userRole`: `admin` \| `user`), `trustedLender?` | `by_clerk_user_id` |
 | `fcmTokens` | `userId`, `token`, `platform` (`android` \| `ios` \| `web`) | `by_token`, `by_user` |
 | `tools` | `ownerId`, `name`, `category` (`toolCategory`), `condition` (`toolCondition`), `description`, `imageId?` (`_storage`) | `by_owner`, `by_category`; search index `search_name` (`name`, filter on `category`) |
 | `loans` | `toolId`, `ownerId` (denormalized from the tool), `borrowerId`, `startDate`, `endDate` (`YYYY-MM-DD`), `status` (`loanStatus`), `decidedAt?`, `returnedAt?` | `by_tool_and_status`, `by_borrower`, `by_owner` |
-| `bookmarks` | `userId`, `toolId` | `by_user`, `by_user_and_tool` |
+| `bookmarks` | `userId`, `toolId` | `by_user`, `by_user_and_tool`, `by_tool` (clears a removed tool's bookmarks) |
 
-`schema.ts` also exports the shared validators `platform`, `toolCategory`, `toolCondition` and `loanStatus`; functions use them in `args`, and modules derive TS types with `Infer<typeof …>`. See [lending.md](lending.md) for the tools/loans domain.
+`schema.ts` also exports the shared validators `platform`, `toolCategory`, `toolCondition`, `loanStatus` and `userRole`; functions use them in `args`, and modules derive TS types with `Infer<typeof …>`. See [lending.md](lending.md) for the tools/loans domain.
 
 Index names are snake_case `by_<field>` (`by_clerk_user_id`, `by_token`, `by_user`). Name a multi-field index `by_<field>_and_<field>` after its fields in order, e.g. `loans.by_tool_and_status` (`['toolId', 'status']`), queried as `.withIndex('by_tool_and_status', (q) => q.eq('toolId', id).eq('status', 'approved'))`. Name a full-text search index `search_<field>` after its search field, e.g. `tools.search_name`, queried as `.withSearchIndex('search_name', (q) => q.search('name', term).eq('category', category))`; results come in relevance order, so `.order()` does not apply.
 
@@ -73,19 +111,24 @@ Change the schema by editing `schema.ts`. `convex dev` applies it on push and re
 
 | Module | Function | Kind | Auth |
 |---|---|---|---|
-| `users` | `me` | query | optional (returns `null` when signed out) |
+| `users` | `me` | query | optional (returns `null` when signed out). Returns `{ uid, email, displayName, photoUrl, isAdmin, trustedLender }`; the last two are `false` until `store` has run |
 | `users` | `store`, `updateMe({ name })`, `deleteMe` | mutation | required |
 | `notifications` | `registerFcmToken({ token, platform })` | mutation | required |
 | `files` | `generateUploadUrl` | mutation | required |
 | `files` | `getUrl({ storageId })` | query | none |
 | `tools` | `listPublic({ categories?, search? })`, `publicCategoryCounts` | query | none (no owner details; counts only) |
-| `tools` | `list({ categories?, search? })`, `suggest({ search, categories? })`, `get({ toolId })`, `myListings` | query | optional (`[]` / `null` when signed out) |
+| `tools` | `list({ categories?, search? })`, `suggest({ search, categories? })`, `get({ toolId })`, `myListings` | query | optional (`[]` / `null` when signed out). `get` also returns `ownerTrusted`, `canEdit` (`canEditTool`) and `canRemove` (`canRemoveTool`); both flags are `false` for a caller with no `users` row |
 | `tools` | `create({ name, category, condition, description, imageId? })` | mutation | required |
-| `loans` | `myRequests`, `incoming` | query | optional (`[]` when signed out) |
+| `tools` | `update({ toolId, name, category, condition, description, imageId? })` | mutation | required; owner only (`canEditTool`), admins included. `imageId`: omitted keeps the photo, `null` removes it, an id replaces it; a replaced or removed photo is deleted from storage |
+| `tools` | `remove({ toolId })` | mutation | required; owner or admin (`canRemoveTool`). Owner can't remove while on loan; an admin can. Deletes the tool's bookmarks and photo, declines its pending requests, keeps other loans as history |
+| `loans` | `myRequests`, `incoming` | query | optional (`[]` when signed out). `myRequests` rows include `ownerTrusted` |
 | `loans` | `request({ toolId, startDate, endDate })` | mutation | required; not the tool's owner |
-| `loans` | `approve({ loanId })`, `decline({ loanId })`, `markReturned({ loanId })` | mutation | required; tool owner only |
+| `loans` | `approve({ loanId })`, `decline({ loanId })`, `markReturned({ loanId })` | mutation | required; tool owner only, admins included |
 | `bookmarks` | `myBookmarkIds`, `myBookmarks` | query | optional (`[]` when signed out) |
 | `bookmarks` | `add({ toolId })`, `remove({ toolId })` | mutation | required |
+| `admin` | `allLoans({ paginationOpts })` | query | admin (`requireAdmin`). Every loan, newest first, paginated, as `AdminLoan` (`toolName` is `null` when the tool was removed; includes `ownerTrusted`) |
+| `admin` | `setTrustedLender({ userId, trusted })` | mutation | admin (`requireAdmin`); returns `null` |
+| `admin` | `setRole({ clerkUserId, role })` | internal mutation | not callable from clients; CLI or dashboard (see [Bootstrapping the first admin](#bootstrapping-the-first-admin)) |
 | `seed` | `seed` | internal mutation | not callable from clients |
 | `seed` | `toolsNeedingPhotos` | internal query | not callable from clients |
 | `seed` | `setToolImage({ toolId, storageId })` | internal mutation | not callable from clients |
@@ -93,7 +136,9 @@ Change the schema by editing `schema.ts`. `convex dev` applies it on push and re
 
 See [storage.md](storage.md) and [fcm.md](fcm.md) for the upload and push-token flows, and [lending.md](lending.md) for tools and loans.
 
-Shared lending helpers live in `convex/lib/lending.ts`: `toolAvailability`, `toolImageUrl`, `userName`, `parseIsoDate`, `validateLoanDates`, `MAX_LOAN_DAYS`. `parseIsoDate` and `MAX_LOAN_DAYS` are also imported by the client (`features/lending/dates.ts`).
+`tools.update` and `tools.remove` first run `upsertCurrentUser`, then `requireCurrentUser`, so a signed-in caller without a row gets one before the permission check.
+
+Shared lending helpers live in `convex/lib/lending.ts`: `toolAvailability`, `toolImageUrl`, `userName`, `isTrustedLender`, `parseIsoDate`, `validateLoanDates`, `MAX_LOAN_DAYS`. `parseIsoDate` and `MAX_LOAN_DAYS` are also imported by the client (`features/lending/dates.ts`).
 
 ## Errors
 
@@ -101,17 +146,19 @@ Throw `ConvexError({ code, message })` for failures the client should handle. Co
 
 | Code | Where |
 |---|---|
-| `unauthorized` | `requireIdentity` (and so `upsertCurrentUser`) when signed out |
-| `invalid_argument` | `tools.create` (name/description length, missing image), `loans.request` (dates, via `validateLoanDates`) |
-| `not_found` | `loans.request` and `bookmarks.add` (tool), `loans.approve`/`decline`/`markReturned` (request) |
-| `forbidden` | borrowing your own tool; owner actions by a non-owner |
-| `conflict` | duplicate pending request, wrong loan status for the action, approving a tool already on loan |
+| `unauthorized` | Signed out: `requireIdentity` and everything built on it (`upsertCurrentUser`, so every required-auth mutation). Signed in with no `users` row: `requireCurrentUser` / `requireAdmin` (`admin.allLoans`, `admin.setTrustedLender`) |
+| `invalid_argument` | `tools.create` and `tools.update` (name 1–80 / description 1–280 characters after trimming, image not in storage), `loans.request` (dates, via `validateLoanDates`) |
+| `not_found` | Tool: `tools.update`, `tools.remove`, `loans.request`, `bookmarks.add`. Request: `loans.approve` / `decline` / `markReturned`. User: `admin.setTrustedLender` (`userId`), `admin.setRole` (`clerkUserId`) |
+| `forbidden` | `tools.update` by anyone but the owner (admins included); `tools.remove` by a non-owner non-admin; `loans.request` on your own tool; `loans.approve` / `decline` / `markReturned` by anyone but the owner (admins included); `admin.allLoans` and `admin.setTrustedLender` by a non-admin |
+| `conflict` | `loans.request` (duplicate pending request), `loans.approve` / `decline` / `markReturned` (wrong status; approving a tool already on loan), `tools.remove` by the owner while the tool is on loan |
+
+`users.updateMe` throws a plain `Error('name must not be empty')` for a blank name, not a `ConvexError`, so the client gets no `code`.
 
 The lending UI shows `data.message` through `errorMessage` in `features/lending/errors.ts` ([lending.md](lending.md#errors)).
 
 ## Database call style
 
-`convex/tools.ts`, `convex/loans.ts`, `convex/lib/lending.ts` and their tests pass the table name to by-id calls:
+`convex/tools.ts`, `convex/loans.ts`, `convex/admin.ts`, `convex/seed.ts`, `convex/lib/lending.ts` and their tests pass the table name to by-id calls:
 
 ```ts
 const tool = await ctx.db.get('tools', toolId)
@@ -119,7 +166,7 @@ await ctx.db.patch('loans', loanId, { status: 'approved', decidedAt: Date.now() 
 await ctx.db.delete('tools', toolId)
 ```
 
-Older modules (`users.ts`, `notifications.ts`, `lib/auth.ts`) still use the id-only form (`ctx.db.patch(id, …)`, `ctx.db.delete(id)`); both forms work, and new modules use the table-name form. System tables are read with `ctx.db.system.get('_storage', id)`.
+Other modules use the id-only form (`ctx.db.patch(id, …)`, `ctx.db.delete(id)`): `users.ts`, `notifications.ts`, `lib/auth.ts`, and `bookmarks.ts`'s `remove` (`ctx.db.delete(bookmark._id)`; its `ctx.db.get` calls use the table name). Both forms work; new code uses the table-name form. System tables are read with `ctx.db.system.get('_storage', id)`.
 
 ## Internal functions and seeding
 
@@ -147,7 +194,7 @@ Both are dev only: never run them against production. Details in [lending.md](le
 
 1. Write the test first in `convex/<module>.test.ts` (see Testing).
 2. Export a `query`, `mutation` or `action` from `convex/<module>.ts`, with `args` validators from `convex/values`.
-3. Check auth with the helpers above. Read through indexes (`withIndex`) rather than `filter`.
+3. Check auth with the helpers above (`requireAdmin` for admin-only functions; a predicate in `lib/permissions.ts` for per-document rules the UI also needs to know). Read through indexes (`withIndex`) rather than `filter`.
 4. Call it from a Client Component with `useQuery(api.<module>.<fn>, args)` or `useMutation(api.<module>.<fn>)`.
 
 Queries and mutations are deterministic and can't call `fetch`. Use an `action` for third-party APIs and call queries or mutations from it with `ctx.runQuery` / `ctx.runMutation`.
@@ -174,4 +221,16 @@ it('returns the profile for a signed-in user', async () => {
 - `t.withIdentity({...})` simulates a verified token; `subject` is the Clerk user id.
 - `t.run(ctx => ...)` reads or seeds the database directly.
 - Internal functions are called with `internal` instead of `api`: `t.mutation(internal.seed.seed, {})` (`convex/seed.test.ts`).
+- An admin caller: store the user, then set the role with the internal mutation (`convex/admin.test.ts`):
+
+  ```ts
+  import { api, internal } from './_generated/api'
+
+  const asDana = t.withIdentity(dana)
+  await asDana.mutation(api.users.store, {}) // setRole needs the users row
+  await t.mutation(internal.admin.setRole, { clerkUserId: dana.subject, role: 'admin' })
+  ```
+
+  A Trusted Lender: `await asDana.mutation(api.admin.setTrustedLender, { userId, trusted: true })` as that admin.
+- Pure rules (`convex/lib/permissions.ts`, `isAdmin`) are tested without a backend by passing hand-built `Doc<'users'>` / `Doc<'tools'>` objects (`convex/lib/permissions.test.ts`).
 - Client code that uses `convex/react` is tested by mocking `useQuery` / `useMutation` with `vi.mock('convex/react', ...)`.

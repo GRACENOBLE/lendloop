@@ -14,6 +14,9 @@ sources:
   - e2e/lending.spec.ts
   - lib/convex/ConvexClientProvider.tsx
   - convex/auth.config.ts
+  - convex/lib/auth.ts
+  - convex/admin.ts
+  - convex/users.ts
   - server/trpc.ts
   - server/routers/auth.ts
 ---
@@ -152,9 +155,18 @@ export async function createTRPCContext({ req }: { req: NextRequest }) {
 }
 ```
 
+## Roles (Convex, not Clerk)
+
+Clerk says who the user is; Convex says what they may do. The role (`admin` | `user`) and the Trusted Lender mark are fields on the Convex `users` row, not Clerk metadata or token claims ([ADR 0013](adr/0013-roles-in-convex.md)).
+
+- Set only by `convex/admin.ts`: `admin.setRole` (internal; run from the CLI or Convex dashboard) and `admin.setTrustedLender` (admins only). Signing in (`users.store` → `upsertCurrentUser`) never changes them.
+- Enforced in Convex functions with `requireAdmin` / `requireCurrentUser` (`convex/lib/auth.ts`) and the predicates in `convex/lib/permissions.ts`.
+- The app reads flags Convex computes: `users.me` → `isAdmin`, `trustedLender`; `tools.get` → `canEdit`, `canRemove`. The Clerk session (`auth()`, `useUser()`, `proxy.ts`) has no role.
+- Not visible in the Clerk Dashboard. Make the first admin after they sign in once: `npx convex run admin:setRole '{"clerkUserId":"user_…","role":"admin"}'` ([convex.md](convex.md#bootstrapping-the-first-admin)).
+
 ## Testing
 
 - Components: mock `@clerk/nextjs` (`Show`, `UserButton`, `useAuth`, `useUser`, `useClerk`) — see `components/layout/__tests__/NavAuth.test.tsx` and `SidebarUser.test.tsx`.
 - tRPC: mock `@clerk/nextjs/server`'s `auth` to resolve `{ userId }` — see `server/routers/__tests__/auth.test.ts`.
-- Convex functions: `t.withIdentity({ subject: 'user_123', ... })` simulates a verified Clerk token.
+- Convex functions: `t.withIdentity({ subject: 'user_123', ... })` simulates a verified Clerk token. For an admin, store the user and run `internal.admin.setRole` ([testing.md](testing.md#admin-callers-in-convex-tests)).
 - E2E (`e2e/auth.spec.ts`, `e2e/lending.spec.ts`) checks the redirects (including `redirect_url`) and that the Clerk pages render. Full sign-in flows need `@clerk/testing` and a Clerk test user.
