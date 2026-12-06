@@ -1,7 +1,7 @@
 // @vitest-environment edge-runtime
 import { convexTest } from 'convex-test'
 import { describe, expect, it } from 'vitest'
-import { api } from './_generated/api'
+import { api, internal } from './_generated/api'
 import type { Id } from './_generated/dataModel'
 import schema from './schema'
 import { modules } from './test.setup'
@@ -14,6 +14,7 @@ const alice = {
   pictureUrl: 'https://example.com/alice.png',
 }
 const bob = { ...alice, subject: 'user_bob', email: 'bob@example.com', name: 'Bob' }
+const dana = { ...alice, subject: 'user_dana', email: 'dana@example.com', name: 'Dana' }
 
 const drill = {
   name: 'Cordless drill',
@@ -35,7 +36,21 @@ function day(offset: number) {
 
 function setup() {
   const t = convexTest(schema, modules)
-  return { t, asAlice: t.withIdentity(alice), asBob: t.withIdentity(bob) }
+  return { t, asAlice: t.withIdentity(alice), asBob: t.withIdentity(bob), asDana: t.withIdentity(dana) }
+}
+
+/** Stores Dana and makes her an admin, the way an operator would from the CLI. */
+async function makeDanaAdmin({ t, asDana }: ReturnType<typeof setup>) {
+  await asDana.mutation(api.users.store, {})
+  await t.mutation(internal.admin.setRole, { clerkUserId: dana.subject, role: 'admin' })
+}
+
+function storeImage(t: ReturnType<typeof convexTest>) {
+  return t.run((ctx) => ctx.storage.store(new Blob(['img'])))
+}
+
+function imageExists(t: ReturnType<typeof convexTest>, imageId: Id<'_storage'>) {
+  return t.run(async (ctx) => (await ctx.db.system.get('_storage', imageId)) !== null)
 }
 
 /** Alice lends her drill to Bob: request + approve. Returns the loan id. */
@@ -105,6 +120,23 @@ describe('tools.create', () => {
     await expect(asAlice.mutation(api.tools.create, { ...drill, imageId })).rejects.toThrow(
       /invalid_argument/,
     )
+  })
+
+  it("rejects a photo already used by someone else's tool", async () => {
+    const { t, asAlice, asBob } = setup()
+    const imageId = await storeImage(t)
+    await asAlice.mutation(api.tools.create, { ...drill, imageId })
+    await expect(asBob.mutation(api.tools.create, { ...rake, imageId })).rejects.toThrow(
+      /image is already in use/,
+    )
+    expect(await t.run((ctx) => ctx.db.query('tools').collect())).toHaveLength(1)
+  })
+
+  it("rejects a photo already used by the caller's other tool", async () => {
+    const { t, asAlice } = setup()
+    const imageId = await storeImage(t)
+    await asAlice.mutation(api.tools.create, { ...drill, imageId })
+    await expect(asAlice.mutation(api.tools.create, { ...rake, imageId })).rejects.toThrow(/invalid_argument/)
   })
 })
 
@@ -384,7 +416,10 @@ describe('tools.get', () => {
       availability: 'available',
       isMine: false,
       ownerName: 'Alice',
+      ownerTrusted: false,
       myPendingRequest: null,
+      canEdit: false,
+      canRemove: false,
     })
 
     const loanId = await asBob.mutation(api.loans.request, { toolId, startDate: day(1), endDate: day(2) })
@@ -428,5 +463,329 @@ describe('tools.myListings', () => {
       ['Leaf rake', 0, true, 'available'],
       ['Cordless drill', 1, true, 'available'],
     ])
+  })
+})
+
+describe('tools.get permissions', () => {
+  it('lets the owner edit and remove; other neighbors neither', async () => {
+    const { asAlice, asBob } = setup()
+    const toolId = await asAlice.mutation(api.tools.create, drill)
+    expect(await asAlice.query(api.tools.get, { toolId })).toMatchObject({ canEdit: true, canRemove: true })
+    expect(await asBob.query(api.tools.get, { toolId })).toMatchObject({ canEdit: false, canRemove: false })
+  })
+
+  it('lets an admin remove but not edit someone else’s listing', async () => {
+    const s = setup()
+    await makeDanaAdmin(s)
+    const toolId = await s.asAlice.mutation(api.tools.create, drill)
+    expect(await s.asDana.query(api.tools.get, { toolId })).toMatchObject({ canEdit: false, canRemove: true })
+  })
+
+  it('gives a signed-in caller without a user row no permissions', async () => {
+    const { t, asAlice } = setup()
+    const toolId = await asAlice.mutation(api.tools.create, drill)
+    expect(
+      await t.withIdentity({ ...alice, subject: 'user_new' }).query(api.tools.get, { toolId }),
+    ).toMatchObject({ canEdit: false, canRemove: false })
+  })
+})
+
+describe('tools.update', () => {
+  const edits = {
+    name: '  Hammer drill  ',
+    category: 'hand_tools' as const,
+    condition: 'worn' as const,
+    description: '  One battery left.  ',
+  }
+
+  it('lets the owner change every field, trimmed', async () => {
+    const { t, asAlice } = setup()
+    const toolId = await asAlice.mutation(api.tools.create, drill)
+    await expect(asAlice.mutation(api.tools.update, { toolId, ...edits })).resolves.toBeNull()
+    expect(await t.run((ctx) => ctx.db.get('tools', toolId))).toMatchObject({
+      name: 'Hammer drill',
+      category: 'hand_tools',
+      condition: 'worn',
+      description: 'One battery left.',
+    })
+  })
+
+  it('rejects signed-out callers', async () => {
+    const { t, asAlice } = setup()
+    const toolId = await asAlice.mutation(api.tools.create, drill)
+    await expect(t.mutation(api.tools.update, { toolId, ...edits })).rejects.toThrow(/unauthorized/)
+  })
+
+  it('throws not_found for a tool that no longer exists', async () => {
+    const { t, asAlice } = setup()
+    const toolId = await asAlice.mutation(api.tools.create, drill)
+    await t.run((ctx) => ctx.db.delete('tools', toolId))
+    await expect(asAlice.mutation(api.tools.update, { toolId, ...edits })).rejects.toThrow(/not_found/)
+  })
+
+  it('is forbidden for another neighbor', async () => {
+    const { t, asAlice, asBob } = setup()
+    const toolId = await asAlice.mutation(api.tools.create, drill)
+    await expect(asBob.mutation(api.tools.update, { toolId, ...edits })).rejects.toThrow(/forbidden/)
+    expect((await t.run((ctx) => ctx.db.get('tools', toolId)))?.name).toBe('Cordless drill')
+  })
+
+  it('is forbidden for an admin on someone else’s listing', async () => {
+    const s = setup()
+    await makeDanaAdmin(s)
+    const toolId = await s.asAlice.mutation(api.tools.create, drill)
+    await expect(s.asDana.mutation(api.tools.update, { toolId, ...edits })).rejects.toThrow(/forbidden/)
+    expect((await s.t.run((ctx) => ctx.db.get('tools', toolId)))?.name).toBe('Cordless drill')
+  })
+
+  it.each([
+    ['blank name', { name: '   ' }],
+    ['name over 80 chars', { name: 'x'.repeat(81) }],
+    ['blank description', { description: ' ' }],
+    ['description over 280 chars', { description: 'x'.repeat(281) }],
+  ])('rejects a %s', async (_label, override) => {
+    const { asAlice } = setup()
+    const toolId = await asAlice.mutation(api.tools.create, drill)
+    await expect(asAlice.mutation(api.tools.update, { toolId, ...drill, ...override })).rejects.toThrow(
+      /invalid_argument/,
+    )
+  })
+
+  it('keeps the photo when imageId is left out', async () => {
+    const { t, asAlice } = setup()
+    const imageId = await storeImage(t)
+    const toolId = await asAlice.mutation(api.tools.create, { ...drill, imageId })
+    await asAlice.mutation(api.tools.update, { toolId, ...edits })
+    expect((await t.run((ctx) => ctx.db.get('tools', toolId)))?.imageId).toBe(imageId)
+    expect(await imageExists(t, imageId)).toBe(true)
+  })
+
+  it('replaces the photo and deletes the old file', async () => {
+    const { t, asAlice } = setup()
+    const oldImage = await storeImage(t)
+    const newImage = await storeImage(t)
+    const toolId = await asAlice.mutation(api.tools.create, { ...drill, imageId: oldImage })
+    await asAlice.mutation(api.tools.update, { toolId, ...drill, imageId: newImage })
+    expect((await t.run((ctx) => ctx.db.get('tools', toolId)))?.imageId).toBe(newImage)
+    expect(await imageExists(t, oldImage)).toBe(false)
+    expect(await imageExists(t, newImage)).toBe(true)
+  })
+
+  it('adds a photo to a tool that had none', async () => {
+    const { t, asAlice } = setup()
+    const imageId = await storeImage(t)
+    const toolId = await asAlice.mutation(api.tools.create, drill)
+    await asAlice.mutation(api.tools.update, { toolId, ...drill, imageId })
+    expect((await asAlice.query(api.tools.get, { toolId }))?.imageUrl).toEqual(expect.any(String))
+  })
+
+  it('keeps the file when the same photo is sent again', async () => {
+    const { t, asAlice } = setup()
+    const imageId = await storeImage(t)
+    const toolId = await asAlice.mutation(api.tools.create, { ...drill, imageId })
+    await asAlice.mutation(api.tools.update, { toolId, ...drill, imageId })
+    expect((await t.run((ctx) => ctx.db.get('tools', toolId)))?.imageId).toBe(imageId)
+    expect(await imageExists(t, imageId)).toBe(true)
+  })
+
+  it('removes the photo with imageId null and deletes the file', async () => {
+    const { t, asAlice } = setup()
+    const imageId = await storeImage(t)
+    const toolId = await asAlice.mutation(api.tools.create, { ...drill, imageId })
+    await asAlice.mutation(api.tools.update, { toolId, ...drill, imageId: null })
+    expect((await t.run((ctx) => ctx.db.get('tools', toolId)))?.imageId).toBeUndefined()
+    expect(await imageExists(t, imageId)).toBe(false)
+    expect((await asAlice.query(api.tools.get, { toolId }))?.imageUrl).toBeNull()
+  })
+
+  it('rejects an imageId for a file that does not exist and keeps the old photo', async () => {
+    const { t, asAlice } = setup()
+    const oldImage = await storeImage(t)
+    const toolId = await asAlice.mutation(api.tools.create, { ...drill, imageId: oldImage })
+    const gone = await t.run(async (ctx) => {
+      const id = await ctx.storage.store(new Blob(['img']))
+      await ctx.storage.delete(id)
+      return id
+    })
+    await expect(asAlice.mutation(api.tools.update, { toolId, ...drill, imageId: gone })).rejects.toThrow(
+      /invalid_argument/,
+    )
+    expect((await t.run((ctx) => ctx.db.get('tools', toolId)))?.imageId).toBe(oldImage)
+    expect(await imageExists(t, oldImage)).toBe(true)
+  })
+
+  it("rejects a photo already used by someone else's tool and keeps both photos", async () => {
+    const { t, asAlice, asBob } = setup()
+    const alicesImage = await storeImage(t)
+    const bobsImage = await storeImage(t)
+    await asAlice.mutation(api.tools.create, { ...drill, imageId: alicesImage })
+    const bobsTool = await asBob.mutation(api.tools.create, { ...rake, imageId: bobsImage })
+    await expect(
+      asBob.mutation(api.tools.update, { toolId: bobsTool, ...rake, imageId: alicesImage }),
+    ).rejects.toThrow(/image is already in use/)
+    expect((await t.run((ctx) => ctx.db.get('tools', bobsTool)))?.imageId).toBe(bobsImage)
+    expect(await imageExists(t, alicesImage)).toBe(true)
+    expect(await imageExists(t, bobsImage)).toBe(true)
+  })
+
+  it('still accepts the tool’s own current photo', async () => {
+    const { t, asAlice } = setup()
+    const imageId = await storeImage(t)
+    const toolId = await asAlice.mutation(api.tools.create, { ...drill, imageId })
+    await expect(
+      asAlice.mutation(api.tools.update, { toolId, ...edits, imageId }),
+    ).resolves.toBeNull()
+    expect((await t.run((ctx) => ctx.db.get('tools', toolId)))?.imageId).toBe(imageId)
+    expect(await imageExists(t, imageId)).toBe(true)
+  })
+})
+
+describe('photos shared before one-listing-per-photo', () => {
+  /** Alice's drill and Bob's rake share one photo, as tools.create allowed before by_image. */
+  async function sharedPhoto() {
+    const s = setup()
+    const imageId = await storeImage(s.t)
+    const aliceTool = await s.asAlice.mutation(api.tools.create, { ...drill, imageId })
+    const bobTool = await s.asBob.mutation(api.tools.create, rake)
+    await s.t.run((ctx) => ctx.db.patch('tools', bobTool, { imageId }))
+    return { ...s, imageId, aliceTool, bobTool }
+  }
+
+  it('keeps the photo when one of the listings is removed', async () => {
+    const { t, asBob, asAlice, imageId, aliceTool, bobTool } = await sharedPhoto()
+    await asBob.mutation(api.tools.remove, { toolId: bobTool })
+    expect(await imageExists(t, imageId)).toBe(true)
+    expect((await asAlice.query(api.tools.get, { toolId: aliceTool }))?.imageUrl).not.toBeNull()
+  })
+
+  it('keeps the photo when one of the listings drops or replaces it', async () => {
+    const { t, asBob, imageId, bobTool } = await sharedPhoto()
+    await asBob.mutation(api.tools.update, { toolId: bobTool, ...rake, imageId: null })
+    expect(await imageExists(t, imageId)).toBe(true)
+    await t.run((ctx) => ctx.db.patch('tools', bobTool, { imageId }))
+    await asBob.mutation(api.tools.update, { toolId: bobTool, ...rake, imageId: await storeImage(t) })
+    expect(await imageExists(t, imageId)).toBe(true)
+  })
+
+  it('deletes the photo once the last listing using it lets go', async () => {
+    const { t, asAlice, asBob, imageId, aliceTool, bobTool } = await sharedPhoto()
+    await asBob.mutation(api.tools.remove, { toolId: bobTool })
+    await asAlice.mutation(api.tools.remove, { toolId: aliceTool })
+    expect(await imageExists(t, imageId)).toBe(false)
+  })
+})
+
+describe('tools.remove', () => {
+  it('rejects signed-out callers', async () => {
+    const { t, asAlice } = setup()
+    const toolId = await asAlice.mutation(api.tools.create, drill)
+    await expect(t.mutation(api.tools.remove, { toolId })).rejects.toThrow(/unauthorized/)
+  })
+
+  it('throws not_found for a tool that no longer exists', async () => {
+    const { t, asAlice } = setup()
+    const toolId = await asAlice.mutation(api.tools.create, drill)
+    await t.run((ctx) => ctx.db.delete('tools', toolId))
+    await expect(asAlice.mutation(api.tools.remove, { toolId })).rejects.toThrow(/not_found/)
+  })
+
+  it('is forbidden for another neighbor', async () => {
+    const { t, asAlice, asBob } = setup()
+    const toolId = await asAlice.mutation(api.tools.create, drill)
+    await expect(asBob.mutation(api.tools.remove, { toolId })).rejects.toThrow(/forbidden/)
+    expect(await t.run((ctx) => ctx.db.get('tools', toolId))).not.toBeNull()
+  })
+
+  it('lets the owner remove the tool, its bookmarks, photo and pending requests, keeping history', async () => {
+    const s = setup()
+    const { t, asAlice, asBob, asDana } = s
+    const imageId = await storeImage(t)
+    const toolId = await asAlice.mutation(api.tools.create, { ...drill, imageId })
+    const otherTool = await asAlice.mutation(api.tools.create, rake)
+    const returned = await lendDrill(s, toolId)
+    await asAlice.mutation(api.loans.markReturned, { loanId: returned })
+    const declined = await asDana.mutation(api.loans.request, { toolId, startDate: day(1), endDate: day(2) })
+    await asAlice.mutation(api.loans.decline, { loanId: declined })
+    const pending = await asBob.mutation(api.loans.request, { toolId, startDate: day(1), endDate: day(2) })
+    const otherPending = await asBob.mutation(api.loans.request, {
+      toolId: otherTool,
+      startDate: day(1),
+      endDate: day(2),
+    })
+    await asBob.mutation(api.bookmarks.add, { toolId })
+    await asDana.mutation(api.bookmarks.add, { toolId })
+    await asBob.mutation(api.bookmarks.add, { toolId: otherTool })
+
+    await expect(asAlice.mutation(api.tools.remove, { toolId })).resolves.toBeNull()
+
+    const after = await t.run(async (ctx) => ({
+      tool: await ctx.db.get('tools', toolId),
+      bookmarks: await ctx.db.query('bookmarks').collect(),
+      returned: await ctx.db.get('loans', returned),
+      declined: await ctx.db.get('loans', declined),
+      pending: await ctx.db.get('loans', pending),
+      otherPending: await ctx.db.get('loans', otherPending),
+    }))
+    expect(after.tool).toBeNull()
+    expect(after.bookmarks.map((b) => b.toolId)).toEqual([otherTool])
+    expect(after.returned?.status).toBe('returned')
+    expect(after.declined?.status).toBe('declined')
+    expect(after.pending).toMatchObject({ status: 'declined', decidedAt: expect.any(Number) })
+    expect(after.otherPending?.status).toBe('pending')
+    expect(await imageExists(t, imageId)).toBe(false)
+  })
+
+  it('blocks the owner while the tool is on loan', async () => {
+    const s = setup()
+    const toolId = await s.asAlice.mutation(api.tools.create, drill)
+    const loanId = await lendDrill(s, toolId)
+    await expect(s.asAlice.mutation(api.tools.remove, { toolId })).rejects.toThrow(/conflict/)
+    expect(await s.t.run((ctx) => ctx.db.get('tools', toolId))).not.toBeNull()
+
+    // Once it's back, the owner can remove it.
+    await s.asAlice.mutation(api.loans.markReturned, { loanId })
+    await s.asAlice.mutation(api.tools.remove, { toolId })
+    expect(await s.t.run((ctx) => ctx.db.get('tools', toolId))).toBeNull()
+  })
+
+  it('lets an admin remove someone else’s tool, even while it is on loan', async () => {
+    const s = setup()
+    await makeDanaAdmin(s)
+    const imageId = await storeImage(s.t)
+    const toolId = await s.asAlice.mutation(api.tools.create, { ...drill, imageId })
+    const loanId = await lendDrill(s, toolId)
+    await s.asBob.mutation(api.bookmarks.add, { toolId })
+
+    await expect(s.asDana.mutation(api.tools.remove, { toolId })).resolves.toBeNull()
+
+    const after = await s.t.run(async (ctx) => ({
+      tool: await ctx.db.get('tools', toolId),
+      bookmarks: await ctx.db.query('bookmarks').collect(),
+      loan: await ctx.db.get('loans', loanId),
+    }))
+    expect(after.tool).toBeNull()
+    expect(after.bookmarks).toEqual([])
+    // The approved loan stays as history; the board queries skip it.
+    expect(after.loan?.status).toBe('approved')
+    expect(await imageExists(s.t, imageId)).toBe(false)
+    expect(await s.asBob.query(api.loans.myRequests, {})).toEqual([])
+  })
+
+  it("never deletes another listing's photo: Bob can't borrow Alice's photo, then remove it", async () => {
+    const { t, asAlice, asBob } = setup()
+    const alicesImage = await storeImage(t)
+    const alicesTool = await asAlice.mutation(api.tools.create, { ...drill, imageId: alicesImage })
+    await expect(asBob.mutation(api.tools.create, { ...rake, imageId: alicesImage })).rejects.toThrow(
+      /invalid_argument/,
+    )
+    const bobsTool = await asBob.mutation(api.tools.create, rake)
+    await expect(
+      asBob.mutation(api.tools.update, { toolId: bobsTool, ...rake, imageId: alicesImage }),
+    ).rejects.toThrow(/invalid_argument/)
+
+    await asBob.mutation(api.tools.remove, { toolId: bobsTool })
+
+    expect(await imageExists(t, alicesImage)).toBe(true)
+    expect((await asAlice.query(api.tools.get, { toolId: alicesTool }))?.imageUrl).toEqual(expect.any(String))
   })
 })

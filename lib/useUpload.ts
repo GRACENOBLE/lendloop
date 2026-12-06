@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useRef } from 'react'
 import { useConvex, useMutation } from 'convex/react'
 import { api } from '@/convex/_generated/api'
 import type { Id } from '@/convex/_generated/dataModel'
@@ -20,6 +20,9 @@ export interface UploadState {
  * client, so no token is passed in.
  *
  * Save `storageId` in your own tables; `publicUrl` is for immediate display.
+ *
+ * When uploads overlap (a second file chosen before the first finished), only the latest
+ * one updates the state, and `isUploading` stays true until that one is done.
  */
 export function useUpload(): UploadState {
   const convex = useConvex()
@@ -28,20 +31,25 @@ export function useUpload(): UploadState {
   const [storageId, setStorageId] = useState<Id<'_storage'> | null>(null)
   const [publicUrl, setPublicUrl] = useState<string | null>(null)
   const [error, setError] = useState<Error | null>(null)
+  const latestAttempt = useRef(0)
 
   const upload = useCallback(
     async (file: File) => {
+      const attempt = ++latestAttempt.current
+      const isLatest = () => attempt === latestAttempt.current
       setIsUploading(true)
       setError(null)
       try {
         const uploadUrl = await generateUploadUrl()
         const id = await uploadToConvex(file, uploadUrl)
+        const url = await convex.query(api.files.getUrl, { storageId: id })
+        if (!isLatest()) return
         setStorageId(id)
-        setPublicUrl(await convex.query(api.files.getUrl, { storageId: id }))
+        setPublicUrl(url)
       } catch (err) {
-        setError(err instanceof Error ? err : new Error(String(err)))
+        if (isLatest()) setError(err instanceof Error ? err : new Error(String(err)))
       } finally {
-        setIsUploading(false)
+        if (isLatest()) setIsUploading(false)
       }
     },
     [convex, generateUploadUrl],

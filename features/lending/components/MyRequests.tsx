@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { api } from '@/convex/_generated/api'
 import { useSignedInQuery } from '../hooks/useSignedInQuery'
 import { formatDateRange } from '../dates'
-import { LoanStatusBadge } from './Badges'
+import { LoanStatusBadge, TrustedLenderBadge } from './Badges'
 import { EmptyState } from './EmptyState'
 import { RequestList, RequestListSkeleton } from './RequestList'
 import { ToolImage } from './ToolImage'
@@ -46,10 +46,11 @@ export function MyRequests() {
             <Link href={`/tools/${request.toolId}`} className="block truncate font-medium hover:underline">
               {request.toolName}
             </Link>
-            <p className="text-sm text-muted-foreground">
+            <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-muted-foreground">
               <span>{formatDateRange(request.startDate, request.endDate)}</span>
-              <span aria-hidden> · </span>
+              <span aria-hidden>·</span>
               <span>from {request.ownerName}</span>
+              {request.ownerTrusted && <TrustedLenderBadge />}
             </p>
           </div>
           <LoanStatusBadge status={request.status} />

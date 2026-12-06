@@ -9,6 +9,7 @@ const isProtectedRoute = createRouteMatcher([
   '/requests(.*)',
   '/incoming(.*)',
   '/bookmarks(.*)',
+  '/admin(.*)',
 ])
 
 const isHome = createRouteMatcher(['/'])

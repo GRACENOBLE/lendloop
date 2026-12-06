@@ -38,7 +38,10 @@ export const rakeSummary: ToolSummary = {
 export const drillDetail: ToolDetail = {
   ...drillSummary,
   ownerName: 'Alice Neighbor',
+  ownerTrusted: false,
   myPendingRequest: null,
+  canEdit: false,
+  canRemove: false,
 }
 
 export const myListing: MyListing = { ...rakeSummary, availability: 'available', pendingRequestCount: 2 }
@@ -53,6 +56,7 @@ export const myRequest: MyRequest = {
   toolCategory: 'power_tools',
   imageUrl: null,
   ownerName: 'Alice Neighbor',
+  ownerTrusted: false,
 }
 
 export const incoming = (status: IncomingRequest['status'], n: number): IncomingRequest => ({

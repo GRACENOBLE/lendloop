@@ -67,6 +67,70 @@ describe('useUpload', () => {
     expect(result.current.isUploading).toBe(false)
   })
 
+  it('keeps only the latest of overlapping uploads, and stays busy until it finishes', async () => {
+    const finish: Record<string, (id: string) => void> = {}
+    mocks.generateUploadUrl.mockResolvedValue('https://upload.example')
+    mocks.uploadToConvex.mockImplementation(
+      (f: File) => new Promise((resolve) => (finish[f.name] = resolve)),
+    )
+    mocks.query.mockImplementation(
+      async (_ref: unknown, { storageId }: { storageId: string }) => `https://files.example/${storageId}`,
+    )
+    const first = new File(['a'], 'first.jpg', { type: 'image/jpeg' })
+    const second = new File(['b'], 'second.jpg', { type: 'image/jpeg' })
+
+    const { result } = renderHook(() => useUpload())
+    let firstDone!: Promise<void>
+    let secondDone!: Promise<void>
+    await act(async () => {
+      firstDone = result.current.upload(first)
+      secondDone = result.current.upload(second)
+    })
+
+    // The earlier upload finishing must neither win nor clear isUploading.
+    await act(async () => {
+      finish['first.jpg']('kg2first')
+      await firstDone
+    })
+    expect(result.current).toMatchObject({ isUploading: true, storageId: null })
+
+    await act(async () => {
+      finish['second.jpg']('kg2second')
+      await secondDone
+    })
+    expect(result.current).toMatchObject({
+      isUploading: false,
+      storageId: 'kg2second',
+      publicUrl: 'https://files.example/kg2second',
+    })
+  })
+
+  it('ignores an earlier upload that fails after a later one started', async () => {
+    const settle: Record<string, { ok: (id: string) => void; fail: (e: Error) => void }> = {}
+    mocks.generateUploadUrl.mockResolvedValue('https://upload.example')
+    mocks.uploadToConvex.mockImplementation(
+      (f: File) => new Promise((ok, fail) => (settle[f.name] = { ok, fail })),
+    )
+    mocks.query.mockResolvedValue('https://files.example/kg2second')
+    const first = new File(['a'], 'first.jpg', { type: 'image/jpeg' })
+    const second = new File(['b'], 'second.jpg', { type: 'image/jpeg' })
+
+    const { result } = renderHook(() => useUpload())
+    let firstDone!: Promise<void>
+    let secondDone!: Promise<void>
+    await act(async () => {
+      firstDone = result.current.upload(first)
+      secondDone = result.current.upload(second)
+    })
+    await act(async () => {
+      settle['second.jpg'].ok('kg2second')
+      await secondDone
+      settle['first.jpg'].fail(new Error('network'))
+      await firstDone
+    })
+    expect(result.current).toMatchObject({ isUploading: false, storageId: 'kg2second', error: null })
+  })
+
   it('sets error and clears isUploading when a step fails', async () => {
     mocks.generateUploadUrl.mockRejectedValue(new Error('missing or invalid token'))
 
