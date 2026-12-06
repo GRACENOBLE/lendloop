@@ -130,7 +130,7 @@ features/lending/
     MyListings.tsx, MyRequests.tsx, IncomingRequests.tsx, MyBookmarks.tsx   "use client"
     AutomationNote.tsx   "use client"  one line under a request: the loan's lastAutomation from the viewer's side
                                        (describeAutomation); see automation.md
-    ToolCard.tsx, ToolGrid.tsx (+ ToolGridSkeleton; `dense`), ToolImage.tsx, CategoryNav.tsx,
+    ToolCard.tsx, ToolGrid.tsx (+ ToolGridSkeleton; `dense`, `action`), ToolImage.tsx, CategoryNav.tsx,
     Badges.tsx (AvailabilityBadge, LoanStatusBadge, TrustedLenderBadge), EmptyState.tsx, PageHeader.tsx
     (PageContainer; signed-in pages show no visible title, just an sr-only h1), RequestList.tsx (+ RequestListSkeleton), ToolNotFound.tsx
     __tests__/           component tests + fixtures.ts
