@@ -213,7 +213,7 @@ features/auth/
 - Components that don't use hooks (`AuthShell`, `AuthParts`) have no `"use client"`; `GoogleButton` takes its `onClick` from the client form that renders it.
 - The `app/(auth)/` pages stay Server Components and pass the checked destination as `redirectUrl`. See [auth.md](auth.md#sign-in-and-sign-up-pages).
 
-`Logo` (`components/common/Logo.tsx`) is a named export: a `next/link` to `/` showing the mark and the "LendLoop" wordmark, with optional `tone` and `className`. `LogoMark` is the mark alone: an inline SVG, `aria-hidden`, sized with a height class (2:1).
+`Logo` (`components/common/Logo.tsx`) is a named export: a `next/link` to `/` showing the mark and the "LendLoop" wordmark, with optional `tone` and `className`. `LogoMark` is the mark alone: an inline SVG, `aria-hidden`, sized with a height class (square: the loop is drawn turned 45°, rising to the right).
 
 - `tone="default"`: the navy mark (`#131927`) as exported, for light surfaces, and light in dark mode. `AppSidebar` uses `LogoMark` in that tone with its own wordmark, which hides on the icon rail.
 - `tone="inverted"`: a `primary-foreground` mark for the black header and hero. `Header` uses it.
