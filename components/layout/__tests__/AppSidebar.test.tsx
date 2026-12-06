@@ -45,7 +45,7 @@ const renderSidebar = (open = true) =>
 describe('AppSidebar navItems', () => {
   it('puts the lending pages first, then settings, then the admin pages', () => {
     expect(navItems.map(({ title, url, group }) => [title, url, group])).toEqual([
-      ['Board', '/tools', 'lending'],
+      ['Tools', '/tools', 'lending'],
       ['My listings', '/listings', 'lending'],
       ['My requests', '/requests', 'lending'],
       ['Saved items', '/bookmarks', 'lending'],
@@ -83,7 +83,7 @@ describe('AppSidebar', () => {
   it("marks the current page's item, including on pages under it", () => {
     nav.pathname = '/tools/abc'
     renderSidebar()
-    expect(screen.getByRole('link', { name: 'Board' })).toHaveAttribute('data-active', 'true')
+    expect(screen.getByRole('link', { name: 'Tools' })).toHaveAttribute('data-active', 'true')
     expect(screen.getByRole('link', { name: 'My listings' })).toHaveAttribute('data-active', 'false')
   })
 

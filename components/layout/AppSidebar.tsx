@@ -36,7 +36,7 @@ type NavGroup = 'lending' | 'account' | 'admin'
 export const groupLabels: Record<NavGroup, string> = { lending: 'Lending', account: 'Account', admin: 'Admin' }
 
 export const navItems: { title: string; url: string; icon: IconData; group: NavGroup }[] = [
-  { title: 'Board', url: '/tools', icon: GridViewIcon, group: 'lending' },
+  { title: 'Tools', url: '/tools', icon: GridViewIcon, group: 'lending' },
   { title: 'My listings', url: '/listings', icon: PackageIcon, group: 'lending' },
   { title: 'My requests', url: '/requests', icon: SentIcon, group: 'lending' },
   { title: 'Saved items', url: '/bookmarks', icon: Bookmark01Icon, group: 'lending' },
@@ -46,7 +46,7 @@ export const navItems: { title: string; url: string; icon: IconData; group: NavG
   { title: 'All loans', url: '/admin/loans', icon: ArrowDataTransferHorizontalIcon, group: 'admin' },
 ]
 
-/** True on the item's page and the pages under it (/tools/<id> keeps Board lit). */
+/** True on the item's page and the pages under it (/tools/<id> keeps Tools lit). */
 export function isActivePath(pathname: string, url: string) {
   return pathname === url || pathname.startsWith(`${url}/`)
 }

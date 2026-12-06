@@ -97,7 +97,7 @@ app/
     admin/loans/page.tsx      → /admin/loans        (every loan, for admins; AdminLoans shows "Admins only" to others)
 ```
 
-`app/page.tsx` (`/`) is public: a search band, then categories beside the public tool feed (`?category=`, `?q=`). Everything under `(dashboard)` is signed-in only. `AppSidebar` links to Board (`/tools`), My listings, My requests, Saved items (`/bookmarks`), Incoming requests, Dashboard and Settings, plus All loans (`/admin/loans`) in an Admin group shown only when `users.me` returns `isAdmin`. The lending and admin routes are described in [lending.md](lending.md#routes-and-views).
+`app/page.tsx` (`/`) is public: a search band, then categories beside the public tool feed (`?category=`, `?q=`). Everything under `(dashboard)` is signed-in only. `AppSidebar` links to Tools (`/tools`), My listings, My requests, Saved items (`/bookmarks`), Incoming requests and Settings, plus All loans (`/admin/loans`) in an Admin group shown only when `users.me` returns `isAdmin`. The lending and admin routes are described in [lending.md](lending.md#routes-and-views).
 
 No route file checks roles. `/admin/loans` is protected for sign-in like the rest; whether the caller is an admin is decided in Convex (`admin.allLoans` throws `forbidden`) and reflected by `AdminLoans`.
 

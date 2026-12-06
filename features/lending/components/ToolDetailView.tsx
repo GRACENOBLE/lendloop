@@ -43,7 +43,7 @@ export function ToolDetailView({ toolId }: { toolId: Id<'tools'> }) {
 
   return (
     <div className="space-y-8">
-      <BackToBoard />
+      <BackToTools />
       <div className="grid gap-8 lg:grid-cols-2 lg:gap-12">
         {/* The name, lender and description sit under the photo rather than beside it, to save
             height. Side by side (lg), this column stays put while the form beside it scrolls:
@@ -175,15 +175,15 @@ function Note({
   )
 }
 
-/** Phones only: from md up the sidebar, with Board in it, is always on screen. */
-function BackToBoard() {
+/** Phones only: from md up the sidebar, with Tools in it, is always on screen. */
+function BackToTools() {
   return (
     <Link
       href="/tools"
       className="inline-flex items-center gap-1.5 md:hidden text-sm text-muted-foreground transition-colors hover:text-foreground"
     >
       <Icon icon={ArrowLeft02Icon} className="size-4" />
-      Board
+      Tools
     </Link>
   )
 }
