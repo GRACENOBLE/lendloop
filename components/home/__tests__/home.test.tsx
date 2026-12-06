@@ -62,6 +62,8 @@ describe('Hero', () => {
     const background = container.querySelector('[data-slot="hero-background"]')
     expect(background).toHaveAttribute('aria-hidden', 'true')
     expect(background?.querySelector('[data-testid="glyph-field"]')).toHaveAttribute('data-color', '#ff6700')
+    // Toned down, so the tools stay in the background: the brightest are under half strength.
+    expect(background).toHaveClass('opacity-50')
   })
 
   it('leaves "Go to the board" to the header, signed in or not', () => {

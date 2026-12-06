@@ -23,8 +23,8 @@ const Hero = () => {
     // glyphs share the hero.
     <section className="relative isolate mx-2 -mt-14 overflow-hidden rounded-[2rem] bg-muted text-foreground">
       {/* A changing pattern of blaze orange tools behind the content, with a patch that follows
-          the mouse. */}
-      <div data-slot="hero-background" aria-hidden="true" className="absolute inset-0">
+          the mouse. At half strength, so it stays a background: the brightest are under 50%. */}
+      <div data-slot="hero-background" aria-hidden="true" className="absolute inset-0 opacity-50">
         <GlyphField color="#ff6700" tools={HERO_TOOLS} cellRem={1.25} />
       </div>
       {/* The panel starts under the header, so the top padding includes the header's height
