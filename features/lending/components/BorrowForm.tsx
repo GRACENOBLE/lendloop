@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Calendar } from '@/components/ui/calendar'
 import { api } from '@/convex/_generated/api'
 import type { Id } from '@/convex/_generated/dataModel'
+import { cn } from '@/lib/utils'
 import {
   addDays,
   formatDateRange,
@@ -85,7 +86,7 @@ export function BorrowForm({ toolId, onLoan }: BorrowFormProps) {
             : `Pick the first and last day — up to ${MAX_LOAN_DAYS} days.`}
         </p>
       </div>
-      <div className="flex justify-center rounded-xl bg-background p-2">
+      <div className="rounded-xl bg-background p-2 sm:p-3">
         <Calendar
           mode="range"
           resetOnSelect
@@ -103,7 +104,13 @@ export function BorrowForm({ toolId, onLoan }: BorrowFormProps) {
               ? [{ before: fromIsoDate(addDays(picking, -REACH))! }, { after: fromIsoDate(addDays(picking, REACH))! }]
               : []),
           ]}
-          className="p-0 [--cell-size:--spacing(9)] sm:[--cell-size:--spacing(10)]"
+          // Across the card's width: the root is w-fit in components/ui/calendar.tsx, and its
+          // columns stretch with it. The day cells are square there, so they'd grow as tall as
+          // they are wide; here they stay a cell tall.
+          className={cn(
+            'w-full! p-0 [--cell-size:--spacing(9)] sm:[--cell-size:--spacing(10)]',
+            '[&_button[data-day]]:aspect-auto [&_button[data-day]]:h-(--cell-size) [&_td[data-day]]:aspect-auto',
+          )}
         />
       </div>
       <p data-testid="borrow-summary" aria-live="polite" className="text-sm">

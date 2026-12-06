@@ -270,6 +270,15 @@ describe('borrow form', () => {
     expect(dayButton(today)).toBeEnabled()
   })
 
+  it('stretches the calendar across its card, keeping the rows a cell tall', () => {
+    renderView()
+    const calendar = screen.getByRole('grid').closest('[data-slot="calendar"]')!
+    expect(calendar).toHaveClass('w-full!')
+    expect(calendar.parentElement).not.toHaveClass('justify-center')
+    expect(calendar.className).toContain('[&_button[data-day]]:aspect-auto')
+    expect(calendar.className).toContain('[&_td[data-day]]:aspect-auto')
+  })
+
   it('starts with nothing picked, and says what to do', async () => {
     const user = userEvent.setup()
     renderView()
