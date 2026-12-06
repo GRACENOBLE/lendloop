@@ -3,8 +3,13 @@ import { render, screen } from '@testing-library/react'
 import { SidebarProvider } from '@/components/ui/sidebar'
 import { TooltipProvider } from '@/components/ui/tooltip'
 
-const nav = vi.hoisted(() => ({ pathname: '/tools' }))
+const nav = vi.hoisted(() => ({ pathname: '/tools', pending: false }))
 vi.mock('next/navigation', () => ({ usePathname: () => nav.pathname }))
+// Every link reports the same status here: a test can make them all pending at once.
+vi.mock('next/link', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/link')>()),
+  useLinkStatus: () => ({ pending: nav.pending }),
+}))
 vi.mock('../SidebarUser', () => ({ SidebarUser: () => <div data-testid="sidebar-user" /> }))
 // users.me: undefined while loading, null signed out, else the profile (only isAdmin matters here).
 const convex = vi.hoisted(() => ({ me: undefined as { isAdmin: boolean } | null | undefined }))
@@ -22,6 +27,7 @@ import { AppSidebar, isActivePath, navItems } from '../AppSidebar'
 
 beforeEach(() => {
   nav.pathname = '/tools'
+  nav.pending = false
   convex.me = { isAdmin: false }
   // Desktop viewport: shadcn's useIsMobile reads matchMedia.
   vi.stubGlobal('matchMedia', (query: string) => ({
@@ -95,6 +101,27 @@ describe('AppSidebar', () => {
     }
     const footer = container.querySelector('[data-slot="sidebar-footer"]')
     expect(footer).toContainElement(screen.getByTestId('sidebar-user'))
+  })
+
+  it('marks a clicked item while its page is on its way, and nothing otherwise', () => {
+    renderSidebar()
+    expect(document.querySelector('[data-pending]')).not.toBeInTheDocument()
+  })
+
+  it('lights a clicked item at once, and unlights the current page, so only one is lit', () => {
+    nav.pending = true
+    const { container } = renderSidebar()
+    const tools = screen.getByRole('link', { name: 'Tools' })
+    expect(tools.querySelector('[data-pending]')).toBeInTheDocument()
+    // The pending item takes the white chip before the page answers...
+    expect(tools).toHaveClass('has-[[data-pending]]:bg-background')
+    // ...and while one is pending, the lit item that isn't lets go of it.
+    expect(container.querySelector('[data-slot="sidebar-content"]')).toHaveClass('group/nav')
+    expect(tools).toHaveClass(
+      'has-[[data-pending]]:font-medium',
+      'group-has-[[data-pending]]/nav:data-active:not-has-[[data-pending]]:bg-transparent',
+      'group-has-[[data-pending]]/nav:data-active:not-has-[[data-pending]]:font-normal',
+    )
   })
 
   it('spaces the menu buttons apart, expanded and collapsed', () => {

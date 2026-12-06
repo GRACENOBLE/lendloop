@@ -12,3 +12,8 @@ export default function MockLink({
     </a>
   )
 }
+
+/** No navigation runs in tests, so no link is ever pending unless a test mocks it so. */
+export function useLinkStatus() {
+  return { pending: false }
+}

@@ -10,7 +10,7 @@ import {
   Settings01Icon,
 } from '@hugeicons/core-free-icons'
 import { useQuery } from 'convex/react'
-import Link from 'next/link'
+import Link, { useLinkStatus } from 'next/link'
 import { usePathname } from 'next/navigation'
 import { Icon, type IconData } from '@/components/common/Icon'
 import { LogoMark } from '@/components/common/Logo'
@@ -28,6 +28,7 @@ import {
   SidebarSeparator,
 } from '@/components/ui/sidebar'
 import { api } from '@/convex/_generated/api'
+import { cn } from '@/lib/utils'
 import { SidebarUser } from './SidebarUser'
 
 type NavGroup = 'lending' | 'account' | 'admin'
@@ -46,6 +47,16 @@ export const navItems: { title: string; url: string; icon: IconData; group: NavG
   { title: 'All loans', url: '/admin/loans', icon: ArrowDataTransferHorizontalIcon, group: 'admin' },
 ]
 
+/**
+ * Inside a nav link: marks it `data-pending` from the click until its page arrives, so CSS
+ * can light the item at once. Next's prefetching makes most page changes instant in
+ * production, but not in development, nor before a prefetch finishes on a slow network.
+ */
+function PendingMark() {
+  const { pending } = useLinkStatus()
+  return pending ? <span data-pending hidden /> : null
+}
+
 /** True on the item's page and the pages under it (/tools/<id> keeps Tools lit). */
 export function isActivePath(pathname: string, url: string) {
   return pathname === url || pathname.startsWith(`${url}/`)
@@ -62,16 +73,23 @@ function NavMenu({ group }: { group: NavGroup }) {
         .map((item) => (
           <SidebarMenuItem key={item.url}>
             {/* On the grey frame the default accent is barely visible, so the current
-                page is a white chip. On the rail the tooltip names the icon. */}
+                page is a white chip. On the rail the tooltip names the icon. A clicked
+                item takes the chip at once, before its page answers, and the current
+                page's item lets go of it meanwhile (PendingMark), so only one is lit. */}
             <SidebarMenuButton
               asChild
               isActive={isActivePath(pathname, item.url)}
               tooltip={item.title}
-              className="hover:bg-background/60 data-active:bg-background data-active:text-foreground"
+              className={cn(
+                'hover:bg-background/60 data-active:bg-background data-active:text-foreground',
+                'has-[[data-pending]]:bg-background has-[[data-pending]]:font-medium has-[[data-pending]]:text-foreground',
+                'group-has-[[data-pending]]/nav:data-active:not-has-[[data-pending]]:bg-transparent group-has-[[data-pending]]/nav:data-active:not-has-[[data-pending]]:font-normal',
+              )}
             >
               <Link href={item.url}>
                 <Icon icon={item.icon} />
                 <span>{item.title}</span>
+                <PendingMark />
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>
@@ -134,7 +152,8 @@ export function AppSidebar() {
           <span className="font-semibold tracking-tight group-data-[collapsible=icon]:hidden">LendLoop</span>
         </Link>
       </SidebarHeader>
-      <SidebarContent>
+      {/* group/nav: while any item is pending, the others can tell (see NavMenu). */}
+      <SidebarContent className="group/nav">
         <SidebarGroup>
           <SidebarGroupLabel>{groupLabels.lending}</SidebarGroupLabel>
           <SidebarGroupContent>
