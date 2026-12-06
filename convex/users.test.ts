@@ -1,7 +1,7 @@
 // @vitest-environment edge-runtime
 import { convexTest } from 'convex-test'
 import { describe, expect, it } from 'vitest'
-import { api } from './_generated/api'
+import { api, internal } from './_generated/api'
 import schema from './schema'
 import { modules } from './test.setup'
 
@@ -26,6 +26,45 @@ describe('users', () => {
       email: 'alice@example.com',
       displayName: 'Alice',
       photoUrl: 'https://example.com/alice.png',
+      isAdmin: false,
+      trustedLender: false,
+    })
+  })
+
+  it('me reports the stored admin role and trusted-lender mark', async () => {
+    const t = convexTest(schema, modules)
+    const asAlice = t.withIdentity(alice)
+    await asAlice.mutation(api.users.store, {})
+    expect(await asAlice.query(api.users.me, {})).toMatchObject({ isAdmin: false, trustedLender: false })
+
+    await t.mutation(internal.admin.setRole, { clerkUserId: alice.subject, role: 'admin' })
+    await t.run(async (ctx) => {
+      const user = await ctx.db
+        .query('users')
+        .withIndex('by_clerk_user_id', (q) => q.eq('clerkUserId', alice.subject))
+        .unique()
+      if (user) await ctx.db.patch('users', user._id, { trustedLender: true })
+    })
+    expect(await asAlice.query(api.users.me, {})).toMatchObject({ isAdmin: true, trustedLender: true })
+  })
+
+  it('store and updateMe never change the stored role or trusted-lender mark', async () => {
+    const t = convexTest(schema, modules)
+    const asAlice = t.withIdentity(alice)
+    await asAlice.mutation(api.users.store, {})
+    await t.mutation(internal.admin.setRole, { clerkUserId: alice.subject, role: 'admin' })
+    await t.run(async (ctx) => {
+      const user = await ctx.db.query('users').unique()
+      if (user) await ctx.db.patch('users', user._id, { trustedLender: true })
+    })
+
+    await asAlice.mutation(api.users.store, {})
+    await t.withIdentity({ ...alice, name: 'Someone Else' }).mutation(api.users.store, {})
+    await asAlice.mutation(api.users.updateMe, { name: 'Alice B' })
+
+    expect(await t.run((ctx) => ctx.db.query('users').unique())).toMatchObject({
+      role: 'admin',
+      trustedLender: true,
     })
   })
 

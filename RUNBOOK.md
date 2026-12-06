@@ -107,6 +107,20 @@ Set these on every deployment, including each preview deployment's defaults (das
 4. Add the [environment variables](#web-vercel--settings--environment-variables), scoping `CONVEX_DEPLOY_KEY` per environment: Production → production key; Preview → preview key.
 5. Add your domain.
 
+### 4. Bootstrap the first admin
+
+Roles live on the Convex `users` row and can only be set from the CLI or dashboard (`admin:setRole` is an internal mutation; see [docs/convex.md](docs/convex.md#bootstrapping-the-first-admin)). After the first production deploy:
+
+1. The person who will be admin signs in to the production site once, so Convex creates their `users` row.
+2. Find their Clerk user id (`user_…`): the `clerkUserId` field on their row (Convex dashboard → production → Data → `users`), or Clerk Dashboard → production instance → Users.
+3. Grant the role:
+   ```bash
+   npx convex run --prod admin:setRole '{"clerkUserId":"user_…","role":"admin"}'
+   ```
+4. They reload the app; the sidebar shows **Admin → All loans** (`/admin/loans`).
+
+An unknown `clerkUserId` throws `not_found`, usually because the person hasn't signed in yet. Demote with `"role":"user"`. Further admins are added the same way; there is no in-app way to grant the role.
+
 ---
 
 ## Pre-launch checklist
@@ -121,6 +135,7 @@ Set these on every deployment, including each preview deployment's defaults (das
 - [ ] `files.getUrl` is acceptable for your files (any holder of a storage id can fetch its URL); add ownership checks otherwise
 - [ ] Clerk production allows only the sign-in methods you use, and its domain DNS records are verified
 - [ ] You know how to take a backup: `npx convex export --include-file-storage` (see [Common operations](#common-operations))
+- [ ] At least one admin exists on the production deployment (see [Bootstrap the first admin](#4-bootstrap-the-first-admin))
 
 ### Observability
 - [ ] `NEXT_PUBLIC_SENTRY_DSN` is set, so errors are reported from day one
@@ -257,6 +272,7 @@ npx convex dashboard               # open the dashboard for the current deployme
 npx convex logs --prod             # stream production function logs
 npx convex run users:me --prod     # call a function (runs with no user identity)
 npx convex env list --prod         # list production env vars
+npx convex run --prod admin:setRole '{"clerkUserId":"user_…","role":"admin"}'   # make a signed-in user an admin ("user" demotes)
 npx convex export --prod --include-file-storage --path backup.zip   # export all data and files
 npx convex import --prod --replace-all backup.zip                   # restore, replacing everything
 ```

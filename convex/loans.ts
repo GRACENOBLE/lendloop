@@ -2,7 +2,7 @@ import { ConvexError, v, type Infer } from 'convex/values'
 import type { Doc, Id } from './_generated/dataModel'
 import { mutation, query, type MutationCtx } from './_generated/server'
 import { getCurrentUser, upsertCurrentUser } from './lib/auth'
-import { toolAvailability, toolImageUrl, userName, validateLoanDates } from './lib/lending'
+import { isTrustedLender, toolAvailability, toolImageUrl, userName, validateLoanDates } from './lib/lending'
 import { loanStatus, type toolCategory } from './schema'
 
 export type LoanStatus = Infer<typeof loanStatus>
@@ -18,6 +18,8 @@ export interface MyRequest {
   toolCategory: Infer<typeof toolCategory>
   imageUrl: string | null
   ownerName: string
+  /** An admin marked the owner a Trusted Lender. */
+  ownerTrusted: boolean
 }
 
 /** A request on one of the caller's tools, as the owner. */
@@ -64,7 +66,10 @@ export const request = mutation({
   },
 })
 
-/** Loads a loan the caller owns in the expected status, or throws. */
+/**
+ * Loads a loan the caller owns in the expected status, or throws. Owner only: an admin who
+ * doesn't own the tool gets `forbidden` too, and so does the borrower.
+ */
 async function ownedLoan(
   ctx: MutationCtx,
   loanId: Id<'loans'>,
@@ -136,6 +141,7 @@ export const myRequests = query({
           toolCategory: tool.category,
           imageUrl: await toolImageUrl(ctx, tool),
           ownerName: await userName(ctx, loan.ownerId),
+          ownerTrusted: await isTrustedLender(ctx, loan.ownerId),
         }
       }),
     )

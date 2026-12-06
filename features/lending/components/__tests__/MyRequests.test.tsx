@@ -51,4 +51,15 @@ describe('MyRequests', () => {
     expect(within(rows[1]).getByText('Approved')).toBeInTheDocument()
     expect(within(rows[1]).getByText('Apr 1, 2027')).toBeInTheDocument()
   })
+
+  it("marks a trusted lender's requests", () => {
+    mocks.query.mockReturnValue([
+      { ...myRequest, ownerTrusted: true },
+      { ...myRequest, _id: loanId(2), toolName: 'Ladder', ownerName: 'Bob Neighbor' },
+    ])
+    render(<MyRequests />)
+    const rows = screen.getAllByRole('listitem')
+    expect(within(rows[0]).getByText('Trusted lender')).toBeInTheDocument()
+    expect(within(rows[1]).queryByText('Trusted lender')).not.toBeInTheDocument()
+  })
 })

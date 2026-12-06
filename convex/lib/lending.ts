@@ -29,6 +29,11 @@ export async function userName(ctx: QueryCtx, userId: Id<'users'>): Promise<stri
   return (await ctx.db.get('users', userId))?.name ?? 'Former neighbor'
 }
 
+/** Whether an admin marked this user a Trusted Lender; false for unmarked or deleted users. */
+export async function isTrustedLender(ctx: QueryCtx, userId: Id<'users'>): Promise<boolean> {
+  return (await ctx.db.get('users', userId))?.trustedLender === true
+}
+
 function invalid(message: string): never {
   throw new ConvexError({ code: 'invalid_argument', message })
 }

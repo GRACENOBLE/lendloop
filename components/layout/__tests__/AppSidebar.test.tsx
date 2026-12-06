@@ -6,11 +6,23 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 const nav = vi.hoisted(() => ({ pathname: '/tools' }))
 vi.mock('next/navigation', () => ({ usePathname: () => nav.pathname }))
 vi.mock('../SidebarUser', () => ({ SidebarUser: () => <div data-testid="sidebar-user" /> }))
+// users.me: undefined while loading, null signed out, else the profile (only isAdmin matters here).
+const convex = vi.hoisted(() => ({ me: undefined as { isAdmin: boolean } | null | undefined }))
+vi.mock('convex/react', async () => {
+  const { getFunctionName } = await import('convex/server')
+  return {
+    useQuery: (ref: Parameters<typeof getFunctionName>[0]) => {
+      if (getFunctionName(ref) !== 'users:me') throw new Error('unexpected query')
+      return convex.me
+    },
+  }
+})
 
 import { AppSidebar, isActivePath, navItems } from '../AppSidebar'
 
 beforeEach(() => {
   nav.pathname = '/tools'
+  convex.me = { isAdmin: false }
   // Desktop viewport: shadcn's useIsMobile reads matchMedia.
   vi.stubGlobal('matchMedia', (query: string) => ({
     matches: false,
@@ -31,7 +43,7 @@ const renderSidebar = (open = true) =>
   )
 
 describe('AppSidebar navItems', () => {
-  it('puts the lending pages first, then dashboard and settings', () => {
+  it('puts the lending pages first, then dashboard and settings, then the admin pages', () => {
     expect(navItems.map(({ title, url, group }) => [title, url, group])).toEqual([
       ['Board', '/tools', 'lending'],
       ['My listings', '/listings', 'lending'],
@@ -40,6 +52,7 @@ describe('AppSidebar navItems', () => {
       ['Incoming requests', '/incoming', 'lending'],
       ['Dashboard', '/dashboard', 'account'],
       ['Settings', '/settings', 'account'],
+      ['All loans', '/admin/loans', 'admin'],
     ])
     for (const item of navItems) expect(item.icon).toBeTruthy()
   })
@@ -76,6 +89,7 @@ describe('AppSidebar', () => {
   })
 
   it('links every item and ends with the user row in the footer', () => {
+    convex.me = { isAdmin: true }
     const { container } = renderSidebar()
     for (const item of navItems) {
       expect(screen.getByRole('link', { name: item.title })).toHaveAttribute('href', item.url)
@@ -89,5 +103,33 @@ describe('AppSidebar', () => {
     const menus = container.querySelectorAll('[data-slot="sidebar-menu"]')
     expect(menus).toHaveLength(2)
     for (const menu of menus) expect(menu).toHaveClass('gap-1', 'group-data-[collapsible=icon]:gap-2')
+  })
+
+  it('shows the Admin group to admins, under the other groups', () => {
+    convex.me = { isAdmin: true }
+    const { container } = renderSidebar()
+    expect(screen.getByText('Admin')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'All loans' })).toHaveAttribute('href', '/admin/loans')
+    const menus = container.querySelectorAll('[data-slot="sidebar-menu"]')
+    expect(menus).toHaveLength(3)
+    expect(menus[2]).toContainElement(screen.getByRole('link', { name: 'All loans' }))
+  })
+
+  it('lights All loans on its page', () => {
+    convex.me = { isAdmin: true }
+    nav.pathname = '/admin/loans'
+    renderSidebar()
+    expect(screen.getByRole('link', { name: 'All loans' })).toHaveAttribute('data-active', 'true')
+  })
+
+  it.each([
+    ['not an admin', { isAdmin: false }],
+    ['signed out', null],
+    ['still loading', undefined],
+  ])('hides the Admin group when %s', (_, me) => {
+    convex.me = me
+    renderSidebar()
+    expect(screen.queryByText('Admin')).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'All loans' })).not.toBeInTheDocument()
   })
 })

@@ -1,8 +1,10 @@
 'use client'
 
-import { ArrowLeft02Icon, Clock01Icon, InboxIcon } from '@hugeicons/core-free-icons'
+import { ArrowLeft02Icon, Clock01Icon, InboxIcon, PencilEdit02Icon, ShieldUserIcon } from '@hugeicons/core-free-icons'
 import Link from 'next/link'
+import { useState } from 'react'
 import { Icon, type IconData } from '@/components/common/Icon'
+import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { api } from '@/convex/_generated/api'
 import { useBookmarkAfterSignIn } from '../hooks/useBookmarkAfterSignIn'
@@ -11,23 +13,33 @@ import type { Id } from '@/convex/_generated/dataModel'
 import type { ToolDetail } from '@/convex/tools'
 import { formatDateRange } from '../dates'
 import { CATEGORY_LABELS, CONDITION_LABELS } from '../labels'
-import { AvailabilityBadge } from './Badges'
+import { AvailabilityBadge, TrustedLenderBadge } from './Badges'
 import { BookmarkButton } from './BookmarkButton'
 import { BorrowForm } from './BorrowForm'
+import { RemoveListingButton } from './RemoveListingButton'
 import { ToolImage } from './ToolImage'
 import { ToolNotFound } from './ToolNotFound'
 
 /**
  * One tool, with the borrow form, the caller's pending request, or an owner note, and a
  * bookmark button on other people's tools. `?bookmark=1` bookmarks it after sign-in.
+ * Edit and remove actions follow the server's `canEdit` / `canRemove`, not roles.
+ * While a removal is under way the tool vanishing from the query is expected, so it keeps
+ * showing the skeleton until `RemoveListingButton` navigates away.
  */
 export function ToolDetailView({ toolId }: { toolId: Id<'tools'> }) {
   const tool = useSignedInQuery(api.tools.get, { toolId })
+  const [leaving, setLeaving] = useState(false)
   // Not for your own listing: there is nothing to bookmark, and no button to show for it.
   useBookmarkAfterSignIn(toolId, tool && !tool.isMine ? tool.name : undefined)
 
   if (tool === undefined) return <ToolDetailSkeleton />
-  if (tool === null) return <ToolNotFound />
+  if (tool === null) return leaving ? <ToolDetailSkeleton /> : <ToolNotFound />
+
+  const removeCallbacks: RemoveCallbacks = {
+    onRemoveStart: () => setLeaving(true),
+    onRemoveFailed: () => setLeaving(false),
+  }
 
   return (
     <div className="space-y-8">
@@ -49,7 +61,10 @@ export function ToolDetailView({ toolId }: { toolId: Id<'tools'> }) {
           <div className="space-y-3">
             <AvailabilityBadge availability={tool.availability} />
             <h1 className="text-3xl font-semibold tracking-tight">{tool.name}</h1>
-            <p className="text-muted-foreground">Lent by {tool.ownerName}</p>
+            <p className="flex flex-wrap items-center gap-2 text-muted-foreground">
+              <span>Lent by {tool.ownerName}</span>
+              {tool.ownerTrusted && <TrustedLenderBadge />}
+            </p>
           </div>
           <dl className="grid grid-cols-2 gap-4 rounded-xl bg-muted/50 p-4 text-sm">
             <div className="space-y-0.5">
@@ -62,23 +77,43 @@ export function ToolDetailView({ toolId }: { toolId: Id<'tools'> }) {
             </div>
           </dl>
           <p className="leading-relaxed whitespace-pre-line">{tool.description}</p>
-          <BorrowSection tool={tool} />
+          <BorrowSection tool={tool} {...removeCallbacks} />
+          {/* Allowed to remove it without owning it: an admin. They can still borrow it too. */}
+          {tool.canRemove && !tool.canEdit && <AdminRemove tool={tool} {...removeCallbacks} />}
         </div>
       </div>
     </div>
   )
 }
 
-function BorrowSection({ tool }: { tool: ToolDetail }) {
+interface RemoveCallbacks {
+  onRemoveStart: () => void
+  onRemoveFailed: () => void
+}
+
+function BorrowSection({ tool, ...removeCallbacks }: { tool: ToolDetail } & RemoveCallbacks) {
   if (tool.isMine) {
     return (
-      <Note icon={InboxIcon} title="This is your listing">
-        Neighbors&apos; requests for it show up in{' '}
-        <Link href="/incoming" className="font-medium text-foreground underline underline-offset-4">
-          Incoming requests
-        </Link>
-        .
-      </Note>
+      <div className="space-y-4">
+        <Note icon={InboxIcon} title="This is your listing">
+          Neighbors&apos; requests for it show up in{' '}
+          <Link href="/incoming" className="font-medium text-foreground underline underline-offset-4">
+            Incoming requests
+          </Link>
+          .
+        </Note>
+        {tool.canEdit && (
+          <div className="flex flex-wrap gap-3">
+            <Button asChild variant="outline">
+              <Link href={`/listings/${tool._id}/edit`}>
+                <Icon icon={PencilEdit02Icon} />
+                Edit listing
+              </Link>
+            </Button>
+            <RemoveListingButton tool={tool} {...removeCallbacks} />
+          </div>
+        )}
+      </div>
     )
   }
   if (tool.myPendingRequest) {
@@ -95,6 +130,18 @@ function BorrowSection({ tool }: { tool: ToolDetail }) {
     )
   }
   return <BorrowForm toolId={tool._id} onLoan={tool.availability === 'on_loan'} />
+}
+
+function AdminRemove({ tool, ...removeCallbacks }: { tool: ToolDetail } & RemoveCallbacks) {
+  return (
+    <div className="flex flex-col gap-4 rounded-2xl border border-dashed p-5 sm:flex-row sm:items-center">
+      <Icon icon={ShieldUserIcon} className="size-5 shrink-0 text-muted-foreground" />
+      <p className="flex-1 text-sm text-muted-foreground">
+        As an admin, you can take this listing off the board.
+      </p>
+      <RemoveListingButton tool={tool} {...removeCallbacks} />
+    </div>
+  )
 }
 
 function Note({

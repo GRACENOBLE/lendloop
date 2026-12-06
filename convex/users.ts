@@ -1,12 +1,16 @@
 import { v } from 'convex/values'
 import { mutation, query } from './_generated/server'
-import { getCurrentUser, requireIdentity, upsertCurrentUser } from './lib/auth'
+import { getCurrentUser, isAdmin, requireIdentity, upsertCurrentUser } from './lib/auth'
 
 export interface UserProfile {
   uid: string
   email: string | null
   displayName: string
   photoUrl: string | null
+  /** The stored role is admin. False until `store` has run. */
+  isAdmin: boolean
+  /** An admin marked this user a Trusted Lender. False until stored. */
+  trustedLender: boolean
 }
 
 /**
@@ -24,6 +28,8 @@ export const me = query({
       email: user?.email ?? identity.email ?? null,
       displayName: user?.name ?? identity.name ?? identity.email ?? 'User',
       photoUrl: user?.photoUrl ?? identity.pictureUrl ?? null,
+      isAdmin: isAdmin(user),
+      trustedLender: user?.trustedLender === true,
     }
   },
 })

@@ -1,7 +1,7 @@
 // @vitest-environment edge-runtime
 import { convexTest } from 'convex-test'
 import { describe, expect, it } from 'vitest'
-import { api } from './_generated/api'
+import { api, internal } from './_generated/api'
 import type { Id } from './_generated/dataModel'
 import schema from './schema'
 import { modules } from './test.setup'
@@ -15,6 +15,7 @@ const alice = {
 }
 const bob = { ...alice, subject: 'user_bob', email: 'bob@example.com', name: 'Bob' }
 const carol = { ...alice, subject: 'user_carol', email: 'carol@example.com', name: 'Carol' }
+const dana = { ...alice, subject: 'user_dana', email: 'dana@example.com', name: 'Dana' }
 
 const drill = {
   name: 'Cordless drill',
@@ -213,6 +214,36 @@ describe('owner actions', () => {
     expect((await loan(t, loanId))?.status).toBe('approved')
   })
 
+  it('a borrower cannot approve or decline their own request', async () => {
+    const { t, asBob, loanId } = await pending()
+    await expect(asBob.mutation(api.loans.approve, { loanId })).rejects.toThrow(/forbidden/)
+    await expect(asBob.mutation(api.loans.decline, { loanId })).rejects.toThrow(/forbidden/)
+    expect((await loan(t, loanId))?.status).toBe('pending')
+  })
+
+  describe('an admin who does not own the tool', () => {
+    async function withAdmin() {
+      const s = await pending()
+      const asDana = s.t.withIdentity(dana)
+      await asDana.mutation(api.users.store, {})
+      await s.t.mutation(internal.admin.setRole, { clerkUserId: dana.subject, role: 'admin' })
+      return { ...s, asDana }
+    }
+
+    it.each(['approve', 'decline'] as const)('is forbidden to %s', async (fn) => {
+      const { t, asDana, loanId } = await withAdmin()
+      await expect(asDana.mutation(api.loans[fn], { loanId })).rejects.toThrow(/forbidden/)
+      expect((await loan(t, loanId))?.status).toBe('pending')
+    })
+
+    it('is forbidden to markReturned', async () => {
+      const { t, asAlice, asDana, loanId } = await withAdmin()
+      await asAlice.mutation(api.loans.approve, { loanId })
+      await expect(asDana.mutation(api.loans.markReturned, { loanId })).rejects.toThrow(/forbidden/)
+      expect((await loan(t, loanId))?.status).toBe('approved')
+    })
+  })
+
   it('approve and decline only work on pending requests', async () => {
     const { asAlice, loanId } = await pending()
     await asAlice.mutation(api.loans.approve, { loanId })
@@ -279,6 +310,7 @@ describe('loans.myRequests', () => {
         toolCategory: 'garden',
         imageUrl: null,
         ownerName: 'Alice',
+        ownerTrusted: false,
       },
       {
         _id: first,
@@ -290,6 +322,7 @@ describe('loans.myRequests', () => {
         toolCategory: 'power_tools',
         imageUrl: null,
         ownerName: 'Alice',
+        ownerTrusted: false,
       },
     ])
 

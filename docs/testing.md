@@ -1,6 +1,6 @@
 ---
 topic: testing
-last_verified: 2026-12-05
+last_verified: 2026-12-06
 sources:
   - package.json
   - vitest.config.ts
@@ -9,8 +9,14 @@ sources:
   - __tests__/page.test.tsx
   - convex/test.setup.ts
   - convex/users.test.ts
+  - convex/admin.test.ts
+  - convex/files.test.ts
+  - convex/crons.test.ts
+  - convex/lib/permissions.test.ts
   - app/(dashboard)/__tests__/dashboard.test.tsx
   - components/layout/__tests__/NavAuth.test.tsx
+  - components/layout/__tests__/AppSidebar.test.tsx
+  - features/admin/components/__tests__/AdminLoans.test.tsx
   - lib/useUpload.test.ts
   - e2e/auth.spec.ts
   - e2e/lending.spec.ts
@@ -51,6 +57,7 @@ __tests__/                         # root-level page tests (page.test.tsx, butto
 __mocks__/next/                    # image.tsx, link.tsx — aliased in vitest.config.ts
 app/(dashboard)/__tests__/         # tests for a route group's pieces
 components/layout/__tests__/       # tests in a __tests__/ subfolder next to the components
+features/<feature>/components/__tests__/   # feature component tests (lending, admin)
 lib/useUpload.test.ts              # co-located hook/utility tests
 convex/<module>.test.ts            # convex-test tests next to each module
 convex/test.setup.ts               # `modules` glob for convex-test
@@ -141,6 +148,68 @@ it('rejects signed-out callers', async () => {
 - `t.run(ctx => ...)` seeds or reads the database directly.
 - Don't mock `ctx.db`.
 
+### Admin callers in Convex tests
+
+Roles live on the `users` row and are set only by `admin.setRole`, an internal mutation (see [convex.md](convex.md#roles-and-permissions)). Store the user first, then call it with `internal`, as `convex/admin.test.ts` does:
+
+```ts
+import { api, internal } from './_generated/api'
+
+const dana = { ...alice, subject: 'user_dana', email: 'dana@example.com', name: 'Dana' }
+
+const t = convexTest(schema, modules)
+const asDana = t.withIdentity(dana)
+await asDana.mutation(api.users.store, {}) // setRole throws not_found without the row
+await t.mutation(internal.admin.setRole, { clerkUserId: dana.subject, role: 'admin' })
+
+await asDana.query(api.admin.allLoans, { paginationOpts: { numItems: 10, cursor: null } })
+```
+
+- Test both sides of every rule: a regular user gets `forbidden` (`rejects.toThrow(/forbidden/)`), a signed-out caller gets `unauthorized`.
+- Pure predicates in `convex/lib/permissions.ts` are unit tested with hand-built `Doc<'users'>` / `Doc<'tools'>` objects, no `convexTest` (`convex/lib/permissions.test.ts`).
+
+### Time, the scheduler and crons in Convex tests
+
+Functions that compare against `Date.now()` or schedule work use fake timers (`convex/files.test.ts`). `vi.setSystemTime` moves both `Date.now()` in the function and the `_creationTime` of what the test creates; `t.finishAllScheduledFunctions(vi.runAllTimers)` runs everything scheduled, including functions scheduled by those functions:
+
+```ts
+import { afterEach, beforeEach, vi } from 'vitest'
+import { internal } from './_generated/api'
+import { ORPHAN_GRACE_MS, SWEEP_BATCH_SIZE } from './files'
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  vi.setSystemTime(new Date('2026-06-01T00:00:00Z').getTime())
+})
+afterEach(() => vi.useRealTimers())
+
+it('continues across batches through the scheduler', async () => {
+  const t = convexTest(schema, modules)
+  await upload(t, SWEEP_BATCH_SIZE * 2 + 5)            // t.run(ctx => ctx.storage.store(new Blob([...])))
+  vi.setSystemTime(Date.now() + ORPHAN_GRACE_MS + 1)
+  expect(await t.mutation(internal.files.sweepOrphanUploads, {})).toBe(SWEEP_BATCH_SIZE)
+  await t.finishAllScheduledFunctions(vi.runAllTimers)
+  expect(await fileCount(t)).toBe(0)
+})
+```
+
+To assert nothing was scheduled, count `_scheduled_functions`: `t.run(async (ctx) => (await ctx.db.system.query('_scheduled_functions').collect()).length)`.
+
+`convex/crons.ts` is tested by its default export, without running anything (`convex/crons.test.ts`):
+
+```ts
+import crons from './crons'
+
+expect(crons.isCrons).toBe(true)
+expect(Object.values(crons.crons)).toContainEqual({
+  name: 'files:sweepOrphanUploads',
+  args: [{}],
+  schedule: { type: 'interval', hours: 6 },
+})
+```
+
+The job function itself is tested directly in its module's test file.
+
 ### Mocking `convex/react` in Client Component and hook tests
 
 ```tsx
@@ -155,18 +224,55 @@ import { LiveProfileCard } from '../dashboard/LiveProfileCard'
 beforeEach(() => useQuery.mockReset())
 
 it('shows the Convex profile once loaded', () => {
-  useQuery.mockReturnValue({ uid: 'u', email: null, displayName: 'Bob', photoUrl: null })
+  useQuery.mockReturnValue({
+    uid: 'u',
+    email: null,
+    displayName: 'Bob',
+    photoUrl: null,
+    isAdmin: false,
+    trustedLender: false,
+  })
   render(<LiveProfileCard fallback={{ uid: 'u', email: null, displayName: 'Fallback' }} />)
   expect(screen.getByText('Bob')).toBeInTheDocument()
 })
 ```
 
-`useQuery` returning `undefined` simulates loading; `null` simulates a query that returned null. For mutations, return a mock function from `useMutation` (`lib/useUpload.test.ts`):
+`useQuery` returning `undefined` simulates loading; `null` simulates a query that returned null. A full `users.me` result is a `UserProfile` (`import type { UserProfile } from '@/convex/users'`) and includes `isAdmin` and `trustedLender`; type the fixture with it (as `AdminLoans.test.tsx`'s `profile()` does) so a new field fails the type check until the fixture catches up. A component that only reads one field can mock just that (`AppSidebar.test.tsx` keeps `{ isAdmin: boolean } | null | undefined` in `vi.hoisted` and flips it per test). For mutations, return a mock function from `useMutation` (`lib/useUpload.test.ts`):
 
 ```ts
 const mocks = vi.hoisted(() => ({ generateUploadUrl: vi.fn() }))
 vi.mock('convex/react', () => ({ useMutation: () => mocks.generateUploadUrl }))
 ```
+
+When a component uses several functions, route by name with `getFunctionName` from `convex/server` and throw on anything unexpected. For `usePaginatedQuery`, return `{ results, status, isLoading, loadMore }` and record the args, so a test can assert `'skip'` (`features/admin/components/__tests__/AdminLoans.test.tsx`):
+
+```tsx
+const mocks = vi.hoisted(() => ({ me: vi.fn(), paginated: vi.fn(), loadMore: vi.fn(), setTrusted: vi.fn() }))
+vi.mock('convex/react', async () => {
+  const { getFunctionName } = await import('convex/server')
+  type Ref = Parameters<typeof getFunctionName>[0]
+  return {
+    useConvexAuth: () => ({ isLoading: false, isAuthenticated: true }),
+    useQuery: (ref: Ref, args: unknown) => {
+      if (getFunctionName(ref) !== 'users:me') throw new Error('unexpected query')
+      return args === 'skip' ? undefined : mocks.me()
+    },
+    usePaginatedQuery: (ref: Ref, args: unknown, options: unknown) =>
+      mocks.paginated(getFunctionName(ref), args, options),
+    useMutation: () => mocks.setTrusted,
+  }
+})
+
+const page = (results: AdminLoan[], status = 'Exhausted') =>
+  ({ results, status, isLoading: status.startsWith('Loading'), loadMore: mocks.loadMore })
+
+mocks.me.mockReturnValue({ ...profile, isAdmin: false })
+mocks.paginated.mockReturnValue(page([], 'LoadingFirstPage'))
+render(<AdminLoans />)
+expect(mocks.paginated).toHaveBeenCalledWith('admin:allLoans', 'skip', { initialNumItems: 25 })
+```
+
+Statuses to cover: `LoadingFirstPage`, `CanLoadMore` (Load more calls `loadMore`), `LoadingMore`, `Exhausted`. `useConvexAuth` is mocked because `useSignedInQuery` reads it.
 
 ### Mocking Clerk components
 

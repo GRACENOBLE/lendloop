@@ -29,6 +29,7 @@ sources:
   - components/layout/SmoothScroll.tsx
   - components/data-table/index.ts
   - features/lending/components/
+  - features/admin/components/AdminLoans.tsx
   - features/lending/hooks/useSignedInQuery.ts
   - features/lending/labels.ts
   - lib/utils.ts
@@ -67,12 +68,15 @@ components/
                    board" + <UserButton>; inside <Suspense>)
                  AppSidebar.tsx ("use client" sidebar for app/(dashboard)/layout.tsx, after Gigz's: variant="inset",
                    collapsible="icon" (folds to an icon rail with tooltips, mark only), grouped navItems with the
-                   current page lit, SidebarUser in the footer)
+                   current page lit, SidebarUser in the footer. Groups: Lending, Account, and Admin (All loans,
+                   /admin/loans), the last rendered by AdminNav only when useQuery(api.users.me) has isAdmin:
+                   hidden while loading and signed out. Tidiness only; the server enforces the role)
                  SidebarUser.tsx ("use client" footer row styled like the nav items: 32px avatar (the row's full height) + name in a
                    SidebarMenuButton, opening a dropdown with name/email, Manage account (Clerk's profile
                    modal) and Sign out; avatar only on the rail)
                  HeaderCrumbs.tsx ("use client" shadcn Breadcrumb beside the top bar's toggle, on the pages in
-                   CRUMB_PAGES (/incoming), where the search and filter hide: sidebar group, then page)
+                   CRUMB_PAGES (/incoming and /admin, each with the pages under it), where the search and filter
+                   hide: sidebar group, then page, e.g. "Admin › All loans")
                  SmoothScroll.tsx (root Lenis instance, mounted in app/providers.tsx, and AppScroll, the
                    signed-in card's own instance, used by app/(dashboard)/layout.tsx; see styling.md)
                  __tests__/NavAuth.test.tsx, __tests__/AppSidebar.test.tsx, __tests__/SidebarUser.test.tsx,
@@ -80,6 +84,7 @@ components/
   data-table/  — DataTable (TanStack Table v8) + columns; see data-table.md
 features/
   lending/     — the tool-lending board; see below and lending.md
+  admin/       — admin-only views (AdminLoans); see below and lending.md
 lib/
   utils.ts     — cn() utility and other non-React helpers
 types/         — shared TypeScript type definitions
@@ -100,13 +105,20 @@ features/lending/
     CategoryFilter.tsx   "use client"  filter button with a count badge; dropdown menu of category checkboxes
     ToolSearch.tsx       "use client"  the home page's search box; writes ?q= on submit, or calls onSearch
     ToolSearchCombobox.tsx "use client" top bar search: shadcn Combobox suggesting tools (tools.suggest) as you type
-    ToolDetailView.tsx   "use client"  tool page; renders BorrowForm or a note, and BookmarkButton
+    ToolDetailView.tsx   "use client"  tool page; renders BorrowForm or a note, BookmarkButton, and edit/remove
+                                       actions from tools.get's canEdit / canRemove (never roles); skeleton,
+                                       not ToolNotFound, while its own removal is in flight
     BookmarkButton.tsx   "use client"  bookmark toggle; signed out → sign in, then bookmark
     BorrowForm.tsx       "use client"  date range → loans.request
-    NewListingForm.tsx   "use client"  react-hook-form + zod, photo upload → tools.create
+    ListingForm.tsx      "use client"  shared create/edit form (+ ListingFormSkeleton): react-hook-form + zod,
+                                       photo uploaded on selection; onSubmit(values, photo: PhotoChange)
+    NewListingForm.tsx   "use client"  ListingForm → tools.create
+    EditListing.tsx      "use client"  tools.get → ListingForm prefilled → tools.update; owner-only notice when !canEdit
+    RemoveListingButton.tsx "use client" confirm dialog → tools.remove; renders nothing without canRemove;
+                                       optional onRemoveStart / onRemoveFailed callbacks
     MyListings.tsx, MyRequests.tsx, IncomingRequests.tsx, MyBookmarks.tsx   "use client"
     ToolCard.tsx, ToolGrid.tsx (+ ToolGridSkeleton; `dense`), ToolImage.tsx, CategoryNav.tsx,
-    Badges.tsx (AvailabilityBadge, LoanStatusBadge), EmptyState.tsx, PageHeader.tsx
+    Badges.tsx (AvailabilityBadge, LoanStatusBadge, TrustedLenderBadge), EmptyState.tsx, PageHeader.tsx
     (PageContainer; signed-in pages show no visible title, just an sr-only h1), RequestList.tsx (+ RequestListSkeleton), ToolNotFound.tsx
     __tests__/           component tests + fixtures.ts
   hooks/
@@ -118,9 +130,54 @@ features/lending/
 ```
 
 - Only components that use hooks or event handlers have `"use client"`. Presentational pieces (`ToolCard`, `ToolGrid`, `ToolImage`, `CategoryNav`, `Badges`, `EmptyState`, `PageContainer`, `RequestList`, `ToolNotFound`) have none and render inside whichever boundary uses them.
-- Route files in `app/(dashboard)/` stay Server Components and import from `@/features/lending/components/…`; inside the feature, imports are relative (`../labels`, `./ToolCard`).
+- Route files in `app/(dashboard)/` stay Server Components and import from `@/features/<feature>/components/…`; inside a feature, imports are relative (`../labels`, `./ToolCard`), and across features they use the `@/` alias.
 - UI types come from the Convex modules (`import type { ToolSummary } from '@/convex/tools'`), not from duplicated interfaces.
-- Shared primitives still come from `components/ui/` (`Button`, `Badge`, `Skeleton`, `Input`, `Select`, `Textarea`, `Form`).
+- Shared primitives still come from `components/ui/` (`Button`, `Badge`, `Skeleton`, `Input`, `Select`, `Textarea`, `Form`, `Dialog`).
+
+### Listing form and actions
+
+`ListingForm` (`features/lending/components/ListingForm.tsx`) is used by `NewListingForm` and `EditListing`:
+
+```ts
+export type PhotoChange = Id<'_storage'> | null | undefined
+
+interface ListingFormProps {
+  initial?: { values: ListingValues; imageUrl: string | null } // leave out for a new listing
+  submitLabel: string
+  submittingLabel: string
+  cancelHref: string
+  onSubmit: (values: ListingValues, photo: PhotoChange) => Promise<void> // handles its own errors
+}
+```
+
+`photo` follows `tools.update`'s `imageId`: a storage id for a finished upload, `null` when the listing's existing photo was removed, `undefined` when unchanged (or no photo on a new listing). `NewListingForm` passes `imageId` only for an id; `EditListing` passes it unless `undefined`. With `initial.imageUrl`, the current photo shows with "Replace photo" and "Remove photo" until removed or replaced by a finished upload. `ListingFormSkeleton` (`data-testid="listing-form-skeleton"`) is the loading outline for the edit page.
+
+`EditListing` and `RemoveListingButton` read `canEdit` / `canRemove` from `ToolDetail`; neither checks roles. `RemoveListingButton` takes `Pick<ToolDetail, '_id' | 'name' | 'ownerName' | 'canEdit' | 'canRemove'>`: with `canEdit` it is the owner's "Delete listing" (then `/listings`), otherwise an admin's "Remove listing" (then `/tools`).
+
+```ts
+interface RemoveListingButtonProps {
+  tool: Pick<ToolDetail, '_id' | 'name' | 'ownerName' | 'canEdit' | 'canRemove'>
+  className?: string
+  onRemoveStart?: () => void  // called just before tools.remove runs
+  onRemoveFailed?: () => void // called when tools.remove throws, after onRemoveStart
+}
+```
+
+Convex drops the tool from its queries before the `tools.remove` promise resolves, so a page reading `tools.get` sees `null` before the button navigates away. `ToolDetailView` passes both callbacks (via `BorrowSection` and `AdminRemove`) to keep a `leaving` flag and renders `ToolDetailSkeleton` rather than `ToolNotFound` for `null` while it is set.
+
+`TrustedLenderBadge` (`Badges.tsx`, optional `className`) is a `secondary` `Badge` with `CheckmarkBadge01Icon` and "Trusted lender", rendered beside an owner's name when `ownerTrusted` is true (`ToolDetailView`, `MyRequests`, `AdminLoans`).
+
+### `features/admin/`
+
+```
+features/admin/
+  components/
+    AdminLoans.tsx       "use client"  /admin/loans: every loan, paginated (usePaginatedQuery, 'skip' unless
+                                       users.me says isAdmin), Load more, Mark/Remove trusted per row
+    __tests__/AdminLoans.test.tsx
+```
+
+It imports shared lending pieces by alias (`@/features/lending/components/Badges`, `EmptyState`, `RequestList`, `@/features/lending/dates`, `errors`, `hooks/useSignedInQuery`) and types from `@/convex/admin` (`AdminLoan`).
 
 See [lending.md](lending.md) for what each view does.
 

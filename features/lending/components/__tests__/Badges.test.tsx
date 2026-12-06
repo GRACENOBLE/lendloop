@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import { AvailabilityBadge } from '../Badges'
+import { AvailabilityBadge, TrustedLenderBadge } from '../Badges'
 
 describe('AvailabilityBadge', () => {
   it('labels the availability', () => {
@@ -22,5 +22,18 @@ describe('AvailabilityBadge', () => {
     expect(container.querySelector('[aria-hidden]')).toHaveClass('bg-success')
     rerender(<AvailabilityBadge availability="on_loan" />)
     expect(container.querySelector('[aria-hidden]')).toHaveClass('bg-muted-foreground/50')
+  })
+})
+
+describe('TrustedLenderBadge', () => {
+  it('names the mark, with its icon hidden from screen readers', () => {
+    const { container } = render(<TrustedLenderBadge />)
+    expect(screen.getByText('Trusted lender')).toBeInTheDocument()
+    expect(container.querySelector('svg')).toHaveAttribute('aria-hidden', 'true')
+  })
+
+  it('takes extra classes', () => {
+    const { container } = render(<TrustedLenderBadge className="ml-1" />)
+    expect(container.firstElementChild).toHaveClass('ml-1')
   })
 })
