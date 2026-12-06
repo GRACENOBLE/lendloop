@@ -19,6 +19,8 @@ sources:
   - components/home/quick-links.tsx
   - components/home/how-it-works.tsx
   - components/layout/header.tsx
+  - components/layout/HeaderBar.tsx
+  - lib/useScrolled.ts
   - components/layout/footer.tsx
   - components/layout/NavAuth.tsx
   - components/layout/AppSidebar.tsx
@@ -66,8 +68,10 @@ components/
                  quick-links (How it works button, Lend a tool, My requests),
                  how-it-works (HowItWorks: dialog with the list, request, return steps,
                  opened by the element passed as children)
-  layout/      — header.tsx    (Header: Logo + NavAuth in the page's Container;
-                                bg-primary like the hero, so they read as one block; used by app/page.tsx)
+  layout/      — header.tsx    (Header: Logo + NavAuth in the page's Container, inside HeaderBar;
+                                used by app/page.tsx)
+                 HeaderBar.tsx ("use client": the sticky <header>; bg-transparent at the top of the page,
+                                so the hero's glyphs show behind it, bg-primary once scrolled (useScrolled))
                  footer.tsx    (Footer: currently an empty <div>)
                  NavAuth.tsx   (Clerk <Show>: signed out, Sign in + "Lend a tool"; signed in, "Go to the
                    board" + <UserButton>; inside <Suspense>)
@@ -325,7 +329,7 @@ const Container = ({ children, className }: { children: React.ReactNode; classNa
 `GlyphField` (default export, client) — a grid of small glyphs (`·`, `+`, `×`) on a canvas that fills its positioned parent (`absolute inset-0`, `pointer-events-none`, `aria-hidden`). The pattern comes from `lib/glyphField.ts` (pure, unit tested): two octaves of value noise drift over the grid, so clusters grow, fade and wander (about a quarter of the cells lit, brighter toward their cores), lit cells reshuffle between `+` and `×` a couple of times a second, and the mouse lifts the field in a patch around it (10 cells across its radius, eased in and out). Cells are `0.75rem`, so the grid follows the wide-screen scale. Each glyph is drawn once as a shape (strokes, not a font's thin `×`) and stamped per cell. It reads the pointer from the window, ignores touch, pauses off screen and in hidden tabs, holds a still frame under `prefers-reduced-motion` (the patch still follows the pointer), and stays an empty canvas without a 2D context. Prop: `color` (any CSS color; each level draws it at its own opacity). Used by the home hero (`components/home/hero.tsx`) and the auth pages' brand panel (`features/auth/components/AuthShell.tsx`), both green (`#34d399`) on `bg-primary`. Tests give it a fake 2D context, since jsdom can't draw; components that use it mock the module.
 
 ## `components/home/` — home page sections
-Components specific to the home page (`hero.tsx`, `quick-links.tsx`, `how-it-works.tsx`). Scoped to avoid polluting `common/`. The hero's background is `GlyphField` in an `aria-hidden` `absolute inset-0` wrapper (`data-slot="hero-background"`), drawing green glyphs (`#34d399`, a fixed color: the theme is all neutrals) on the band's own `bg-primary`, the header's color too, so the header and hero still read as one block. The hero is `relative isolate overflow-hidden` so it is clipped to the rounded corners, and the content sits above it with `relative`. The home page's tool feed comes from `features/lending/components/PublicToolFeed.tsx`.
+Components specific to the home page (`hero.tsx`, `quick-links.tsx`, `how-it-works.tsx`). Scoped to avoid polluting `common/`. The hero's background is `GlyphField` in an `aria-hidden` `absolute inset-0` wrapper (`data-slot="hero-background"`), drawing green glyphs (`#34d399`, a fixed color: the theme is all neutrals) on the band's own `bg-primary`. The hero has `-mt-14`, so it starts at the top of the page under the sticky header (`h-14`), which is see-through until the page scrolls (`HeaderBar`); the pattern therefore runs behind the logo and buttons. Its top padding includes the header's height and equals the bottom padding, so the content is centered in the dark block below the header. The hero is `relative isolate overflow-hidden` so it is clipped to the rounded corners, and the content sits above it with `relative`. The home page's tool feed comes from `features/lending/components/PublicToolFeed.tsx`.
 
 ## TypeScript rules
 - No `any`. Use proper interfaces or `unknown`.
