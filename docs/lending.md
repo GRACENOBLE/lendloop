@@ -1,0 +1,280 @@
+---
+topic: lending
+last_verified: 2026-12-06
+sources:
+  - convex/schema.ts
+  - convex/lib/lending.ts
+  - convex/tools.ts
+  - convex/loans.ts
+  - convex/bookmarks.ts
+  - convex/seed.ts
+  - convex/seedImages.ts
+  - proxy.ts
+  - app/page.tsx
+  - app/(auth)/login/[[...login]]/page.tsx
+  - app/(auth)/register/[[...register]]/page.tsx
+  - app/(dashboard)/layout.tsx
+  - app/(dashboard)/tools/page.tsx
+  - app/(dashboard)/tools/[toolId]/page.tsx
+  - app/(dashboard)/tools/[toolId]/error.tsx
+  - app/(dashboard)/listings/page.tsx
+  - app/(dashboard)/listings/new/page.tsx
+  - app/(dashboard)/requests/page.tsx
+  - app/(dashboard)/incoming/page.tsx
+  - app/(dashboard)/bookmarks/page.tsx
+  - components/home/hero.tsx
+  - components/home/quick-links.tsx
+  - components/layout/header.tsx
+  - components/layout/AppSidebar.tsx
+  - components/layout/HeaderCrumbs.tsx
+  - features/lending/components/HeaderToolSearch.tsx
+  - features/lending/components/ToolSearchCombobox.tsx
+  - components/ui/combobox.tsx
+  - lib/useDebouncedValue.ts
+  - features/lending/components/CategoryFilter.tsx
+  - features/lending/labels.ts
+  - features/lending/dates.ts
+  - features/lending/ids.ts
+  - features/lending/errors.ts
+  - features/lending/photo.ts
+  - features/lending/bookmarks.ts
+  - features/lending/hooks/useSignedInQuery.ts
+  - features/lending/hooks/useToolFilters.ts
+  - features/lending/hooks/useBookmarkAfterSignIn.ts
+  - features/lending/components/
+  - lib/useUpload.ts
+  - next.config.ts
+  - e2e/lending.spec.ts
+---
+
+# Tool-lending board
+
+Neighbors list tools they own; other signed-in neighbors ask to borrow them for a date range; the owner approves, declines, and later marks the loan returned.
+
+## Domain
+
+### Tables (`convex/schema.ts`)
+
+| Table | Fields | Indexes |
+|---|---|---|
+| `tools` | `ownerId` (`users`), `name`, `category`, `condition`, `description`, `imageId?` (`_storage`) | `by_owner`, `by_category`; search index `search_name` (`name`, filter on `category`) |
+| `loans` | `toolId`, `ownerId` (denormalized from the tool), `borrowerId`, `startDate`, `endDate` (`YYYY-MM-DD`), `status`, `decidedAt?`, `returnedAt?` | `by_tool_and_status`, `by_borrower`, `by_owner` |
+| `bookmarks` | `userId`, `toolId`; at most one per user and tool | `by_user` (a user's bookmarks in the order made), `by_user_and_tool` |
+
+Validators exported from `schema.ts` and reused by functions and the UI types:
+
+| Validator | Values |
+|---|---|
+| `toolCategory` | `power_tools`, `hand_tools`, `garden`, `kitchen`, `camping`, `cleaning`, `other` |
+| `toolCondition` | `like_new`, `good`, `fair`, `worn` |
+| `loanStatus` | `pending`, `approved`, `declined`, `returned` |
+
+A `loans` row is a borrow request; it is a loan once approved. `ownerId` is copied onto the loan so `loans.incoming` reads through one index (`by_owner`).
+
+### Status flow
+
+```
+pending ──approve──▶ approved ──markReturned──▶ returned
+   └────decline────▶ declined
+```
+
+Only the tool's owner (`loan.ownerId === caller`) can approve, decline or mark returned. Each action requires the expected current status (`ownedLoan` in `convex/loans.ts`), otherwise `conflict`. Approving one request does not change other pending requests on the same tool.
+
+### Availability (`toolAvailability` in `convex/lib/lending.ts`)
+
+A tool is `on_loan` while any of its loans has status `approved` (one `by_tool_and_status` lookup); otherwise `available`. Dates do not affect availability. `loans.approve` throws `conflict` if the tool is already on loan. Borrowers can still request a tool that is on loan (for later dates).
+
+### Request rules (`loans.request`)
+
+- Caller must be signed in (`upsertCurrentUser` → `unauthorized`).
+- Tool must exist (`not_found`); caller must not own it (`forbidden`).
+- One pending request per borrower per tool (`conflict`). Several borrowers can have pending requests on the same tool.
+- Dates (`validateLoanDates` → `invalid_argument`):
+  - both are real `YYYY-MM-DD` dates (`parseIsoDate` rejects rollovers like `2027-02-30`);
+  - `endDate >= startDate`;
+  - at most `MAX_LOAN_DAYS` (30) days, counting start and end day (`end - start + 1 <= 30`);
+  - `startDate` is no earlier than **yesterday in UTC**, so a borrower whose local date is behind UTC can still ask for "today".
+
+The client mirrors these in `validateLoanRange` (`features/lending/dates.ts`), but with `startDate >= the browser's local today`. The local date is never earlier than yesterday UTC, so anything that passes the client passes the server. `MAX_LOAN_DAYS` and `parseIsoDate` are imported from `convex/lib/lending.ts`, not duplicated.
+
+### Listing rules (`tools.create`)
+
+- Caller must be signed in; the owner is the caller.
+- `name` (1–80 chars) and `description` (1–280 chars) are trimmed, then length-checked (`invalid_argument`).
+- `imageId`, when given, must exist in `_storage` (`invalid_argument`, `image not found`).
+
+`NewListingForm` checks the same limits with a zod schema (`NAME_MAX`, `DESCRIPTION_MAX` are repeated there).
+
+## Public vs signed-in data
+
+| Query | Auth | Returns |
+|---|---|---|
+| `tools.listPublic({ categories?, search? })` | none | `PublicTool[]`: `_id`, `name`, `category`, `imageUrl` only. Available tools only; scans at most 300 tools, returns at most 60 |
+| `tools.publicCategoryCounts` | none | `CategoryCounts`: `{ total, byCategory }`, available tools per category (every category present, `0` when empty), counted within the newest 500 tools. Counts only |
+| `tools.list({ categories?, search? })` | signed in; `[]` when signed out | `ToolSummary[]`: adds `condition`, `description`, `availability`, `isMine`. All tools, at most 100 |
+| `tools.suggest({ search, categories? })` | signed in; `[]` when signed out or the search is blank | `PublicTool[]`: the best 6 name matches, on loan or not, for the top bar's typeahead. The search index matches the last word as a prefix, so "cordless dri" finds "Cordless drill" |
+| `tools.get({ toolId })` | signed in; `null` when signed out or missing | `ToolDetail`: adds `ownerName` and `myPendingRequest` |
+| `tools.myListings` | signed in; `[]` otherwise | `MyListing[]`: the caller's tools plus `pendingRequestCount` |
+| `loans.myRequests` | signed in; `[]` otherwise | `MyRequest[]`: caller's requests as borrower, newest first, with tool name/category/photo and `ownerName` |
+| `loans.incoming` | signed in; `[]` otherwise | `IncomingRequest[]`: requests on the caller's tools, newest first, with `borrowerName` |
+| `bookmarks.myBookmarkIds` | signed in; `[]` otherwise | `Id<'tools'>[]`: the tools the caller bookmarked (at most 500), for the bookmark buttons |
+| `bookmarks.myBookmarks` | signed in; `[]` otherwise | `ToolSummary[]`: the caller's bookmarked tools, most recently bookmarked first; deleted tools skipped |
+
+Both lists order newest first. With a non-blank `search` (trimmed, cut to 100 characters) they read the `search_name` full-text index instead, best name matches first; a blank search is ignored. `categories` keeps tools in any of the listed categories; missing or empty means all, and repeats are ignored. One category reads `by_category` (or filters the search index). Several read once per category, at most a handful, and merge: newest first, or with a search, each category's next-best match in turn, since search scores can't be compared across queries.
+
+`listPublic` never returns owner details (no `ownerId`, no owner name), nor condition or description. Public queries can be called directly by any client with the deployment URL, so the return shape is the privacy boundary, not the UI. Who lends what is visible only to signed-in users.
+
+`myRequests` and `incoming` skip loans whose tool was deleted. `userName` returns `'Former neighbor'` for a deleted user.
+
+The interfaces (`PublicTool`, `CategoryCounts`, `ToolSummary`, `ToolDetail`, `MyListing`, `MyRequest`, `IncomingRequest`) and types (`ToolCategory`, `ToolCondition`, `LoanStatus`) are exported from `convex/tools.ts` / `convex/loans.ts` and imported by the UI.
+
+## Routes and views
+
+| Route | File | Component (`features/lending/components/`) | Convex functions |
+|---|---|---|---|
+| `/` (public) | `app/page.tsx` | `PublicToolFeed` (in `<Suspense>`), `ToolSearch` in the hero | `tools.listPublic`, `tools.publicCategoryCounts` |
+| `/tools` | `app/(dashboard)/tools/page.tsx` | `ToolBoard` (in `<Suspense>`) | `tools.list` |
+| `/tools/[toolId]` | `app/(dashboard)/tools/[toolId]/page.tsx` | `ToolDetailView` → `BorrowForm`, `BookmarkButton` | `tools.get`, `loans.request`, `bookmarks.add` (after sign-in) |
+| `/listings` | `app/(dashboard)/listings/page.tsx` | `MyListings` | `tools.myListings` |
+| `/listings/new` | `app/(dashboard)/listings/new/page.tsx` | `NewListingForm` | `tools.create`, `files.generateUploadUrl`, `files.getUrl` (via `useUpload`) |
+| `/requests` | `app/(dashboard)/requests/page.tsx` | `MyRequests` | `loans.myRequests` |
+| `/incoming` | `app/(dashboard)/incoming/page.tsx` | `IncomingRequests` | `loans.incoming`, `loans.approve`, `loans.decline`, `loans.markReturned` |
+| `/bookmarks` | `app/(dashboard)/bookmarks/page.tsx` | `MyBookmarks` | `bookmarks.myBookmarks` (and `BookmarkButton`'s) |
+
+- Every `(dashboard)` page is a Server Component that calls `currentUser()` and `redirect('/login')` if null, then renders a Client Component that reads Convex.
+- The `(dashboard)` layout's top bar (`app/(dashboard)/layout.tsx`), on every signed-in page, is a three-column grid: the sidebar toggle, `HeaderToolSearch` (in `<Suspense>`) centered in the card (`md:grid-cols-[1fr_minmax(0,36rem)_1fr]`; on phones it takes the space left over), and a "List a tool" button to `/listings/new`, pinned to the last column (`col-start-3`) so it stays at the right edge on pages where the search renders nothing. `HeaderToolSearch` pairs `ToolSearchCombobox` with `CategoryFilter`. `ToolSearchCombobox` is shadcn's Combobox (`components/ui/combobox.tsx`, on Base UI's `Combobox`), muted with a search icon. As you type it lists up to six tools from `tools.suggest` (asked 150ms after typing pauses, via `useDebouncedValue`; within the board's picked categories; the last results stay up while the next load), each a row with a thumbnail, name and category that opens `/tools/<id>`, then a "Search for “…”" row that searches the board. Enter with no row highlighted searches the board too, and so does Enter in a blank box. On `/tools` the search and filter write `?q=` and `?category=` in place, each keeping the other. On `/incoming` (`CRUMB_PAGES` in `components/layout/HeaderCrumbs.tsx`) the search and filter hide, and a shadcn breadcrumb sits beside the toggle instead: the sidebar group as plain text, then the page ("Lending › Incoming requests", from `navItems` and `groupLabels`). On any other page a search pushes `/tools?q=<query>` (or `/tools` when empty), and ticking a category pushes `/tools?category=<it>`; the layout stays mounted, so the menu stays open on the board for more picks.
+- `CategoryFilter` (`features/lending/components/CategoryFilter.tsx`) is a filter-icon button (`FilterHorizontalIcon`) that opens a `DropdownMenu` of `DropdownMenuCheckboxItem`s, one per category with its icon. Ticking calls `onToggle` and keeps the menu open (`onSelect` prevents the default close), and "Clear filters" is disabled when nothing is picked. A badge on the button counts the picks (`data-testid="filter-count"`, hidden from screen readers); the button's label says it instead ("Filter by category, 2 selected"). The board (`/tools`) has no visible title or description; its `h1` ("The board") is `sr-only`.
+- Layout of `/`: a dark search band (`hero.tsx`: tagline, `ToolSearch`, over a changing pattern of green glyphs with a patch that follows the mouse (`GlyphField`)), then `PublicToolFeed`: `CategoryNav` with available counts in a left sidebar from `lg` (a scrolling chip row below that), and beside it `QuickLinks` (a How it works button that opens the `HowItWorks` dialog, then links to Lend a tool, My requests and My bookmarks), a heading ("Available now", the category name, or "Results for “…”" with a "Clear search" button) and a two-column-on-phones photo grid (`ToolGrid dense`). The header (`NavAuth`) has "Sign in" and a "Lend a tool" button to `/listings/new` when signed out, and a "Go to the board" button to `/tools` and the avatar menu when signed in.
+- The signed-in pages (`/tools`, `/listings`, `/listings/new`, `/requests`, `/incoming`, `/bookmarks`) show no visible title or description: each starts with an `sr-only` `<h1>` for screen readers, then its content. Listing a tool is the top bar's "List a tool" button, from every page. On `/incoming` the page is a full-height flex column (`flex flex-1 flex-col` on `PageContainer`) and the empty state centers itself in it (`my-auto`, via `EmptyState`'s `className`).
+- `ToolBoard` on `/tools` is the grid alone: no category list and no search box. It reads the `?category=` and `?q=` the top bar writes. Its empty states name the picked categories ("No garden or kitchen tools yet.", via `Intl.ListFormat` disjunction), with "Clear filters" or "Clear search".
+- Category and search: `useToolFilters` (`features/lending/hooks/`) keeps both in the URL: `?category=`, comma-separated, any number (nuqs `parseAsArrayOf(parseAsStringLiteral(CATEGORIES))`; unknown values are dropped), and `?q=` (trimmed; blank removes it). It returns `args` for `tools.listPublic` / `tools.list`. `ToolSearch` (the home page's box) and `ToolSearchCombobox` (the top bar's) only write `?q=` on submit, not per keystroke; the combobox's suggestions don't touch the URL. Used by `PublicToolFeed` (one category at a time, via `category`/`setCategory`), `ToolBoard`, `ToolSearch`, `ToolSearchCombobox` and `HeaderToolSearch` (any number, via `categories`/`toggleCategory`/`clearCategories`). See [url-state.md](url-state.md).
+- `ToolGrid` sets its columns with container queries (`@container`, `@lg:` / `@2xl:` / `@4xl:` / `@5xl:`), so it fits beside the dashboard sidebar and the home page's category list alike: up to four by the grid's width; `dense` (the home feed) stops there. The signed-in grids take a fifth column by the screen's width instead: `min-[1720px]:@4xl:grid-cols-5`, so a ~1600px-wide laptop shows four and a 1920px or wider monitor five. The grid's own width can't separate them: a laptop with the sidebar folded has a wider grid (≈82rem) than a 1920px monitor with it open (≈79rem, beside the 14rem sidebar). The signed-in grid pages (`/tools`, `/listings`, `/bookmarks`) use `PageContainer className="max-w-none"`, so the grid fills the card's width but for its padding. `PageContainer` pads its sides like the top bar (`px-4`), so content lines up with the toggle and search, with only a small top gap (`pt-2`) under the bar.
+- `ToolDetailView` shows `BorrowForm`, or a note when the tool is the caller's own (`isMine`) or the caller already has a pending request (`myPendingRequest`).
+- `ToolCard` links every card to `/tools/<id>`, including on the public feed. It has no border or card surface: the photo sits in a rounded square tile (`ToolImage` with `aspect-square`), and the name and any `children` sit under it, with no category line on any grid. The availability badge (when given) and "Yours" (`isMine`) sit over the photo's top-left corner (`data-testid="tool-card-badges"`), on solid frosted backgrounds (`bg-background/90 backdrop-blur-sm`) so they read over any photo. `AvailabilityBadge` sets `text-[0.6875rem] leading-none` so the label centers in the 20px pill, and its dot is `shrink-0` and `size-[round(0.375rem,1px)]` so it stays round: Chrome snaps a box's edges to whole pixels, so at a fractional size (0.375rem is ~7.4px on a scaled-up wide screen) the dot could paint 8×7. Rounded to whole pixels, width and height snap alike. It is green (`bg-success`) when available, grey on loan. `action` puts a control over the photo's top-right corner, beside the link rather than inside it (a button can't go in a link): `PublicToolFeed`, `ToolBoard` (not on your own tools) and `MyBookmarks` pass a `BookmarkButton`.
+- `AppSidebar` `navItems`, each with a `group`: Lending (Board `/tools`, My listings, My requests, Bookmarks, Incoming requests) and Account (Dashboard, Settings). The current page's item is lit (`isActivePath`: the page or any page under it, so `/tools/<id>` lights Board).
+
+### Invalid tool ids
+
+`/tools/[toolId]` checks `isConvexIdShape(toolId)` (`features/lending/ids.ts`: 31–37 chars of Convex base32) before rendering `ToolDetailView`; a malformed id renders `ToolNotFound` without calling the query. A well-shaped id for another table still fails argument validation; `app/(dashboard)/tools/[toolId]/error.tsx` catches it, logs to the console, and renders `ToolNotFound` with a "Try again" button calling `retry()`.
+
+## Sign-in gate
+
+Signed-out visitors see only `/` and its public feed. Every lending route is in `proxy.ts`'s `createRouteMatcher` (`/tools(.*)`, `/listings(.*)`, `/requests(.*)`, `/incoming(.*)`, `/bookmarks(.*)`).
+
+1. A signed-out visitor opens a protected URL, e.g. a public card's `/tools/<id>` or `/tools?category=garden`.
+2. `auth.protect()` (with `signInUrl: '/login'`) redirects to `/login?redirect_url=<that URL>`.
+3. Clerk's `<SignIn>` prefers `redirect_url`, so after sign-in (or sign-up via `/register`) the user lands back on the exact page, query string included.
+4. `fallbackRedirectUrl="/tools"` on `<SignIn>` and `<SignUp>` applies only when there is no `redirect_url` (e.g. the header's plain `/login` link).
+
+On `/`, signed-out visitors sign in from the header's "Sign in" link (`/login`, which falls back to `/tools`) or by opening a card. Signed-in visitors never see `/`: `proxy.ts` redirects them to `/tools`, keeping `?q=` and `?category=`. The header's signed-in state ("Go to the board", then the avatar, in `components/layout/NavAuth.tsx`) only shows if they sign in elsewhere, e.g. another tab, while the home page is open, since Clerk updates the open page without a request. `e2e/lending.spec.ts` asserts the `redirect_url` for each protected route.
+
+## Bookmarks
+
+Signed-in users bookmark tools to find them again on `/bookmarks`. `bookmarks.add({ toolId })` and `bookmarks.remove({ toolId })` require sign-in (`unauthorized` otherwise). Both are idempotent: adding twice keeps one bookmark, and removing a missing one does nothing. `add` throws `not_found` for a deleted tool. `users.deleteMe` deletes the user's bookmarks.
+
+`BookmarkButton` (`features/lending/components/`) is a toggle with `aria-label="Bookmark <name>"`, and `aria-pressed` while bookmarked. It has no box or padding around the icon: the button is the icon's own size, `size-5` (a badge's height, so on a card it lines up with the availability tag opposite), and the icon fills it (`size-full`). An invisible `after:-inset-2` widens the tap area. The icon has a dark outline and is filled with `muted`, or solid once bookmarked. `ToolDetailView` sizes it up with `size-7`. A tooltip (`components/ui/tooltip.tsx`) names the action: "Bookmark", or "Remove bookmark" once bookmarked. It reads `bookmarks.myBookmarkIds` (skipped when signed out) and updates that query optimistically on click.
+
+A signed-out visitor who clicks it:
+1. goes to `signInToBookmarkUrl(toolId, origin)` (`features/lending/bookmarks.ts`): `/login?redirect_url=<origin>/tools/<id>?bookmark=1`;
+2. signs in (or signs up) and lands on the tool's page with `?bookmark=1`;
+3. `useBookmarkAfterSignIn` (`features/lending/hooks/`, called by `ToolDetailView`) waits until Convex sees the sign-in and the tool has loaded, then calls `bookmarks.add` once, shows a "Bookmarked <name>" toast, and drops the parameter (`history: 'replace'`), so a reload doesn't repeat it. It does nothing on the caller's own listing, which has no bookmark button.
+
+`e2e/lending.spec.ts` checks steps 1 and 2 from a home-page card.
+
+## `useSignedInQuery` (`features/lending/hooks/useSignedInQuery.ts`)
+
+```ts
+const tools = useSignedInQuery(api.tools.list, { categories: ['garden'] })
+```
+
+`useQuery` that passes `'skip'` while `useConvexAuth().isLoading`, so it returns `undefined` (loading) until Convex auth has settled. Convex renders children before Clerk's token reaches it; a plain `useQuery` on `tools.list` / `tools.get` would first run signed out and flash an empty list or "Tool not found". Used by `ToolBoard`, `ToolDetailView`, `MyListings`, `MyRequests`, `IncomingRequests`, `MyBookmarks`. `PublicToolFeed` uses plain `useQuery` because `listPublic` answers the same either way.
+
+## Photos
+
+- Uploaded from `NewListingForm` with `useUpload` (`lib/useUpload.ts`) as soon as a file is chosen; `photoProblem` (`features/lending/photo.ts`) first rejects non-`image/*` files and files over `MAX_PHOTO_BYTES` (5 MB).
+- The resulting `storageId` is sent as `imageId` to `tools.create` only if the upload succeeded and the photo was not removed. Submit is disabled while uploading.
+- Queries resolve `imageUrl` with `ctx.storage.getUrl` (`toolImageUrl`); `null` when there is no photo.
+- `ToolImage` (`features/lending/components/ToolImage.tsx`) renders the photo with `next/image` `fill unoptimized` in a 4:3 frame (the className can change the ratio; `ToolCard` makes it square), or the category's Hugeicons icon (`CATEGORY_ICONS`, typed `IconData`) when `src` is null.
+
+`unoptimized` makes the browser load the Convex URL directly (`http://127.0.0.1:3210` locally, `https://<name>.convex.cloud` in production). The Next.js image optimizer never fetches user-uploaded files, so `next.config.ts` needs no Convex `remotePatterns` entry and no `dangerouslyAllowLocalIP` for the local deployment.
+
+## Errors
+
+Codes thrown by lending functions as `ConvexError({ code, message })`:
+
+| Code | Thrown by |
+|---|---|
+| `unauthorized` | `tools.create`, `loans.request`/`approve`/`decline`/`markReturned` when signed out (via `upsertCurrentUser`) |
+| `invalid_argument` | `tools.create` (lengths, missing image), `loans.request` (dates) |
+| `not_found` | `loans.request` (tool), owner actions (request) |
+| `forbidden` | `loans.request` on own tool; owner actions by a non-owner |
+| `conflict` | duplicate pending request; owner action on the wrong status; approving a tool already on loan |
+
+Queries do not throw for signed-out callers; they return `[]` or `null`.
+
+UI handling:
+
+- Mutations: `catch (err) { toast.error(errorMessage(err, fallback)) }` (sonner). `errorMessage` (`features/lending/errors.ts`) returns the `ConvexError`'s `data.message` with the first letter capitalized, or the fallback (default `'Something went wrong. Please try again.'`) for any other error, so internal details never reach the screen. Used in `BorrowForm`, `NewListingForm`, `IncomingRequests`.
+- Client-side validation messages render inline (`<p role="alert">` in `BorrowForm` and for photo errors; `<FormMessage>` in `NewListingForm`).
+- Query errors on the tool page: the route's `error.tsx` (see Invalid tool ids).
+
+## Shared helpers (`features/lending/`)
+
+| File | Exports |
+|---|---|
+| `labels.ts` | `CATEGORIES`, `CONDITIONS` (ordered tuples), `CATEGORY_LABELS`, `CATEGORY_ICONS`, `CONDITION_LABELS`, `LOAN_STATUS_LABELS`, `AVAILABILITY_LABELS`, `isToolCategory`, type `Availability` |
+| `dates.ts` | `toIsoDate`, `todayIso` (browser-local), `addDays`, `loanDays`, `validateLoanRange`, `formatDateRange` (UTC formatting), re-exported `MAX_LOAN_DAYS` |
+| `ids.ts` | `isConvexIdShape` |
+| `errors.ts` | `errorMessage` |
+| `photo.ts` | `MAX_PHOTO_BYTES`, `photoProblem` |
+
+## Seeding (dev only)
+
+Run in this order, against a dev deployment:
+
+```bash
+npx convex run seed:seed         # users, tools (no photos), loans
+npx convex run seed:seedPhotos   # downloads a photo for each seeded tool
+```
+
+`seed` (`convex/seed.ts`) is an `internalMutation`, so clients can't call it; the CLI and dashboard can. It inserts three users (`clerkUserId` `seed_amara`, `seed_ben`, `seed_chen`; no one can sign in as them), twelve tools without photos, one approved loan (Cordless drill, Amara → Ben) and one pending request (Four-person tent, Ben ← Chen). It is idempotent: if the `seed_amara` user exists it returns `{ skipped: true }` and writes nothing.
+
+### Photos (`seed:seedPhotos`)
+
+`seedPhotos` is an `internalAction`. It downloads one openly licensed photo per seeded tool from Wikimedia Commons (`SEED_IMAGES` in `convex/seedImages.ts`, 1280px-wide JPEG renditions, about 4.7 MB in total) and stores it in Convex file storage as the tool's `imageId`.
+
+- `seed:toolsNeedingPhotos` (`internalQuery`) finds the tools: it resolves the three seed users through `by_clerk_user_id`, reads their tools through `by_owner`, and keeps those without `imageId` whose name is in `SEED_IMAGES`. Real users' tools are never touched, even with the same name.
+- Each download is sequential, sends `User-Agent: LendLoopSeed/1.0 (dev seed images)` (Wikimedia refuses requests without one), and must return `res.ok` with an `image/*` content type.
+- `seed:setToolImage` (`internalMutation`) attaches the file only if the tool still has no photo and belongs to a seed user; otherwise it deletes the stored file and returns `false`.
+- Returns `{ attached, skipped, failed }`: `skipped` counts files `setToolImage` refused (the tool got a photo or was deleted mid-run); `failed` lists the names of tools whose download or storage failed (the reason is logged with `console.warn`). One failure doesn't stop the others.
+- Idempotent: tools that already have a photo are not fetched, so a second run returns `{ attached: 0, skipped: 0, failed: [] }` and a run after a partial failure retries only the failed tools.
+
+Run both only against a dev deployment. Never run them with `--prod` or against a production deployment; nothing in the functions checks the environment. The photos are for the dev seed only.
+
+### Photo credits
+
+CC BY and CC BY-SA require crediting the author and the license. Keep this table in sync with `SEED_IMAGES` (`convex/seedImages.test.ts` checks every seeded tool has exactly one entry).
+
+| Tool | Author | License | Source |
+|---|---|---|---|
+| Cordless drill | TaurusEmerald | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Black_%26_Decker_Cordless_20V_Drill.jpg) |
+| Wheelbarrow | Acabashi | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Feeringbury_Manor_garden_wheelbarrow,_Feering_Essex_England.jpg) |
+| Camping stove | Oaktree b | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Butane_camp_stove.JPG) |
+| Socket wrench set | Abduldedysubhansyah | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:TOOLKIT.jpg) |
+| Pressure washer | Mark Hunter | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Sealey_PC2952_Pressure_Washer_(4295125564).jpg) |
+| Folding ladder | Ser Amantio di Nicolao | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Just_a_stepladder_standing_at_a_street_corner.jpg) |
+| Circular saw | George Gillams from Southampton, UK | [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:JCB_Circular_Saw_(28835151736).jpg) |
+| Claw hammer and nail set | Grieslightnin | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Hammer-1629587.jpg) |
+| Four-person tent | Paste | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Dome_tent.JPG) |
+| Carpet cleaner | Ktr101 | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Floor_cleaner_inside_Sullivan_Hall.jpg) |
+| Hedge trimmer | KVDP | Public domain | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Hedge_trimmers.JPG) |
+| Stand mixer | Your Best Digs | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:White_KitchenAid_mixer_(KSM150PSWH).jpg) |
+
+## Tests
+
+- `convex/tools.test.ts`, `convex/loans.test.ts`, `convex/seed.test.ts` — `convex-test` (`seed.test.ts` stubs `fetch` with `vi.stubGlobal` for `seedPhotos`)
+- `convex/seedImages.test.ts` — every seeded tool has exactly one `SEED_IMAGES` entry
+- `features/lending/*.test.ts` — utilities; `features/lending/hooks/useSignedInQuery.test.ts`
+- `features/lending/components/__tests__/` — component tests with `convex/react` mocked; shared data in `fixtures.ts`
+- `app/(dashboard)/__tests__/tool-error.test.tsx` — the tool page error boundary
+- `e2e/lending.spec.ts` — sign-in redirects with `redirect_url` and the public home page

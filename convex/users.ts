@@ -55,6 +55,11 @@ export const deleteMe = mutation({
       .withIndex('by_user', (q) => q.eq('userId', user._id))
       .collect()
     await Promise.all(tokens.map((t) => ctx.db.delete(t._id)))
+    const bookmarks = await ctx.db
+      .query('bookmarks')
+      .withIndex('by_user', (q) => q.eq('userId', user._id))
+      .collect()
+    await Promise.all(bookmarks.map((b) => ctx.db.delete(b._id)))
     await ctx.db.delete(user._id)
   },
 })

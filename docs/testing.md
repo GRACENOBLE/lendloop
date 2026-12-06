@@ -1,58 +1,64 @@
 ---
 topic: testing
-last_verified: 2026-06-15
+last_verified: 2026-12-05
 sources:
+  - package.json
   - vitest.config.ts
   - vitest.setup.ts
+  - playwright.config.ts
   - __tests__/page.test.tsx
+  - convex/test.setup.ts
+  - convex/users.test.ts
+  - app/(dashboard)/__tests__/dashboard.test.tsx
+  - components/layout/__tests__/NavAuth.test.tsx
+  - lib/useUpload.test.ts
+  - e2e/auth.spec.ts
+  - e2e/lending.spec.ts
+  - e2e/viewport-scale.spec.ts
 ---
 
 # Testing
 
 ## Framework
 
-Vitest v4 + @testing-library/react v16 + jsdom v29.
+Vitest + @testing-library/react + jsdom for unit, component and hook tests; `convex-test` for Convex functions; Playwright for E2E.
 
 | Package | Version | Role |
 |---|---|---|
-| `vitest` | ^4.1.8 | Test runner and assertion library |
-| `@testing-library/react` | ^16.3.2 | Component rendering utilities |
-| `@testing-library/jest-dom` | ^6.9.1 | DOM matchers (`toBeInTheDocument`, etc.) |
+| `vitest` | ^4.1.12 | Test runner and assertion library |
+| `@testing-library/react` | ^16.3.3 | Component and hook rendering (`render`, `renderHook`) |
+| `@testing-library/jest-dom` | ^6.10.0 | DOM matchers (`toBeInTheDocument`, etc.) |
+| `@testing-library/user-event` | ^14.6.8 | Simulated user interaction |
 | `jsdom` | ^29.1.1 | Browser environment for Node |
-| `@vitejs/plugin-react` | ^6.0.2 | JSX transform for Vitest |
+| `@vitejs/plugin-react` | ^6.1.2 | JSX transform for Vitest |
+| `convex-test` | ^0.0.76 | In-memory Convex backend for function tests |
+| `@edge-runtime/vm` | ^5.0.0 | `edge-runtime` Vitest environment used by Convex tests |
+| `@playwright/test` | ^1.64.1 | E2E browser tests |
 
 ## Commands
 
 ```bash
-pnpm test          # run all tests once (CI)
-pnpm test:watch    # watch mode (TDD inner loop)
-pnpm test:ui       # browser UI
+pnpm test          # vitest run — all Vitest tests once (CI)
+pnpm test:watch    # vitest — watch mode (TDD inner loop)
+pnpm test:ui       # vitest --ui — browser UI
+pnpm test:e2e      # playwright test — E2E tests in e2e/
 ```
-
-These map to the `scripts` in `package.json`:
-- `test` → `vitest run`
-- `test:watch` → `vitest`
-- `test:ui` → `vitest --ui`
 
 ## Directory structure
 
 ```
-__tests__/          # route-level and page-level tests
-  page.test.tsx
-__mocks__/next/     # Next.js built-in mocks (image.tsx, link.tsx) — aliased in vitest.config.ts
-vitest.config.ts    # test config: jsdom env, @vitejs/plugin-react, next/* aliases
-vitest.setup.ts     # imports @testing-library/jest-dom matchers
+__tests__/                         # root-level page tests (page.test.tsx, button.test.tsx, sentry.test.ts)
+__mocks__/next/                    # image.tsx, link.tsx — aliased in vitest.config.ts
+app/(dashboard)/__tests__/         # tests for a route group's pieces
+components/layout/__tests__/       # tests in a __tests__/ subfolder next to the components
+lib/useUpload.test.ts              # co-located hook/utility tests
+convex/<module>.test.ts            # convex-test tests next to each module
+convex/test.setup.ts               # `modules` glob for convex-test
+e2e/                               # Playwright specs (auth, lending, viewport-scale)
+vitest.config.ts, vitest.setup.ts, playwright.config.ts
 ```
 
-Component and utility tests co-locate with their source file:
-```
-components/
-  MyButton.tsx
-  MyButton.test.tsx   # co-located component test
-lib/
-  format.ts
-  format.test.ts      # co-located utility test
-```
+Tests either sit next to the source file (`foo.test.ts`) or in a `__tests__/` subfolder beside it. Both are used.
 
 ## Configuration
 
@@ -64,6 +70,9 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./vitest.setup.ts'],
     globals: true,
+    exclude: ['**/node_modules/**', '**/e2e/**'],
+    // convex-test must be bundled by Vitest so it can load the Convex runtime.
+    server: { deps: { inline: ['convex-test'] } },
   },
   resolve: {
     alias: {
@@ -75,67 +84,127 @@ export default defineConfig({
 })
 ```
 
-`vitest.setup.ts`:
-```ts
-import '@testing-library/jest-dom'
-```
+`vitest.setup.ts` imports `@testing-library/jest-dom` and stubs `ResizeObserver`, which jsdom lacks and Radix's popper (tooltips, popovers, selects) calls when its content opens. Components with a tooltip render inside `TooltipProvider` in tests (`render(ui, { wrapper: TooltipProvider })`), as they do in the app.
 
-## Next.js mock aliases
+`next/image` and `next/link` resolve to `__mocks__/next/`, which render plain `<img>` and `<a>` elements.
 
-`vitest.config.ts` maps `next/image` and `next/link` to files under `__mocks__/next/`. These mocks render real `<img>` and `<a>` elements so jsdom can match against them. Create these files when a component imports either module.
+`playwright.config.ts`: `testDir: './e2e'`, Chromium only, `baseURL: 'http://localhost:3000'`, and a `webServer` that runs `pnpm dev` (reused locally, fresh in CI).
 
 ## What to test and where
 
 | Subject | Location | Pattern |
 |---|---|---|
-| `lib/` functions | Co-located `lib/foo.test.ts` | Pure unit — no DOM, no `render` |
-| Client Components (`"use client"`) | Co-located `ComponentName.test.tsx` | `render` + `screen` queries |
-| Route-level pages | `__tests__/<route>.test.tsx` | Renders the component in jsdom |
-| Server Components | Extract logic to `lib/`; test that | Full rendering via Playwright (not yet set up) |
+| Convex functions | `convex/<module>.test.ts` | `convex-test` against an in-memory backend |
+| `lib/` functions and hooks | `lib/foo.test.ts` | Pure unit, or `renderHook` for hooks |
+| Client Components (`"use client"`) | Co-located or `__tests__/` | `render` + `screen`; mock `convex/react` and `@clerk/nextjs` |
+| Route-level pages | `__tests__/<route>.test.tsx` | Render synchronous pages in jsdom |
+| Async Server Components | Extract logic and test that; render the pieces | Full page rendering via Playwright (`e2e/`) |
 
 ## Patterns
 
-### Page / route test
+### Convex function test
 
-```tsx
-import { render, screen } from '@testing-library/react'
-import { describe, it, expect } from 'vitest'
-import Home from '../app/page'
-
-describe('Home page', () => {
-  it('renders the getting-started heading', () => {
-    render(<Home />)
-    expect(screen.getByText(/get started/i)).toBeInTheDocument()
-  })
-
-  it('renders the Deploy Now link', () => {
-    render(<Home />)
-    expect(screen.getByText('Deploy Now')).toBeInTheDocument()
-  })
-})
-```
-
-### Client Component test
-
-```tsx
-import { render, screen } from '@testing-library/react'
-import MyButton from '@/components/MyButton'
-
-it('renders label', () => {
-  render(<MyButton label="Save" />)
-  expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument()
-})
-```
-
-### Utility function test
+See [convex.md](convex.md#testing) for details.
 
 ```ts
-import { formatDate } from '@/lib/format'
+// @vitest-environment edge-runtime
+import { convexTest } from 'convex-test'
+import { expect, it } from 'vitest'
+import { api } from './_generated/api'
+import schema from './schema'
+import { modules } from './test.setup'
 
-it('formats ISO date', () => {
-  expect(formatDate('2026-01-15')).toBe('Jan 15, 2026')
+const alice = {
+  subject: 'user_alice', // Clerk user id
+  issuer: 'https://test.clerk.accounts.dev',
+  email: 'alice@example.com',
+  name: 'Alice',
+  pictureUrl: 'https://example.com/alice.png',
+}
+
+it('store creates the user', async () => {
+  const t = convexTest(schema, modules)
+  await t.withIdentity(alice).mutation(api.users.store, {})
+  const users = await t.run((ctx) => ctx.db.query('users').collect())
+  expect(users).toHaveLength(1)
+})
+
+it('rejects signed-out callers', async () => {
+  const t = convexTest(schema, modules)
+  await expect(t.mutation(api.users.store, {})).rejects.toThrow()
 })
 ```
+
+- The `// @vitest-environment edge-runtime` comment must be the first line.
+- `modules` (from `convex/test.setup.ts`) globs every `.ts`/`.js` file in `convex/` except `*.d.ts`, `*.test.ts` and `test.setup.ts`.
+- `t.withIdentity({...})` simulates a verified Clerk token; a second user is `t.withIdentity({ ...alice, subject: 'user_bob' })`.
+- `t.run(ctx => ...)` seeds or reads the database directly.
+- Don't mock `ctx.db`.
+
+### Mocking `convex/react` in Client Component and hook tests
+
+```tsx
+import { beforeEach, it, expect, vi } from 'vitest'
+import { render, screen } from '@testing-library/react'
+
+const useQuery = vi.hoisted(() => vi.fn())
+vi.mock('convex/react', () => ({ useQuery }))
+
+import { LiveProfileCard } from '../dashboard/LiveProfileCard'
+
+beforeEach(() => useQuery.mockReset())
+
+it('shows the Convex profile once loaded', () => {
+  useQuery.mockReturnValue({ uid: 'u', email: null, displayName: 'Bob', photoUrl: null })
+  render(<LiveProfileCard fallback={{ uid: 'u', email: null, displayName: 'Fallback' }} />)
+  expect(screen.getByText('Bob')).toBeInTheDocument()
+})
+```
+
+`useQuery` returning `undefined` simulates loading; `null` simulates a query that returned null. For mutations, return a mock function from `useMutation` (`lib/useUpload.test.ts`):
+
+```ts
+const mocks = vi.hoisted(() => ({ generateUploadUrl: vi.fn() }))
+vi.mock('convex/react', () => ({ useMutation: () => mocks.generateUploadUrl }))
+```
+
+### Mocking Clerk components
+
+`__tests__/page.test.tsx` renders the home page, whose header uses Clerk's `<Show>` and `<UserButton>`:
+
+```tsx
+import { render } from '@testing-library/react'
+import { describe, it, expect, vi } from 'vitest'
+import Home from '../app/page'
+
+vi.mock('@clerk/nextjs', () => ({
+  Show: ({ when, children }: { when: string; children: React.ReactNode }) =>
+    when === 'signed-out' ? <>{children}</> : null,
+  UserButton: () => null,
+}))
+
+describe('Home page', () => {
+  it('renders without crashing', () => {
+    const { container } = render(<Home />)
+    expect(container.firstChild).toBeInTheDocument()
+  })
+})
+```
+
+To switch between signed-in and signed-out per test, keep the state in `vi.hoisted` and reset it in `beforeEach` (`components/layout/__tests__/NavAuth.test.tsx`).
+
+### E2E test
+
+```ts
+import { test, expect } from '@playwright/test'
+
+test('redirects /dashboard to /login when signed out', async ({ page }) => {
+  await page.goto('/dashboard')
+  await expect(page).toHaveURL(/\/login/)
+})
+```
+
+Full sign-in flows need `@clerk/testing` and a Clerk test user (not set up).
 
 ## TDD mandate
 

@@ -1,8 +1,18 @@
 ---
 topic: url-state
-last_verified: 2026-06-27
+last_verified: 2026-12-06
 sources:
   - app/providers.tsx
+  - features/lending/components/ToolBoard.tsx
+  - features/lending/components/PublicToolFeed.tsx
+  - features/lending/components/ToolSearch.tsx
+  - features/lending/components/HeaderToolSearch.tsx
+  - features/lending/components/ToolSearchCombobox.tsx
+  - features/lending/components/CategoryFilter.tsx
+  - features/lending/hooks/useToolFilters.ts
+  - features/lending/hooks/useBookmarkAfterSignIn.ts
+  - app/page.tsx
+  - app/(dashboard)/tools/page.tsx
 ---
 
 # URL Search-Param State (nuqs)
@@ -33,6 +43,46 @@ export function PageSizeSelector() {
 ```
 
 The URL becomes `?pageSize=50`; removing the param resets to the default.
+
+## In this project: tool categories and search
+
+`features/lending/hooks/useToolFilters.ts` keeps the tool list's categories in `?category=` and its search in `?q=`, on `/` and on `/tools`:
+
+```tsx
+import { parseAsArrayOf, parseAsString, parseAsStringLiteral, useQueryStates } from 'nuqs'
+import { CATEGORIES } from '../labels'
+
+const [{ category, q }, setFilters] = useQueryStates({
+  // Comma-separated (?category=garden,kitchen); unknown values are dropped.
+  category: parseAsArrayOf(parseAsStringLiteral(CATEGORIES)).withDefault([]),
+  q: parseAsString.withDefault(''),
+})
+```
+
+It returns:
+
+- `categories`: in the category list's order, so the URL is the same whatever order they were ticked.
+- `category`: the one picked, or `null` when none or several are picked.
+- `filterCount`: `categories.length`, which the filter button's badge shows.
+- `search`, `args`, `setCategory`, `toggleCategory`, `clearCategories` and `setSearch`.
+
+`search` is `q` trimmed, and `setSearch('  ')` removes `?q=`. `setCategory(c)` picks just `c` (for the home page's single-choice list); `setCategory(null)`, `clearCategories()` and toggling the last one off all remove `?category=`. `args` holds only the filters that are set, ready for `tools.listPublic` / `tools.list`:
+
+```tsx
+const { categories, args, toggleCategory } = useToolFilters()
+const tools = useSignedInQuery(api.tools.list, args)   // ToolBoard: { categories?: [...], search? }
+const tools = useQuery(api.tools.listPublic, args)     // PublicToolFeed
+```
+
+- `parseAsStringLiteral(CATEGORIES)` inside `parseAsArrayOf` narrows each value to `ToolCategory`, so the list can be passed straight to the Convex queries' `categories` arg. An old single-value link (`?category=garden`) reads as one category.
+- `ToolSearch` (the hero's search box) and `ToolSearchCombobox` (the signed-in top bar's, in `HeaderToolSearch`) hold the typed text in local state and write `?q=` only on submit; the combobox's suggestions never touch the URL. When `?q=` changes elsewhere ("Clear search"), they adopt the new value.
+- Every component reading these hooks needs a `<Suspense>` boundary: `app/page.tsx` wraps `PublicToolFeed`, `hero.tsx` wraps `ToolSearch`, `app/(dashboard)/layout.tsx` wraps `HeaderToolSearch`, and `app/(dashboard)/tools/page.tsx` wraps `ToolBoard`. `HeaderToolSearch` writes `?q=` and `?category=` only on `/tools`; elsewhere it navigates to `/tools?q=` or `/tools?category=`.
+- The filters survive sign-in: `/tools?category=garden` redirects to `/login?redirect_url=/tools?category=garden` and back (see [auth.md](auth.md#redirect-back-after-sign-in)).
+- Tests render with `withNuqsTestingAdapter({ searchParams, onUrlUpdate })` from `nuqs/adapters/testing` and assert `onUrlUpdate`'s `queryString`.
+
+## In this project: bookmark after sign-in
+
+`?bookmark=1` on `/tools/<id>` asks the page to bookmark the tool once the visitor is signed in (see [lending.md](lending.md#bookmarks)). `useBookmarkAfterSignIn` reads it with `useQueryState('bookmark', parseAsStringLiteral(['1']))`. `parseAsBoolean` would not do here: it only accepts `true`. After bookmarking it clears the parameter with `{ history: 'replace' }`. `ToolDetailView` renders inside the dashboard layout, which is already client-rendered under `NuqsAdapter`.
 
 ## Multiple params at once
 

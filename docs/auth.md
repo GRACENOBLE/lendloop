@@ -1,6 +1,6 @@
 ---
 topic: auth
-last_verified: 2026-12-05
+last_verified: 2026-12-06
 sources:
   - proxy.ts
   - app/layout.tsx
@@ -10,7 +10,8 @@ sources:
   - app/(dashboard)/dashboard/profileFromClerkUser.ts
   - app/(dashboard)/settings/page.tsx
   - components/layout/NavAuth.tsx
-  - components/layout/AppSidebar.tsx
+  - components/layout/SidebarUser.tsx
+  - e2e/lending.spec.ts
   - lib/convex/ConvexClientProvider.tsx
   - convex/auth.config.ts
   - server/trpc.ts
@@ -23,7 +24,7 @@ Clerk owns sign-up, sign-in, sessions and the user profile UI. The app reads the
 
 | Where | How it knows who the user is |
 |---|---|
-| `proxy.ts` | `clerkMiddleware` — redirects signed-out visitors away from protected routes |
+| `proxy.ts` | `clerkMiddleware` — redirects signed-out visitors away from protected routes, and signed-in visitors from `/` to `/tools` |
 | Server Components, route handlers | `await auth()` (user id) or `await currentUser()` (full profile) from `@clerk/nextjs/server` |
 | Client Components | `useAuth()`, `useUser()`, `<Show>`, `<UserButton />` from `@clerk/nextjs` |
 | Convex functions | `ctx.auth.getUserIdentity()` — the Clerk token, verified by Convex (see [convex.md](convex.md#auth)) |
@@ -68,17 +69,47 @@ npx convex env set CLERK_JWT_ISSUER_DOMAIN https://<your-app>.clerk.accounts.dev
 ## Route protection (`proxy.ts`)
 
 ```ts
-const isProtectedRoute = createRouteMatcher(['/dashboard(.*)', '/settings(.*)'])
+const isProtectedRoute = createRouteMatcher([
+  '/dashboard(.*)',
+  '/settings(.*)',
+  '/tools(.*)',
+  '/listings(.*)',
+  '/requests(.*)',
+  '/incoming(.*)',
+  '/bookmarks(.*)',
+])
+
+const isHome = createRouteMatcher(['/'])
 
 export default clerkMiddleware(
   async (auth, req) => {
+    if (isHome(req)) {
+      const { userId } = await auth()
+      if (userId) {
+        const board = new URL('/tools', req.url)
+        board.search = req.nextUrl.search
+        return NextResponse.redirect(board)
+      }
+    }
     if (isProtectedRoute(req)) await auth.protect()
   },
   { signInUrl: '/login', signUpUrl: '/register' },
 )
 ```
 
-`auth.protect()` redirects signed-out visitors to `/login`, which returns them to the page they asked for after sign-in. Add new protected sections to `createRouteMatcher`. Pages still check for a user themselves (`if (!user) redirect('/login')`) so they stay safe if the matcher changes.
+Signed-in visitors don't see the home page: a request for `/` redirects (307) to `/tools`, keeping the query, since the board reads the same `?q=` and `?category=`. The signed-in sidebar's logo links straight to `/tools` to skip the hop, and signing out (`redirectUrl: '/'`) lands on the home page as before. `__tests__/proxy.test.ts` runs the handler with Clerk's wrapper stubbed out.
+
+Add new protected sections to `createRouteMatcher`. Pages still check for a user themselves (`if (!user) redirect('/login')`) so they stay safe if the matcher changes.
+
+### Redirect back after sign-in
+
+1. `auth.protect()` redirects a signed-out request to `signInUrl` with the requested URL attached: `/login?redirect_url=<path and query>`.
+2. Clerk's `<SignIn>` (and `<SignUp>`, if the user switches to `/register`) prefers `redirect_url`, so the user lands back on the exact page, e.g. `/tools/<id>` or `/tools?category=garden`.
+3. `fallbackRedirectUrl="/tools"` applies only when there is no `redirect_url`, such as the header's plain `/login` link.
+
+The bookmark button builds the same kind of link itself: a signed-out click goes to `/login?redirect_url=<origin>/tools/<id>?bookmark=1`, and the tool's page bookmarks it after sign-in (see [lending.md](lending.md#bookmarks)).
+
+`e2e/lending.spec.ts` asserts the `redirect_url` for `/tools/<id>`, `/tools?category=garden`, `/listings`, `/listings/new`, `/requests`, `/incoming` and `/bookmarks`, and for a bookmark clicked on the home page.
 
 ## Sign-in and sign-up pages
 
@@ -86,15 +117,15 @@ Clerk's prebuilt components on optional catch-all routes, so Clerk can use sub-p
 
 | Route | File | Component |
 |---|---|---|
-| `/login` | `app/(auth)/login/[[...login]]/page.tsx` | `<SignIn path="/login" signUpUrl="/register" fallbackRedirectUrl="/dashboard" />` |
-| `/register` | `app/(auth)/register/[[...register]]/page.tsx` | `<SignUp path="/register" signInUrl="/login" fallbackRedirectUrl="/dashboard" />` |
+| `/login` | `app/(auth)/login/[[...login]]/page.tsx` | `<SignIn path="/login" signUpUrl="/register" fallbackRedirectUrl="/tools" />` |
+| `/register` | `app/(auth)/register/[[...register]]/page.tsx` | `<SignUp path="/register" signInUrl="/login" fallbackRedirectUrl="/tools" />` |
 
 Which methods appear (email, Google, …) is configured in the Clerk Dashboard, not in code.
 
 ## Signed-in UI
 
-- `components/layout/NavAuth.tsx` (header): `<Show when="signed-out">` shows a Sign in link; `<Show when="signed-in">` shows `<UserButton />`. It renders on the server, so it is wrapped in `<Suspense>`.
-- `components/layout/AppSidebar.tsx`: `<UserButton showName />` in the sidebar footer. Sign-out and profile management live in its menu.
+- `components/layout/NavAuth.tsx` (home header, right side): `<Show when="signed-out">` shows a Sign in link to `/login`, then "Lend a tool" (`/listings/new`, which asks for sign-in first); `<Show when="signed-in">` shows "Go to the board" (`/tools`), then `<UserButton />`. It renders on the server, so it is wrapped in `<Suspense>`.
+- `components/layout/SidebarUser.tsx` (the sidebar footer, in `AppSidebar.tsx`): the signed-in user as a row styled like the nav items, a `SidebarMenuButton` with a 32px avatar filling its height (no padding around it) (`useUser()`'s `imageUrl`, initials as the fallback) and the name (the email when there is none). It opens a dropdown with the name and email, **Manage account** (`useClerk().openUserProfile()`: Clerk's profile modal) and **Sign out** (`useClerk().signOut({ redirectUrl: '/' })`). On the icon rail only the avatar shows. It renders nothing until Clerk has a signed-in user.
 
 ## Reading the user on the server
 
@@ -123,7 +154,7 @@ export async function createTRPCContext({ req }: { req: NextRequest }) {
 
 ## Testing
 
-- Components: mock `@clerk/nextjs` (`Show`, `UserButton`, `useAuth`) — see `components/layout/__tests__/NavAuth.test.tsx`.
+- Components: mock `@clerk/nextjs` (`Show`, `UserButton`, `useAuth`, `useUser`, `useClerk`) — see `components/layout/__tests__/NavAuth.test.tsx` and `SidebarUser.test.tsx`.
 - tRPC: mock `@clerk/nextjs/server`'s `auth` to resolve `{ userId }` — see `server/routers/__tests__/auth.test.ts`.
 - Convex functions: `t.withIdentity({ subject: 'user_123', ... })` simulates a verified Clerk token.
-- E2E (`e2e/auth.spec.ts`) checks the redirects and that the Clerk pages render. Full sign-in flows need `@clerk/testing` and a Clerk test user.
+- E2E (`e2e/auth.spec.ts`, `e2e/lending.spec.ts`) checks the redirects (including `redirect_url`) and that the Clerk pages render. Full sign-in flows need `@clerk/testing` and a Clerk test user.

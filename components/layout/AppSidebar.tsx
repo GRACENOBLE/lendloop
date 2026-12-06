@@ -1,5 +1,10 @@
-import { LayoutDashboard, Settings } from 'lucide-react'
-import { Logo } from '@/components/common/Logo'
+'use client'
+
+import { Bookmark01Icon, DashboardSquare02Icon, GridViewIcon, InboxIcon, PackageIcon, SentIcon, Settings01Icon } from '@hugeicons/core-free-icons'
+import Link from 'next/link'
+import { usePathname } from 'next/navigation'
+import { Icon, type IconData } from '@/components/common/Icon'
+import { LogoMark } from '@/components/common/Logo'
 import {
   Sidebar,
   SidebarContent,
@@ -11,42 +16,109 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarSeparator,
 } from '@/components/ui/sidebar'
-import { UserButton } from '@clerk/nextjs'
-import Link from 'next/link'
+import { SidebarUser } from './SidebarUser'
 
-const navItems = [
-  { title: 'Dashboard', url: '/dashboard', icon: LayoutDashboard },
-  { title: 'Settings', url: '/settings', icon: Settings },
+type NavGroup = 'lending' | 'account'
+
+/** The sidebar's group headings, also the first crumb in the top bar's breadcrumb. */
+export const groupLabels: Record<NavGroup, string> = { lending: 'Lending', account: 'Account' }
+
+export const navItems: { title: string; url: string; icon: IconData; group: NavGroup }[] = [
+  { title: 'Board', url: '/tools', icon: GridViewIcon, group: 'lending' },
+  { title: 'My listings', url: '/listings', icon: PackageIcon, group: 'lending' },
+  { title: 'My requests', url: '/requests', icon: SentIcon, group: 'lending' },
+  { title: 'Bookmarks', url: '/bookmarks', icon: Bookmark01Icon, group: 'lending' },
+  { title: 'Incoming requests', url: '/incoming', icon: InboxIcon, group: 'lending' },
+  { title: 'Dashboard', url: '/dashboard', icon: DashboardSquare02Icon, group: 'account' },
+  { title: 'Settings', url: '/settings', icon: Settings01Icon, group: 'account' },
 ]
 
+/** True on the item's page and the pages under it (/tools/<id> keeps Board lit). */
+export function isActivePath(pathname: string, url: string) {
+  return pathname === url || pathname.startsWith(`${url}/`)
+}
+
+function NavMenu({ group }: { group: NavGroup }) {
+  const pathname = usePathname()
+  return (
+    // shadcn stacks the buttons flush, so a hovered row's chip runs into the selected
+    // one's. Space them, a little more for the icon squares on the rail.
+    <SidebarMenu className="gap-1 group-data-[collapsible=icon]:gap-2">
+      {navItems
+        .filter((item) => item.group === group)
+        .map((item) => (
+          <SidebarMenuItem key={item.url}>
+            {/* On the grey frame the default accent is barely visible, so the current
+                page is a white chip. On the rail the tooltip names the icon. */}
+            <SidebarMenuButton
+              asChild
+              isActive={isActivePath(pathname, item.url)}
+              tooltip={item.title}
+              className="hover:bg-background/60 data-active:bg-background data-active:text-foreground"
+            >
+              <Link href={item.url}>
+                <Icon icon={item.icon} />
+                <span>{item.title}</span>
+              </Link>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        ))}
+    </SidebarMenu>
+  )
+}
+
+/** Only on the icon rail, where the group labels hide: a rule where the next group starts. */
+function RailDivider() {
+  return (
+    <SidebarGroup aria-hidden="true" className="hidden py-0 group-data-[collapsible=icon]:flex">
+      <SidebarSeparator className="mx-0 data-horizontal:w-8" />
+    </SidebarGroup>
+  )
+}
+
+/**
+ * The signed-in sidebar, after Gigz's: inset on a grey frame (its panel is transparent;
+ * the page is the white card beside it, see app/(dashboard)/layout.tsx). The header's
+ * toggle (or ⌘/Ctrl+B) folds it to an icon rail rather than hiding it; on the rail only
+ * the logo mark shows and each item names itself in a tooltip. On phones it opens as a
+ * sheet.
+ */
 export function AppSidebar() {
   return (
-    <Sidebar>
-      <SidebarHeader className="px-4 py-3">
-        <Logo />
+    <Sidebar variant="inset" collapsible="icon" className="[&_[data-slot=sidebar-inner]]:bg-transparent">
+      <SidebarHeader className="min-h-14 flex-row items-center pt-0">
+        {/* The mark and wordmark lead to the board, the signed-in home (/ redirects there).
+            On the rail the wordmark hides and the mark centers over the icons in a
+            button-wide box. */}
+        <Link
+          href="/tools"
+          aria-label="LendLoop home"
+          className="flex items-center gap-2 rounded-md px-2 text-foreground outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring group-data-[collapsible=icon]:w-8 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
+        >
+          <LogoMark className="h-5 shrink-0 group-data-[collapsible=icon]:h-4" />
+          <span className="font-semibold tracking-tight group-data-[collapsible=icon]:hidden">LendLoop</span>
+        </Link>
       </SidebarHeader>
       <SidebarContent>
         <SidebarGroup>
-          <SidebarGroupLabel>Menu</SidebarGroupLabel>
+          <SidebarGroupLabel>{groupLabels.lending}</SidebarGroupLabel>
           <SidebarGroupContent>
-            <SidebarMenu>
-              {navItems.map((item) => (
-                <SidebarMenuItem key={item.title}>
-                  <SidebarMenuButton asChild>
-                    <Link href={item.url}>
-                      <item.icon />
-                      <span>{item.title}</span>
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
-            </SidebarMenu>
+            <NavMenu group="lending" />
+          </SidebarGroupContent>
+        </SidebarGroup>
+        <RailDivider />
+        <SidebarGroup>
+          <SidebarGroupLabel>{groupLabels.account}</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <NavMenu group="account" />
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
-      <SidebarFooter className="p-3">
-        <UserButton showName />
+      {/* The user, as a row like the nav items; on the rail only the avatar shows. */}
+      <SidebarFooter className="pb-0">
+        <SidebarUser />
       </SidebarFooter>
     </Sidebar>
   )

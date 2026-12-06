@@ -1,5 +1,31 @@
-const Hero = () => {
-  return <section></section>;
-};
+import { Suspense } from 'react'
+import Container from '@/components/common/container'
+import GlyphField from '@/components/common/GlyphField'
+import { ToolSearch } from '@/features/lending/components/ToolSearch'
 
-export default Hero;
+const Hero = () => {
+  return (
+    <section className="relative isolate overflow-hidden rounded-b-[2rem] bg-primary text-primary-foreground">
+      {/* A changing pattern of green glyphs behind the content, with a patch that follows
+          the mouse. It draws on the band's own color, the header's too, so the header and
+          the hero still read as one block. */}
+      <div data-slot="hero-background" aria-hidden="true" className="absolute inset-0">
+        <GlyphField color="#34d399" />
+      </div>
+      {/* The header above is the same color, so the dark block starts at the top of the
+          page. To center the content in that whole block, the bottom padding is the top
+          padding plus the header's height (h-14, 3.5rem). */}
+      <Container className="relative flex flex-col items-center pt-10 pb-24 text-center sm:px-8 sm:pt-16 sm:pb-30 lg:pt-20 lg:pb-34">
+        <h1 className="max-w-3xl text-3xl leading-tight font-semibold tracking-tight text-balance sm:text-5xl">
+          Borrow what you need. Lend what you don&apos;t.
+        </h1>
+        {/* ToolSearch reads ?q= from the URL, which needs a Suspense boundary. */}
+        <Suspense fallback={<div className="mt-10 h-[3.25rem] w-full max-w-2xl rounded-xl bg-background sm:mt-12" />}>
+          <ToolSearch className="mt-10 max-w-2xl ring-0 sm:mt-12" />
+        </Suspense>
+      </Container>
+    </section>
+  )
+}
+
+export default Hero

@@ -1,15 +1,36 @@
 ---
 topic: components
-last_verified: 2026-06-23
+last_verified: 2026-12-06
 sources:
   - components/ui/button.tsx
+  - components/ui/select.tsx
+  - components/ui/textarea.tsx
+  - components/common/GlyphField.tsx
+  - lib/glyphField.ts
+  - components/common/Icon.tsx
+  - components/common/Logo.tsx
+  - components.json
   - components/common/container.tsx
   - components/common/h1.tsx
   - components/common/h2.tsx
   - components/common/h3.tsx
   - components/common/loader.tsx
   - components/home/hero.tsx
-  - components/home/about.tsx
+  - components/home/quick-links.tsx
+  - components/home/how-it-works.tsx
+  - components/layout/header.tsx
+  - components/layout/footer.tsx
+  - components/layout/NavAuth.tsx
+  - components/layout/AppSidebar.tsx
+  - components/layout/SidebarUser.tsx
+  - components/layout/HeaderCrumbs.tsx
+  - features/lending/components/HeaderToolSearch.tsx
+  - hooks/use-mobile.ts
+  - components/layout/SmoothScroll.tsx
+  - components/data-table/index.ts
+  - features/lending/components/
+  - features/lending/hooks/useSignedInQuery.ts
+  - features/lending/labels.ts
   - lib/utils.ts
 ---
 
@@ -31,15 +52,91 @@ Do not add `"use client"` to layouts, pages, or wrapper components just because 
 ## Directory structure
 ```
 components/
-  ui/       — shadcn primitives (avatar, badge, button, card, dialog, dropdown-menu,
-               input, label, separator, skeleton, sonner)
-  common/   — cross-feature reusable UI (container, h1, h2, h3, loader)
-  home/     — feature-scoped components (hero, about)
-  layout/   — layout wrappers (navbar, footer, etc.)
+  ui/          — shadcn primitives: avatar, badge, button, card, dialog, dropdown-menu,
+                 form, input, label, select, separator, sheet, sidebar, skeleton, sonner,
+                 textarea, tooltip
+  common/      — cross-feature reusable UI: GlyphField, Icon, Logo, container, h1, h2, h3, loader
+  home/        — home page sections: hero (dark band: tagline and ToolSearch over GlyphField),
+                 quick-links (How it works button, Lend a tool, My requests),
+                 how-it-works (HowItWorks: dialog with the list, request, return steps,
+                 opened by the element passed as children)
+  layout/      — header.tsx    (Header: Logo + NavAuth in the page's Container;
+                                bg-primary like the hero, so they read as one block; used by app/page.tsx)
+                 footer.tsx    (Footer: currently an empty <div>)
+                 NavAuth.tsx   (Clerk <Show>: signed out, Sign in + "Lend a tool"; signed in, "Go to the
+                   board" + <UserButton>; inside <Suspense>)
+                 AppSidebar.tsx ("use client" sidebar for app/(dashboard)/layout.tsx, after Gigz's: variant="inset",
+                   collapsible="icon" (folds to an icon rail with tooltips, mark only), grouped navItems with the
+                   current page lit, SidebarUser in the footer)
+                 SidebarUser.tsx ("use client" footer row styled like the nav items: 32px avatar (the row's full height) + name in a
+                   SidebarMenuButton, opening a dropdown with name/email, Manage account (Clerk's profile
+                   modal) and Sign out; avatar only on the rail)
+                 HeaderCrumbs.tsx ("use client" shadcn Breadcrumb beside the top bar's toggle, on the pages in
+                   CRUMB_PAGES (/incoming), where the search and filter hide: sidebar group, then page)
+                 SmoothScroll.tsx (root Lenis instance, mounted in app/providers.tsx, and AppScroll, the
+                   signed-in card's own instance, used by app/(dashboard)/layout.tsx; see styling.md)
+                 __tests__/NavAuth.test.tsx, __tests__/AppSidebar.test.tsx, __tests__/SidebarUser.test.tsx,
+                 __tests__/HeaderCrumbs.test.tsx
+  data-table/  — DataTable (TanStack Table v8) + columns; see data-table.md
+features/
+  lending/     — the tool-lending board; see below and lending.md
 lib/
-  utils.ts  — cn() utility and other non-React helpers
-types/      — shared TypeScript type definitions
+  utils.ts     — cn() utility and other non-React helpers
+types/         — shared TypeScript type definitions
 ```
+
+New primitives (tabs, popover, calendar, …) are added with the shadcn CLI, not written by hand. `select.tsx` (Radix `Select` from `radix-ui`, `"use client"`; exports `Select`, `SelectTrigger`, `SelectValue`, `SelectContent`, `SelectItem`, `SelectGroup`, `SelectLabel`, `SelectSeparator`, `SelectScrollUpButton`, `SelectScrollDownButton`) and `textarea.tsx` (`Textarea`, a styled `<textarea>`) were added this way for `NewListingForm`.
+
+## `features/<feature>/` — feature folders
+
+Code used by one feature lives in its folder, not in `components/`:
+
+```
+features/lending/
+  components/          — feature UI (named exports)
+    PublicToolFeed.tsx   "use client"  public feed on `/`: CategoryNav with counts + photo grid
+    ToolBoard.tsx        "use client"  board on /tools: the grid (search and filter are in the top bar)
+    HeaderToolSearch.tsx "use client"  top bar: ToolSearchCombobox + CategoryFilter; filters /tools or navigates there
+    CategoryFilter.tsx   "use client"  filter button with a count badge; dropdown menu of category checkboxes
+    ToolSearch.tsx       "use client"  the home page's search box; writes ?q= on submit, or calls onSearch
+    ToolSearchCombobox.tsx "use client" top bar search: shadcn Combobox suggesting tools (tools.suggest) as you type
+    ToolDetailView.tsx   "use client"  tool page; renders BorrowForm or a note, and BookmarkButton
+    BookmarkButton.tsx   "use client"  bookmark toggle; signed out → sign in, then bookmark
+    BorrowForm.tsx       "use client"  date range → loans.request
+    NewListingForm.tsx   "use client"  react-hook-form + zod, photo upload → tools.create
+    MyListings.tsx, MyRequests.tsx, IncomingRequests.tsx, MyBookmarks.tsx   "use client"
+    ToolCard.tsx, ToolGrid.tsx (+ ToolGridSkeleton; `dense`), ToolImage.tsx, CategoryNav.tsx,
+    Badges.tsx (AvailabilityBadge, LoanStatusBadge), EmptyState.tsx, PageHeader.tsx
+    (PageContainer; signed-in pages show no visible title, just an sr-only h1), RequestList.tsx (+ RequestListSkeleton), ToolNotFound.tsx
+    __tests__/           component tests + fixtures.ts
+  hooks/
+    useSignedInQuery.ts  useQuery that waits for Convex auth to settle
+    useToolFilters.ts    ?category= (any number, comma-separated) and ?q= via nuqs, plus query args
+    useBookmarkAfterSignIn.ts   bookmarks the tool on ?bookmark=1 once signed in
+  labels.ts            enum orders, display labels, category icons
+  dates.ts, ids.ts, errors.ts, photo.ts, bookmarks.ts   pure helpers, each with a .test.ts
+```
+
+- Only components that use hooks or event handlers have `"use client"`. Presentational pieces (`ToolCard`, `ToolGrid`, `ToolImage`, `CategoryNav`, `Badges`, `EmptyState`, `PageContainer`, `RequestList`, `ToolNotFound`) have none and render inside whichever boundary uses them.
+- Route files in `app/(dashboard)/` stay Server Components and import from `@/features/lending/components/…`; inside the feature, imports are relative (`../labels`, `./ToolCard`).
+- UI types come from the Convex modules (`import type { ToolSummary } from '@/convex/tools'`), not from duplicated interfaces.
+- Shared primitives still come from `components/ui/` (`Button`, `Badge`, `Skeleton`, `Input`, `Select`, `Textarea`, `Form`).
+
+See [lending.md](lending.md) for what each view does.
+
+`Logo` (`components/common/Logo.tsx`) is a named export: a `next/link` to `/` showing the mark and the "LendLoop" wordmark, with optional `tone` and `className`. `LogoMark` is the mark alone: an inline SVG, `aria-hidden`, sized with a height class (2:1).
+
+- `tone="default"`: the navy mark (`#131927`) as exported, for light surfaces, and light in dark mode. `AppSidebar` uses `LogoMark` in that tone with its own wordmark, which hides on the icon rail.
+- `tone="inverted"`: a `primary-foreground` mark for the black header and hero. `Header` uses it.
+
+The mark is two fill paths (the arms) and a cut path drawn over them in the surface color (`stroke-background` or `stroke-primary`), which separates the fingers and wrists. To place it on another surface, add a tone whose cut color matches that surface.
+
+The app icons use the same mark, light on a `#171717` tile like the header, through Next.js's file conventions in `app/`:
+- `icon.svg`: the browser tab icon, on a rounded tile.
+- `favicon.ico`: 16, 32 and 48px, for browsers without SVG icons.
+- `apple-icon.png`: 180px on a full square, since iOS rounds the corners itself.
+
+They are static files. If the mark changes, regenerate the PNG and ICO from `icon.svg`, e.g. with `rsvg-convert` and ImageMagick.
 
 Route files (`page.tsx`, `layout.tsx`, `loading.tsx`, `error.tsx`) live in `app/` only.
 
@@ -98,13 +195,37 @@ function Button({
 export { Button, buttonVariants }
 ```
 
+`hooks/use-mobile.ts` (`useIsMobile`, used by the sidebar to switch to a sheet below `md`) is a `useSyncExternalStore` over a `matchMedia` listener. Its server snapshot is `false`, so hydration always matches the server's desktop markup and phones re-render as mobile straight after. Don't read `window` in a `useState` initializer there: that made phones hydrate the sheet over the desktop sidebar (a hydration error).
+
+## Icons (Hugeicons)
+Icons come from [Hugeicons](https://hugeicons.com): the free set in `@hugeicons/core-free-icons`, drawn by `@hugeicons/react`. `components.json` has `"iconLibrary": "hugeicons"`, so components added with the shadcn CLI use them too. lucide-react is not installed.
+
+Hugeicons icons are data, not components. Render them with `Icon` (`components/common/Icon.tsx`), a thin wrapper over `HugeiconsIcon`:
+
+```tsx
+import { Search01Icon } from '@hugeicons/core-free-icons'
+import { Icon, type IconData } from '@/components/common/Icon'
+
+<Icon icon={Search01Icon} className="size-4 text-muted-foreground" />
+
+// Passing an icon around: type it as IconData and render it with <Icon icon={…} />.
+function Note({ icon }: { icon: IconData }) {
+  return <Icon icon={icon} className="size-5" />
+}
+```
+
+- `Icon` is `aria-hidden` by default, because every icon here sits next to text (lucide did the same). For an icon that stands alone, pass `aria-hidden={false}`, `role="img"` and an `aria-label`; for an icon-only button, keep it hidden and give the button an `sr-only` label, as `dialog.tsx` does.
+- Size with `size-*` classes and color with `text-*`; icons draw in `currentColor`. Hugeicons' default stroke is 1.5; `ToolImage` uses 1.25 for its large placeholder.
+- The shadcn primitives in `components/ui/` render `Icon` too (close, check, chevrons, sidebar toggle, toast icons).
+- Find names by searching the icon site or `node_modules/@hugeicons/core-free-icons/dist/types/`. Many have numbered variants (`ArrowRight01Icon`, `Settings01Icon`); pick one and reuse it for the same meaning.
+
 ## `components/common/` — hand-crafted cross-feature components
 These are hand-written and use `cn()` with Tailwind classes directly. They do not use `cva`.
 
 `Container` — constrains max width and centers content:
 ```tsx
 const Container = ({ children, className }: { children: React.ReactNode; className?: string }) => (
-  <div className={cn("mx-auto max-w-7xl", className)}>{children}</div>
+  <div className={cn("mx-auto max-w-7xl px-4", className)}>{children}</div>
 )
 ```
 
@@ -112,8 +233,10 @@ const Container = ({ children, className }: { children: React.ReactNode; classNa
 
 `Loader` — accepts a required `className` prop and renders a `div` with those classes applied via `cn()`.
 
-## `components/home/` — feature-scoped components
-Components specific to the home feature. Scoped to avoid polluting `common/`.
+`GlyphField` (default export, client) — a grid of small glyphs (`·`, `+`, `×`) on a canvas that fills its positioned parent (`absolute inset-0`, `pointer-events-none`, `aria-hidden`). The pattern comes from `lib/glyphField.ts` (pure, unit tested): two octaves of value noise drift over the grid, so clusters grow, fade and wander (about a quarter of the cells lit, brighter toward their cores), lit cells reshuffle between `+` and `×` a couple of times a second, and the mouse lifts the field in a patch around it (10 cells across its radius, eased in and out). Cells are `0.75rem`, so the grid follows the wide-screen scale. Each glyph is drawn once as a shape (strokes, not a font's thin `×`) and stamped per cell. It reads the pointer from the window, ignores touch, pauses off screen and in hidden tabs, holds a still frame under `prefers-reduced-motion` (the patch still follows the pointer), and stays an empty canvas without a 2D context. Prop: `color` (any CSS color; each level draws it at its own opacity). Tests give it a fake 2D context, since jsdom can't draw; components that use it mock the module.
+
+## `components/home/` — home page sections
+Components specific to the home page (`hero.tsx`, `quick-links.tsx`, `how-it-works.tsx`). Scoped to avoid polluting `common/`. The hero's background is `GlyphField` in an `aria-hidden` `absolute inset-0` wrapper (`data-slot="hero-background"`), drawing green glyphs (`#34d399`, a fixed color: the theme is all neutrals) on the band's own `bg-primary`, the header's color too, so the header and hero still read as one block. The hero is `relative isolate overflow-hidden` so it is clipped to the rounded corners, and the content sits above it with `relative`. The home page's tool feed comes from `features/lending/components/PublicToolFeed.tsx`.
 
 ## TypeScript rules
 - No `any`. Use proper interfaces or `unknown`.

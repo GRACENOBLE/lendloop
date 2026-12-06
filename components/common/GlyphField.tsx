@@ -1,0 +1,208 @@
+'use client'
+
+import { useEffect, useRef } from 'react'
+import {
+  CURSOR_STRENGTH,
+  GLYPHS,
+  GLYPH_LEVELS,
+  cursorLift,
+  fieldAt,
+  glyphFor,
+  glyphLevel,
+  type Glyph,
+} from '@/lib/glyphField'
+import { cn } from '@/lib/utils'
+
+interface GlyphFieldProps {
+  /** The glyphs' color, any CSS color. Each level draws it at its own opacity. */
+  color?: string
+  className?: string
+}
+
+/** A cell's size, in rem, so the grid follows the app's wide-screen scale (styling.md). */
+const CELL_REM = 0.75
+/** The cursor's patch, in cells from its center to where it fades out. */
+const CURSOR_RADIUS_CELLS = 10
+/** How quickly the patch catches up with the pointer, and fades in and out, per frame. */
+const FOLLOW = 0.2
+const FADE = 0.08
+
+/**
+ * A grid of small glyphs (·, + and ×) in clusters that grow, fade and drift
+ * (lib/glyphField.ts), with a patch that follows the mouse. Drawn on a canvas that
+ * fills its positioned parent, as a background: hidden from screen readers, and it
+ * doesn't take pointer events, so the page reads the pointer from the window instead.
+ *
+ * It pauses while off screen (and in hidden tabs, with requestAnimationFrame). For
+ * visitors who prefer reduced motion it holds one still frame and moves the patch
+ * only when the pointer moves. Without a 2D context it stays an empty canvas.
+ */
+export default function GlyphField({ color = '#34d399', className }: GlyphFieldProps) {
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+
+  useEffect(() => {
+    const canvas = canvasRef.current
+    const context = canvas?.getContext('2d')
+    if (!canvas || !context) return
+
+    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+    const start = performance.now()
+    let width = 0
+    let height = 0
+    let cell = 12
+    let sprites = new Map<Glyph, HTMLCanvasElement>()
+    // Where the patch is (eased toward the pointer), and how strongly it shows.
+    const patch = { x: 0, y: 0, targetX: 0, targetY: 0, strength: 0, target: 0 }
+    let frame = 0
+    let onScreen = true
+
+    /**
+     * Each glyph drawn once at full opacity; frames stamp these copies, which is cheap.
+     * They are drawn as shapes, not text: a font's × is small and thin at this size, and
+     * its weight would vary between systems.
+     */
+    const makeSprites = (dpr: number) => {
+      const size = Math.ceil(cell * dpr)
+      const mid = size / 2
+      const arm = size * 0.24
+      sprites = new Map()
+      for (const glyph of GLYPHS) {
+        const sprite = document.createElement('canvas')
+        sprite.width = size
+        sprite.height = size
+        const draw = sprite.getContext('2d')
+        if (draw) {
+          draw.fillStyle = color
+          draw.strokeStyle = color
+          draw.lineWidth = Math.max(1, size * 0.13)
+          draw.lineCap = 'round'
+          draw.beginPath()
+          if (glyph === '·') {
+            const dot = Math.max(1, size * 0.14)
+            draw.fillRect(mid - dot / 2, mid - dot / 2, dot, dot)
+          } else if (glyph === '+') {
+            draw.moveTo(mid - arm, mid)
+            draw.lineTo(mid + arm, mid)
+            draw.moveTo(mid, mid - arm)
+            draw.lineTo(mid, mid + arm)
+          } else {
+            draw.moveTo(mid - arm, mid - arm)
+            draw.lineTo(mid + arm, mid + arm)
+            draw.moveTo(mid + arm, mid - arm)
+            draw.lineTo(mid - arm, mid + arm)
+          }
+          draw.stroke()
+        }
+        sprites.set(glyph, sprite)
+      }
+    }
+
+    const draw = (now: number) => {
+      const time = still ? 0 : (now - start) / 1000
+      const radius = CURSOR_RADIUS_CELLS * cell
+      const cols = Math.ceil(width / cell)
+      const rows = Math.ceil(height / cell)
+      context.clearRect(0, 0, width, height)
+      for (let row = 0; row < rows; row++) {
+        for (let col = 0; col < cols; col++) {
+          let value = fieldAt(col, row, time)
+          if (patch.strength > 0.01) {
+            const dx = (col + 0.5) * cell - patch.x
+            const dy = (row + 0.5) * cell - patch.y
+            value += CURSOR_STRENGTH * patch.strength * cursorLift(dx, dy, radius)
+          }
+          const level = glyphLevel(value)
+          if (level < 0) continue
+          const sprite = sprites.get(glyphFor(level, col, row, time))
+          if (!sprite) continue
+          context.globalAlpha = GLYPH_LEVELS[level].alpha
+          context.drawImage(sprite, col * cell, row * cell, cell, cell)
+        }
+      }
+      context.globalAlpha = 1
+    }
+
+    const tick = (now: number) => {
+      patch.x += (patch.targetX - patch.x) * FOLLOW
+      patch.y += (patch.targetY - patch.y) * FOLLOW
+      patch.strength += (patch.target - patch.strength) * FADE
+      draw(now)
+      frame = requestAnimationFrame(tick)
+    }
+
+    const play = () => {
+      cancelAnimationFrame(frame)
+      if (!still && onScreen) frame = requestAnimationFrame(tick)
+    }
+
+    const measure = () => {
+      const rect = canvas.getBoundingClientRect()
+      const dpr = Math.min(window.devicePixelRatio || 1, 2)
+      const rootFont = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+      width = rect.width
+      height = rect.height
+      cell = CELL_REM * rootFont
+      canvas.width = Math.round(width * dpr)
+      canvas.height = Math.round(height * dpr)
+      context.setTransform(dpr, 0, 0, dpr, 0, 0)
+      makeSprites(dpr)
+      draw(performance.now())
+    }
+
+    const onPointerMove = (event: PointerEvent) => {
+      // Touch drags scroll the page; only a mouse or pen hovers.
+      if (event.pointerType === 'touch') return
+      const rect = canvas.getBoundingClientRect()
+      const x = event.clientX - rect.left
+      const y = event.clientY - rect.top
+      const inside = x >= 0 && y >= 0 && x <= rect.width && y <= rect.height
+      patch.targetX = x
+      patch.targetY = y
+      // Appear where the pointer enters, rather than sliding in from the last spot.
+      if (inside && patch.strength < 0.01) {
+        patch.x = x
+        patch.y = y
+      }
+      patch.target = inside ? 1 : 0
+      if (still) {
+        Object.assign(patch, { x, y, strength: patch.target })
+        draw(performance.now())
+      }
+    }
+    const onPointerLeave = () => {
+      patch.target = 0
+      if (still) {
+        patch.strength = 0
+        draw(performance.now())
+      }
+    }
+
+    measure()
+    play()
+    const resize = new ResizeObserver(measure)
+    resize.observe(canvas)
+    const visibility = new IntersectionObserver(([entry]) => {
+      onScreen = entry?.isIntersecting ?? true
+      play()
+    })
+    visibility.observe(canvas)
+    window.addEventListener('pointermove', onPointerMove, { passive: true })
+    document.documentElement.addEventListener('pointerleave', onPointerLeave)
+
+    return () => {
+      cancelAnimationFrame(frame)
+      resize.disconnect()
+      visibility.disconnect()
+      window.removeEventListener('pointermove', onPointerMove)
+      document.documentElement.removeEventListener('pointerleave', onPointerLeave)
+    }
+  }, [color])
+
+  return (
+    <canvas
+      ref={canvasRef}
+      aria-hidden="true"
+      className={cn('pointer-events-none absolute inset-0 size-full', className)}
+    />
+  )
+}

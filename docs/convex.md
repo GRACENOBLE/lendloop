@@ -1,13 +1,18 @@
 ---
 topic: convex
-last_verified: 2026-12-05
+last_verified: 2026-12-06
 sources:
   - convex/schema.ts
   - convex/auth.config.ts
   - convex/lib/auth.ts
+  - convex/lib/lending.ts
   - convex/users.ts
   - convex/notifications.ts
   - convex/files.ts
+  - convex/tools.ts
+  - convex/loans.ts
+  - convex/seed.ts
+  - convex/seedImages.ts
   - convex/test.setup.ts
   - lib/convex/ConvexClientProvider.tsx
 ---
@@ -54,6 +59,13 @@ The Clerk user id (`user_…`) is `identity.subject`.
 |---|---|---|
 | `users` | `clerkUserId`, `name`, `email?`, `photoUrl?` | `by_clerk_user_id` |
 | `fcmTokens` | `userId`, `token`, `platform` (`android` \| `ios` \| `web`) | `by_token`, `by_user` |
+| `tools` | `ownerId`, `name`, `category` (`toolCategory`), `condition` (`toolCondition`), `description`, `imageId?` (`_storage`) | `by_owner`, `by_category`; search index `search_name` (`name`, filter on `category`) |
+| `loans` | `toolId`, `ownerId` (denormalized from the tool), `borrowerId`, `startDate`, `endDate` (`YYYY-MM-DD`), `status` (`loanStatus`), `decidedAt?`, `returnedAt?` | `by_tool_and_status`, `by_borrower`, `by_owner` |
+| `bookmarks` | `userId`, `toolId` | `by_user`, `by_user_and_tool` |
+
+`schema.ts` also exports the shared validators `platform`, `toolCategory`, `toolCondition` and `loanStatus`; functions use them in `args`, and modules derive TS types with `Infer<typeof …>`. See [lending.md](lending.md) for the tools/loans domain.
+
+Index names are snake_case `by_<field>` (`by_clerk_user_id`, `by_token`, `by_user`). Name a multi-field index `by_<field>_and_<field>` after its fields in order, e.g. `loans.by_tool_and_status` (`['toolId', 'status']`), queried as `.withIndex('by_tool_and_status', (q) => q.eq('toolId', id).eq('status', 'approved'))`. Name a full-text search index `search_<field>` after its search field, e.g. `tools.search_name`, queried as `.withSearchIndex('search_name', (q) => q.search('name', term).eq('category', category))`; results come in relevance order, so `.order()` does not apply.
 
 Change the schema by editing `schema.ts`. `convex dev` applies it on push and rejects changes that existing documents don't match.
 
@@ -66,8 +78,70 @@ Change the schema by editing `schema.ts`. `convex dev` applies it on push and re
 | `notifications` | `registerFcmToken({ token, platform })` | mutation | required |
 | `files` | `generateUploadUrl` | mutation | required |
 | `files` | `getUrl({ storageId })` | query | none |
+| `tools` | `listPublic({ categories?, search? })`, `publicCategoryCounts` | query | none (no owner details; counts only) |
+| `tools` | `list({ categories?, search? })`, `suggest({ search, categories? })`, `get({ toolId })`, `myListings` | query | optional (`[]` / `null` when signed out) |
+| `tools` | `create({ name, category, condition, description, imageId? })` | mutation | required |
+| `loans` | `myRequests`, `incoming` | query | optional (`[]` when signed out) |
+| `loans` | `request({ toolId, startDate, endDate })` | mutation | required; not the tool's owner |
+| `loans` | `approve({ loanId })`, `decline({ loanId })`, `markReturned({ loanId })` | mutation | required; tool owner only |
+| `bookmarks` | `myBookmarkIds`, `myBookmarks` | query | optional (`[]` when signed out) |
+| `bookmarks` | `add({ toolId })`, `remove({ toolId })` | mutation | required |
+| `seed` | `seed` | internal mutation | not callable from clients |
+| `seed` | `toolsNeedingPhotos` | internal query | not callable from clients |
+| `seed` | `setToolImage({ toolId, storageId })` | internal mutation | not callable from clients |
+| `seed` | `seedPhotos` | internal action | not callable from clients |
 
-See [storage.md](storage.md) and [fcm.md](fcm.md) for the upload and push-token flows.
+See [storage.md](storage.md) and [fcm.md](fcm.md) for the upload and push-token flows, and [lending.md](lending.md) for tools and loans.
+
+Shared lending helpers live in `convex/lib/lending.ts`: `toolAvailability`, `toolImageUrl`, `userName`, `parseIsoDate`, `validateLoanDates`, `MAX_LOAN_DAYS`. `parseIsoDate` and `MAX_LOAN_DAYS` are also imported by the client (`features/lending/dates.ts`).
+
+## Errors
+
+Throw `ConvexError({ code, message })` for failures the client should handle. Codes in use:
+
+| Code | Where |
+|---|---|
+| `unauthorized` | `requireIdentity` (and so `upsertCurrentUser`) when signed out |
+| `invalid_argument` | `tools.create` (name/description length, missing image), `loans.request` (dates, via `validateLoanDates`) |
+| `not_found` | `loans.request` and `bookmarks.add` (tool), `loans.approve`/`decline`/`markReturned` (request) |
+| `forbidden` | borrowing your own tool; owner actions by a non-owner |
+| `conflict` | duplicate pending request, wrong loan status for the action, approving a tool already on loan |
+
+The lending UI shows `data.message` through `errorMessage` in `features/lending/errors.ts` ([lending.md](lending.md#errors)).
+
+## Database call style
+
+`convex/tools.ts`, `convex/loans.ts`, `convex/lib/lending.ts` and their tests pass the table name to by-id calls:
+
+```ts
+const tool = await ctx.db.get('tools', toolId)
+await ctx.db.patch('loans', loanId, { status: 'approved', decidedAt: Date.now() })
+await ctx.db.delete('tools', toolId)
+```
+
+Older modules (`users.ts`, `notifications.ts`, `lib/auth.ts`) still use the id-only form (`ctx.db.patch(id, …)`, `ctx.db.delete(id)`); both forms work, and new modules use the table-name form. System tables are read with `ctx.db.system.get('_storage', id)`.
+
+## Internal functions and seeding
+
+`internalQuery` / `internalMutation` / `internalAction` are not exposed to clients; call them from other functions (`ctx.runMutation(internal.<module>.<fn>)`), the CLI, or the dashboard.
+
+`convex/seed.ts` fills a dev database. Run in this order:
+
+```bash
+npx convex run seed:seed         # three users, twelve tools, two loans
+npx convex run seed:seedPhotos   # photos for the seeded tools
+```
+
+| Function | Kind | What it does |
+|---|---|---|
+| `seed` | `internalMutation` | Inserts the seed data. Idempotent: returns `{ skipped: true }` if the seed user `seed_amara` exists |
+| `toolsNeedingPhotos` | `internalQuery` | Seed users' tools (`seed_*` Clerk ids) with no `imageId` that have an entry in `SEED_IMAGES`; never real users' tools |
+| `setToolImage({ toolId, storageId })` | `internalMutation` | Sets `imageId` only on a seed user's tool that still has no photo and returns `true`; otherwise (tool gone, already has a photo, not a seed tool) deletes the stored file and returns `false` |
+| `seedPhotos` | `internalAction` | For each tool from `toolsNeedingPhotos`, downloads its photo from `SEED_IMAGES` (`convex/seedImages.ts`, openly licensed Wikimedia Commons files), stores it, and attaches it. Returns `{ attached, skipped, failed }` (`failed` lists tool names) |
+
+`seedPhotos` is the action pattern for third-party calls: the `fetch` happens in an `internalAction`, reads go through `ctx.runQuery(internal.seed.toolsNeedingPhotos)`, and writes go through `ctx.runMutation(internal.seed.setToolImage)`, since queries and mutations can't call `fetch`. Downloads send a `User-Agent` (Wikimedia refuses requests without one) and must return an `image/*` content type. One failed tool doesn't stop the rest; a stored file that isn't attached is deleted. Re-running fetches only tools that still have no photo.
+
+Both are dev only: never run them against production. Details in [lending.md](lending.md#seeding-dev-only).
 
 ## Adding a function
 
@@ -99,4 +173,5 @@ it('returns the profile for a signed-in user', async () => {
 
 - `t.withIdentity({...})` simulates a verified token; `subject` is the Clerk user id.
 - `t.run(ctx => ...)` reads or seeds the database directly.
+- Internal functions are called with `internal` instead of `api`: `t.mutation(internal.seed.seed, {})` (`convex/seed.test.ts`).
 - Client code that uses `convex/react` is tested by mocking `useQuery` / `useMutation` with `vi.mock('convex/react', ...)`.

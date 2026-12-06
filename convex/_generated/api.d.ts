@@ -8,9 +8,15 @@
  * @module
  */
 
+import type * as bookmarks from "../bookmarks.js";
 import type * as files from "../files.js";
 import type * as lib_auth from "../lib/auth.js";
+import type * as lib_lending from "../lib/lending.js";
+import type * as loans from "../loans.js";
 import type * as notifications from "../notifications.js";
+import type * as seed from "../seed.js";
+import type * as seedImages from "../seedImages.js";
+import type * as tools from "../tools.js";
 import type * as users from "../users.js";
 
 import type {
@@ -20,9 +26,15 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  bookmarks: typeof bookmarks;
   files: typeof files;
   "lib/auth": typeof lib_auth;
+  "lib/lending": typeof lib_lending;
+  loans: typeof loans;
   notifications: typeof notifications;
+  seed: typeof seed;
+  seedImages: typeof seedImages;
+  tools: typeof tools;
   users: typeof users;
 }>;
 

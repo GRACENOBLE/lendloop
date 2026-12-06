@@ -1,0 +1,84 @@
+/**
+ * The maths behind GlyphField (components/common/GlyphField.tsx): a smooth noise field
+ * over a grid of cells that drifts with time, a soft lift around the cursor, and which
+ * glyph a cell shows for a value. Pure and deterministic, so it is unit tested; the
+ * component only draws.
+ */
+
+/** A pseudo-random number in [0, 1) for an integer lattice point. */
+export function hash3(x: number, y: number, z: number): number {
+  let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(z | 0, 2147483647)
+  h = Math.imul(h ^ (h >>> 13), 1274126177)
+  h ^= h >>> 16
+  return (h >>> 0) / 4294967296
+}
+
+const smooth = (t: number) => t * t * (3 - 2 * t)
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t
+
+/** Smooth 3D value noise in [0, 1]: random values on the integer lattice, blended between. */
+export function noise3(x: number, y: number, z: number): number {
+  const x0 = Math.floor(x)
+  const y0 = Math.floor(y)
+  const z0 = Math.floor(z)
+  const tx = smooth(x - x0)
+  const ty = smooth(y - y0)
+  const tz = smooth(z - z0)
+  const corner = (dx: number, dy: number, dz: number) => hash3(x0 + dx, y0 + dy, z0 + dz)
+  const near = lerp(lerp(corner(0, 0, 0), corner(1, 0, 0), tx), lerp(corner(0, 1, 0), corner(1, 1, 0), tx), ty)
+  const far = lerp(lerp(corner(0, 0, 1), corner(1, 0, 1), tx), lerp(corner(0, 1, 1), corner(1, 1, 1), tx), ty)
+  return lerp(near, far, tz)
+}
+
+/** How much the field moves per second: the blobs grow, fade and wander slowly. */
+const DRIFT = 0.12
+
+/**
+ * The field at cell (col, row) at `time` seconds, in [0, 1]: blobs about a dozen cells
+ * across, with finer detail on top so their edges break up into scattered glyphs.
+ */
+export function fieldAt(col: number, row: number, time: number): number {
+  const broad = noise3(col * 0.085, row * 0.085, time * DRIFT)
+  const fine = noise3(col * 0.23 + 31.7, row * 0.23 - 12.3, time * DRIFT * 2.2)
+  return broad * 0.72 + fine * 0.28
+}
+
+/** 1 at the cursor, easing to 0 at `radius` and beyond. */
+export function cursorLift(dx: number, dy: number, radius: number): number {
+  const d = Math.hypot(dx, dy) / radius
+  return d >= 1 ? 0 : smooth(1 - d)
+}
+
+/** How far the cursor raises the field at its center: enough to light a patch anywhere. */
+export const CURSOR_STRENGTH = 0.5
+
+/** The glyph levels, faintest first: the value a cell needs, and how strongly it shows. */
+export const GLYPH_LEVELS = [
+  { min: 0.6, alpha: 0.18 },
+  { min: 0.65, alpha: 0.38 },
+  { min: 0.7, alpha: 0.62 },
+  { min: 0.76, alpha: 0.9 },
+] as const
+
+/** The highest level a value reaches, or -1 for an empty cell. */
+export function glyphLevel(value: number): number {
+  for (let level = GLYPH_LEVELS.length - 1; level >= 0; level--) {
+    if (value >= GLYPH_LEVELS[level].min) return level
+  }
+  return -1
+}
+
+export const GLYPHS = ['·', '+', '×'] as const
+export type Glyph = (typeof GLYPHS)[number]
+
+/** How often a lit cell may switch between + and ×, per second. */
+const FLICKER = 2
+
+/**
+ * The glyph a lit cell shows: a dot at the faintest level, otherwise mostly × with some +,
+ * reshuffled a couple of times a second so the pattern keeps changing.
+ */
+export function glyphFor(level: number, col: number, row: number, time: number): Glyph {
+  if (level <= 0) return '·'
+  return hash3(col, row, Math.floor(time * FLICKER)) < 0.28 ? '+' : '×'
+}
