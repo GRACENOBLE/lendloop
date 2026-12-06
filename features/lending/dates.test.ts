@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
   addDays,
-  formatDate,
   formatDateRange,
   fromIsoDate,
   loanDays,
@@ -95,7 +94,7 @@ describe('formatDateRange', () => {
 })
 
 describe('fromIsoDate', () => {
-  it('gives midnight local time on that day, for date pickers that work in local time', () => {
+  it('gives midnight local time on that day, for the calendar, which works in local time', () => {
     const date = fromIsoDate('2026-03-10')!
     expect([date.getFullYear(), date.getMonth(), date.getDate(), date.getHours()]).toEqual([2026, 2, 10, 0])
     expect(toIsoDate(date)).toBe('2026-03-10')
@@ -104,15 +103,5 @@ describe('fromIsoDate', () => {
   it('is undefined for a bad date', () => {
     expect(fromIsoDate('')).toBeUndefined()
     expect(fromIsoDate('2027-02-30')).toBeUndefined()
-  })
-})
-
-describe('formatDate', () => {
-  it('reads as a short month, day and year', () => {
-    expect(formatDate('2026-03-10')).toBe('Mar 10, 2026')
-  })
-
-  it('leaves a bad date as it is', () => {
-    expect(formatDate('nope')).toBe('nope')
   })
 })

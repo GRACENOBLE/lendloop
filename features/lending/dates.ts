@@ -12,8 +12,8 @@ export function toIsoDate(date: Date): string {
 }
 
 /**
- * Midnight local time on a `YYYY-MM-DD` date, the reverse of `toIsoDate`: what date pickers
- * work with. Undefined for a bad date.
+ * Midnight local time on a `YYYY-MM-DD` date, the reverse of `toIsoDate`: what the calendar
+ * works with. Undefined for a bad date.
  */
 export function fromIsoDate(iso: string): Date | undefined {
   if (parseIsoDate(iso) === null) return undefined
@@ -68,12 +68,6 @@ const monthDayYear = new Intl.DateTimeFormat('en-US', {
   year: 'numeric',
   timeZone: 'UTC',
 })
-
-/** "Mar 4, 2027"; a bad date is shown as it is. */
-export function formatDate(iso: string): string {
-  const ms = parseIsoDate(iso)
-  return ms === null ? iso : monthDayYear.format(ms)
-}
 
 /** "Mar 4, 2027", "Mar 4 – Mar 8, 2027" or "Dec 30, 2026 – Jan 2, 2027". */
 export function formatDateRange(startDate: string, endDate: string): string {
