@@ -83,7 +83,7 @@ export function BorrowForm({ toolId, onLoan }: BorrowFormProps) {
         <p className="text-sm text-muted-foreground">
           {onLoan
             ? "It's on loan right now, but you can ask for later dates."
-            : `Pick the first and last day — up to ${MAX_LOAN_DAYS} days.`}
+            : `Pick the first and last day (up to ${MAX_LOAN_DAYS} days).`}
         </p>
       </div>
       <div className="rounded-xl bg-background p-2 sm:p-3">

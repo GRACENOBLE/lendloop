@@ -279,6 +279,11 @@ describe('borrow form', () => {
     expect(calendar.className).toContain('[&_td[data-day]]:aspect-auto')
   })
 
+  it('gives the 30-day cap in brackets after the hint', () => {
+    renderView()
+    expect(screen.getByText('Pick the first and last day (up to 30 days).')).toBeInTheDocument()
+  })
+
   it('starts with nothing picked, and says what to do', async () => {
     const user = userEvent.setup()
     renderView()
