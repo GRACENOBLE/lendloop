@@ -32,9 +32,12 @@ pnpm dev                            # separate terminal → http://localhost:300
 ## Commands
 
 ```bash
+pnpm bootstrap    # first-run setup: checks Node, installs dependencies, creates .env.local
 pnpm install      # install dependencies
 pnpm dev          # dev server → http://localhost:3000
 pnpm dev:convex   # Convex dev deployment (run alongside pnpm dev)
+pnpm dev:all      # Convex + Next.js together in one terminal
+pnpm deploy:prod  # advance `production` to `main` (see RUNBOOK.md)
 pnpm build        # production build (also runs TypeScript check)
 pnpm start        # serve production build
 pnpm lint         # ESLint

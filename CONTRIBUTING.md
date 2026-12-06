@@ -88,14 +88,10 @@ You also need access to the Clerk application. A Convex account is optional: `CO
 
 ### First-time setup
 
-Run the setup script once after cloning. It checks prerequisites, installs dependencies and copies `.env.example` to `.env.local`:
+Run the setup script once after cloning. It checks Node, installs dependencies and copies `.env.example` to `.env.local`:
 
 ```bash
-# macOS / Linux
-./scripts/setup.sh
-
-# Windows
-./scripts/setup.ps1
+pnpm bootstrap
 ```
 
 Then link Clerk, and connect Convex and tell it which Clerk instance to trust:
@@ -110,11 +106,7 @@ npx convex env set CLERK_JWT_ISSUER_DOMAIN <clerk-frontend-api-url>
 ### Starting the app
 
 ```bash
-# macOS / Linux — starts Convex and Next.js in one terminal
-./scripts/dev.sh
-
-# Windows — opens a PowerShell window for each
-./scripts/dev.ps1
+pnpm dev:all      # starts Convex and Next.js in one terminal
 ```
 
 Or start them individually:
