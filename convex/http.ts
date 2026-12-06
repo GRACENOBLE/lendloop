@@ -12,7 +12,6 @@
 import { httpRouter } from 'convex/server'
 import type { Infer } from 'convex/values'
 import { internal } from './_generated/api'
-import type { Id } from './_generated/dataModel'
 import { httpAction } from './_generated/server'
 import { convexErrorData, utcDate } from './lib/automation'
 import { SIGNATURE_HEADER, TIMESTAMP_HEADER, verifySignature } from './lib/signature'
@@ -20,9 +19,6 @@ import { automationKind, automationStatus } from './schema'
 
 const KINDS = automationKind.members.map((member) => member.value)
 const STATUSES = automationStatus.members.map((member) => member.value)
-
-// Messages of Convex argument validation errors: the deployment's, and convex-test's.
-const ARGUMENT_VALIDATION_ERROR = /ArgumentValidationError|Value does not match validator|Validator error/
 
 function json(status: number, data: unknown): Response {
   return new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json' } })
@@ -52,14 +48,14 @@ function isOneOf<T extends string>(values: readonly T[], value: unknown): value 
 }
 
 interface ActivityArgs {
-  loanId: Id<'loans'>
+  loanId: string
   kind: Infer<typeof automationKind>
   ref: string
   status: Infer<typeof automationStatus>
   detail?: string
 }
 
-/** The write-back's fields, and only those, or an error message. The loan id's format is checked by the mutation. */
+/** The write-back's fields, and only those, or an error message. The mutation checks the loan id. */
 function parseActivity(payload: unknown): ActivityArgs | string {
   if (typeof payload !== 'object' || payload === null || Array.isArray(payload)) return 'body must be a JSON object'
   const { loanId, kind, ref, status, detail } = payload as Record<string, unknown>
@@ -69,7 +65,7 @@ function parseActivity(payload: unknown): ActivityArgs | string {
   if (!isOneOf(STATUSES, status)) return `status must be one of: ${STATUSES.join(', ')}`
   if (detail !== undefined && typeof detail !== 'string') return 'detail must be a string'
   return {
-    loanId: loanId as Id<'loans'>,
+    loanId,
     kind,
     ref,
     status,
@@ -116,10 +112,6 @@ http.route({
       const known = convexErrorData(error)
       if (known?.code === 'not_found') return json(404, { error: known.message })
       if (known?.code === 'invalid_argument') return json(400, { error: known.message })
-      // A loanId that isn't a loans id fails the mutation's argument validation.
-      if (error instanceof Error && ARGUMENT_VALIDATION_ERROR.test(error.message)) {
-        return json(400, { error: 'invalid arguments' })
-      }
       throw error
     }
   }),

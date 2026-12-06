@@ -1,7 +1,7 @@
 import { ConvexError, v, type Infer } from 'convex/values'
 import { internal } from './_generated/api'
 import type { Id } from './_generated/dataModel'
-import { internalAction, internalMutation, internalQuery } from './_generated/server'
+import { internalAction, internalMutation, internalQuery, type ActionCtx } from './_generated/server'
 import { activityKey, convexErrorData } from './lib/automation'
 import { parseIsoDate, userName } from './lib/lending'
 import { SIGNATURE_HEADER, TIMESTAMP_HEADER, signPayload } from './lib/signature'
@@ -11,9 +11,11 @@ import { automationKind, automationStatus, loanStatus } from './schema'
 export const MAX_DELIVERY_ATTEMPTS = 5
 const DELIVERY_TIMEOUT_MS = 10_000
 const DETAIL_MAX = 500
-// overdueLoans reads at most this many overdue loans per call, the longest overdue first.
-// Loans already reminded today count towards it, so past this many a re-run on the same
-// day could miss the newest; far beyond a neighborhood board's size.
+// overdueLoans reads at most this many overdue loans per call, the longest overdue first,
+// before filtering. Loans already reminded today, loans whose tool was deleted and loans
+// that stay overdue for good all count towards it, so with more than this many overdue
+// loans the newest are never reminded. Far beyond a neighborhood board; paginate if that
+// ever changes.
 const OVERDUE_LIMIT = 500
 const DAY_MS = 86_400_000
 
@@ -83,21 +85,23 @@ async function post(url: string, secret: string, event: LoanEvent): Promise<stri
  * Sends a loan event to the n8n webhook (N8N_LOAN_EVENTS_URL), signed with
  * N8N_WEBHOOK_SECRET. A failed attempt is retried with exponential backoff
  * (`retryDelayMs`); after MAX_DELIVERY_ATTEMPTS the loan gets a failed
- * `request_notification` activity, so both sides can see nobody was told. Does nothing
- * but warn while n8n is not configured. Scheduled by the loan mutations.
+ * `request_notification` activity, so both sides can see nobody was told. When n8n is not
+ * configured, records that failure at once and logs an error. Scheduled by the loan mutations.
  */
 export const deliverLoanEvent = internalAction({
   args: { event: loanEvent, attempt: v.number() },
   handler: async (ctx, { event, attempt }): Promise<null> => {
     const url = process.env.N8N_LOAN_EVENTS_URL
     const secret = process.env.N8N_WEBHOOK_SECRET
-    if (!url || !secret) {
-      console.warn('n8n loan events not configured; skipping', event.eventId)
-      return null
-    }
-
-    const failure = await post(url, secret, event)
+    // Not configured: retrying can't help, so record the failure now. Loud on purpose: on a
+    // deployment that should notify, a missing or misspelled variable must not look like
+    // "n8n hasn't run yet".
+    const failure = url && secret ? await post(url, secret, event) : 'n8n is not configured'
     if (failure === null) return null
+    if (!url || !secret) {
+      console.error(`loan event ${event.eventId} not sent: set N8N_LOAN_EVENTS_URL and N8N_WEBHOOK_SECRET`)
+      return recordFailure(ctx, event, 'n8n is not configured (N8N_LOAN_EVENTS_URL, N8N_WEBHOOK_SECRET)')
+    }
 
     if (attempt < MAX_DELIVERY_ATTEMPTS) {
       const delay = retryDelayMs(attempt)
@@ -107,22 +111,27 @@ export const deliverLoanEvent = internalAction({
     }
 
     console.error(`loan event ${event.eventId} undeliverable:`, failure)
-    try {
-      await ctx.runMutation(internal.automation.recordActivity, {
-        loanId: event.loanId,
-        kind: 'request_notification',
-        ref: event.status,
-        status: 'failed',
-        detail: `n8n webhook unreachable after ${MAX_DELIVERY_ATTEMPTS} attempts: ${failure}`,
-      })
-    } catch (error) {
-      // The loan was deleted while we retried: there is nobody left to show the failure to.
-      if (convexErrorData(error)?.code === 'not_found') return null
-      throw error
-    }
-    return null
+    return recordFailure(ctx, event, `n8n webhook unreachable after ${MAX_DELIVERY_ATTEMPTS} attempts: ${failure}`)
   },
 })
+
+/** Records that nobody was told about `event`, so both sides of the loan can see it. */
+async function recordFailure(ctx: ActionCtx, event: LoanEvent, detail: string): Promise<null> {
+  try {
+    await ctx.runMutation(internal.automation.recordActivity, {
+      loanId: event.loanId,
+      kind: 'request_notification',
+      ref: event.status,
+      status: 'failed',
+      detail,
+    })
+  } catch (error) {
+    // The loan was deleted meanwhile: there is nobody left to show the failure to.
+    if (convexErrorData(error)?.code === 'not_found') return null
+    throw error
+  }
+  return null
+}
 
 /**
  * Records what an automation did for a loan: a notification (ref = the loan status it
@@ -132,22 +141,30 @@ export const deliverLoanEvent = internalAction({
  */
 export const recordActivity = internalMutation({
   args: {
-    loanId: v.id('loans'),
+    // A string, not v.id: the HTTP route passes n8n's value through, and a malformed id must
+    // come back as invalid_argument (400), not as an argument validation error.
+    loanId: v.string(),
     kind: automationKind,
     ref: v.string(),
     status: automationStatus,
     detail: v.optional(v.string()),
   },
-  handler: async (ctx, { loanId, kind, ref, status, detail }): Promise<'created' | 'updated' | 'unchanged'> => {
+  handler: async (
+    ctx,
+    { loanId: rawLoanId, kind, ref, status, detail },
+  ): Promise<'created' | 'updated' | 'unchanged'> => {
     if (kind === 'overdue_reminder' && parseIsoDate(ref) === null) {
       invalid('ref must be the reminder date in YYYY-MM-DD format')
     }
     if (kind === 'request_notification' && !LOAN_STATUSES.includes(ref)) {
       invalid(`ref must be a loan status: ${LOAN_STATUSES.join(', ')}`)
     }
-    if (!(await ctx.db.get('loans', loanId))) {
+    const id = ctx.db.normalizeId('loans', rawLoanId)
+    if (id === null) invalid('loanId is not a loan id')
+    if (!(await ctx.db.get('loans', id))) {
       throw new ConvexError({ code: 'not_found', message: 'loan not found' })
     }
+    const loanId: Id<'loans'> = id
 
     const trimmedDetail = detail?.slice(0, DETAIL_MAX)
     const key = activityKey(kind, loanId, ref)

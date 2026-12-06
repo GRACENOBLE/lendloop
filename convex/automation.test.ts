@@ -302,17 +302,21 @@ describe('automation.deliverLoanEvent', () => {
     expect(await activity(t, loanId)).toEqual([])
   })
 
-  it('does nothing but warn when n8n is not configured', async () => {
+  it('records a failed notification at once, without retrying, when n8n is not configured', async () => {
     const fetchMock = stubFetch(() => new Response(null, { status: 202 }))
-    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    const { t, event } = await pendingLoan()
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { t, loanId, event } = await pendingLoan()
     const before = (await scheduled(t)).length
 
     await t.action(internal.automation.deliverLoanEvent, { event, attempt: 1 })
 
     expect(fetchMock).not.toHaveBeenCalled()
     expect((await scheduled(t)).length).toBe(before)
-    expect(warnSpy).toHaveBeenCalled()
+    const rows = await activity(t, loanId)
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({ kind: 'request_notification', ref: 'pending', status: 'failed' })
+    expect(rows[0].detail).toMatch(/not configured/)
+    expect(errorSpy).toHaveBeenCalledWith(expect.stringContaining('N8N_WEBHOOK_SECRET'))
   })
 
   it('gives up quietly on a loan that was deleted before the last attempt', async () => {
@@ -418,6 +422,15 @@ describe('automation.recordActivity', () => {
         status: 'sent',
       }),
     ).rejects.toThrow(/invalid_argument|ref/)
+  })
+
+  it('rejects a loanId that is not a loan id with invalid_argument', async () => {
+    const { t, toolId } = await approvedLoan()
+    for (const loanId of ['not-an-id', toolId]) {
+      await expect(
+        t.mutation(internal.automation.recordActivity, { loanId, kind: 'overdue_reminder', ref: day(0), status: 'sent' }),
+      ).rejects.toThrow(/invalid_argument|loan id/)
+    }
   })
 
   it('rejects an unknown loan with not_found', async () => {
