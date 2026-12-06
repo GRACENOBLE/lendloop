@@ -15,4 +15,11 @@ describe('PageContainer', () => {
     expect(container.firstElementChild).toHaveClass('max-w-none')
     expect(container.firstElementChild).not.toHaveClass('max-w-6xl')
   })
+
+  it('fills the height under the top bar as a flex column when asked, so an empty state can fill it', () => {
+    const { container, rerender } = render(<PageContainer>content</PageContainer>)
+    expect(container.firstElementChild).not.toHaveClass('flex-1')
+    rerender(<PageContainer fill>content</PageContainer>)
+    expect(container.firstElementChild).toHaveClass('flex', 'flex-1', 'flex-col')
+  })
 })

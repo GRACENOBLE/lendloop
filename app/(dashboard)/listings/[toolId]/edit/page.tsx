@@ -12,7 +12,7 @@ export default async function EditListingPage({ params }: { params: Promise<{ to
   const { toolId } = await params
 
   return (
-    <PageContainer className="max-w-2xl">
+    <PageContainer fill className="max-w-2xl">
       {/* No visible title, like the new-listing page. The h1 stays for screen readers. */}
       <h1 className="sr-only">Edit listing</h1>
       {/* A malformed id would make tools.get throw, so it never reaches the query. */}

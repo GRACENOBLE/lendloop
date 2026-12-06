@@ -9,7 +9,7 @@ export default async function BookmarksPage() {
 
   // Full width, all but the padding: the grid takes as many columns as fit.
   return (
-    <PageContainer className="max-w-none">
+    <PageContainer fill className="max-w-none">
       {/* No visible title, like the board's. The h1 stays for screen readers. */}
       <h1 className="sr-only">Saved items</h1>
       <MyBookmarks />

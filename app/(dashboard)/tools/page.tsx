@@ -11,7 +11,7 @@ export default async function ToolsPage() {
 
   // Full width, all but the padding: the grid takes as many columns as fit.
   return (
-    <PageContainer className="max-w-none">
+    <PageContainer fill className="max-w-none">
       {/* No visible title: the board speaks for itself. The h1 stays for screen readers. */}
       <h1 className="sr-only">The board</h1>
       {/* ToolBoard reads ?category= from the URL. */}

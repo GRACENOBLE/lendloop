@@ -9,7 +9,7 @@ export default async function ListingsPage() {
 
   // Full width, all but the padding: the grid takes as many columns as fit.
   return (
-    <PageContainer className="max-w-none">
+    <PageContainer fill className="max-w-none">
       {/* No visible title, like the board's. The h1 stays for screen readers. */}
       <h1 className="sr-only">My listings</h1>
       {/* Listing a tool is the top bar's "List a tool" button. */}

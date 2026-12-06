@@ -8,7 +8,7 @@ export default async function RequestsPage() {
   if (!user) redirect('/login')
 
   return (
-    <PageContainer className="max-w-4xl">
+    <PageContainer fill className="max-w-4xl">
       {/* No visible title, like the board's. The h1 stays for screen readers. */}
       <h1 className="sr-only">My requests</h1>
       <MyRequests />
