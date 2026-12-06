@@ -104,6 +104,34 @@ describe('ToolDetailView', () => {
     expect(screen.getByText('Available')).toBeInTheDocument()
   })
 
+  it('puts the name, the lender and the description under the photo, not beside it, to save height', () => {
+    mocks.query.mockReturnValue(drillDetail)
+    renderView()
+    const column = screen.getByRole('img', { name: 'Cordless drill' }).closest('[data-part="photo-column"]')!
+    expect(column).toContainElement(screen.getByRole('heading', { name: 'Cordless drill' }))
+    expect(column).toContainElement(screen.getByText('Lent by Alice Neighbor'))
+    const description = screen.getByText('Two batteries, charger included.')
+    expect(column).toContainElement(description)
+    // Under the title, not above it.
+    expect(screen.getByRole('heading', { name: 'Cordless drill' }).compareDocumentPosition(description)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    )
+    expect(column).not.toContainElement(screen.getByRole('button', { name: /request to borrow/i }))
+  })
+
+  it('lists availability first among the properties, instead of as a badge over the name', () => {
+    mocks.query.mockReturnValue({ ...drillDetail, availability: 'on_loan' })
+    const { container } = render(<ToolDetailView toolId={drillDetail._id} />, {
+      wrapper: withNuqsTestingAdapter({}),
+    })
+    const terms = [...container.querySelectorAll('dl dt')].map((dt) => dt.textContent)
+    expect(terms).toEqual(['Availability', 'Category', 'Condition'])
+    expect(container.querySelector('dl dd')).toHaveTextContent('On loan')
+    // A block, so the dot doesn't make this value sit lower than the others.
+    expect(container.querySelector('dl dd > span')).toHaveClass('flex')
+    expect(screen.getAllByText('On loan')).toHaveLength(1)
+  })
+
   it('tells the owner it is their listing instead of offering the form', () => {
     mocks.query.mockReturnValue({ ...drillDetail, isMine: true })
     renderView()
