@@ -5,6 +5,9 @@ sources:
   - components/ui/button.tsx
   - components/ui/select.tsx
   - components/ui/textarea.tsx
+  - components/ui/calendar.tsx
+  - components/ui/popover.tsx
+  - features/lending/components/DatePicker.tsx
   - components/common/GlyphField.tsx
   - lib/glyphField.ts
   - components/common/Icon.tsx
@@ -60,9 +63,9 @@ Do not add `"use client"` to layouts, pages, or wrapper components just because 
 ## Directory structure
 ```
 components/
-  ui/          — shadcn primitives: avatar, badge, breadcrumb, button, card, combobox, dialog,
-                 dropdown-menu, form, input, input-group, label, select, separator, sheet,
-                 sidebar, skeleton, sonner, textarea, tooltip
+  ui/          — shadcn primitives: avatar, badge, breadcrumb, button, calendar, card, combobox,
+                 dialog, dropdown-menu, form, input, input-group, label, popover, select, separator,
+                 sheet, sidebar, skeleton, sonner, textarea, tooltip
   common/      — cross-feature reusable UI: GlyphField, Icon, Logo, container, h1, h2, h3, loader
   home/        — home page sections: hero (dark band: tagline and ToolSearch over GlyphField),
                  quick-links (How it works button, Lend a tool, My requests),
@@ -101,7 +104,7 @@ lib/
 types/         — shared TypeScript type definitions
 ```
 
-New primitives (tabs, popover, calendar, …) are added with the shadcn CLI, not written by hand. `select.tsx` (Radix `Select` from `radix-ui`, `"use client"`; exports `Select`, `SelectTrigger`, `SelectValue`, `SelectContent`, `SelectItem`, `SelectGroup`, `SelectLabel`, `SelectSeparator`, `SelectScrollUpButton`, `SelectScrollDownButton`) and `textarea.tsx` (`Textarea`, a styled `<textarea>`) were added this way for `NewListingForm`.
+New primitives (tabs, popover, calendar, …) are added with the shadcn CLI, not written by hand. `select.tsx` (Radix `Select` from `radix-ui`, `"use client"`; exports `Select`, `SelectTrigger`, `SelectValue`, `SelectContent`, `SelectItem`, `SelectGroup`, `SelectLabel`, `SelectSeparator`, `SelectScrollUpButton`, `SelectScrollDownButton`) and `textarea.tsx` (`Textarea`, a styled `<textarea>`) were added this way for `NewListingForm`. `calendar.tsx` (react-day-picker) and `popover.tsx` were added this way for `DatePicker`. The radix-nova registry gives them `import { cn } from "cn"` and lists an npm package `cn` as a dependency: point the import at `@/lib/utils` and don't install `cn`. Answer no when the CLI asks to overwrite `button.tsx`.
 
 ## `features/<feature>/` — feature folders
 
@@ -120,7 +123,11 @@ features/lending/
                                        actions from tools.get's canEdit / canRemove (never roles); skeleton,
                                        not ToolNotFound, while its own removal is in flight
     BookmarkButton.tsx   "use client"  bookmark toggle; signed out → sign in, then bookmark
-    BorrowForm.tsx       "use client"  date range → loans.request
+    BorrowForm.tsx       "use client"  From / Until DatePickers → loans.request; moving the start drags the
+                                       end along to stay within 30 days
+    DatePicker.tsx       "use client"  shadcn date picker: a Button showing "Mar 10, 2026" opens a Calendar
+                                       (react-day-picker) in a Popover; YYYY-MM-DD in and out, min/max
+                                       disable the days outside them, picking a day closes it
     ListingForm.tsx      "use client"  shared create/edit form (+ ListingFormSkeleton): react-hook-form + zod,
                                        photo uploaded on selection; onSubmit(values, photo: PhotoChange)
     NewListingForm.tsx   "use client"  ListingForm → tools.create

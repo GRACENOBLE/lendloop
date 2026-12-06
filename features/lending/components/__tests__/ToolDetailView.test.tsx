@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event'
 import { ConvexError } from 'convex/values'
 import { withNuqsTestingAdapter, type UrlUpdateEvent } from 'nuqs/adapters/testing'
-import { addDays, todayIso } from '../../dates'
+import { addDays, formatDate, todayIso } from '../../dates'
 import { drillDetail, loanId } from './fixtures'
 
 const mocks = vi.hoisted(() => ({
@@ -56,9 +56,27 @@ function renderView(searchParams = '') {
   return { onUrlUpdate, rerender: () => rerender(view) }
 }
 
-function fillDates(start: string, end: string) {
-  fireEvent.change(screen.getByLabelText(/^from/i), { target: { value: start } })
-  fireEvent.change(screen.getByLabelText(/^until/i), { target: { value: end } })
+type User = ReturnType<typeof userEvent.setup>
+
+/** A day in the open calendar (not one spilling over from the next month), if it's showing. */
+const dayButton = (iso: string) =>
+  document.querySelector<HTMLButtonElement>(`[data-day="${iso}"]:not([data-outside]) button`)
+
+/** Opens the date picker labelled `label`, pages forward to `iso`'s month, and picks it. */
+async function pickDate(user: User, label: RegExp, iso: string) {
+  await user.click(screen.getByLabelText(label))
+  for (let i = 0; i < 3 && !dayButton(iso); i++) {
+    await user.click(screen.getByRole('button', { name: /next month/i }))
+  }
+  await user.click(dayButton(iso)!)
+}
+
+async function openCalendarAt(user: User, label: RegExp, iso: string) {
+  await user.click(screen.getByLabelText(label))
+  for (let i = 0; i < 3 && !dayButton(iso); i++) {
+    await user.click(screen.getByRole('button', { name: /next month/i }))
+  }
+  return dayButton(iso)!
 }
 
 describe('ToolDetailView', () => {
@@ -208,47 +226,76 @@ describe('ToolDetailView after removing the listing', () => {
 describe('borrow form', () => {
   beforeEach(() => mocks.query.mockReturnValue(drillDetail))
 
-  it('sits on a muted panel with no outline, its date fields white on it', () => {
+  it('sits on a muted panel with no outline, its date pickers white on it', () => {
     renderView()
     const form = screen.getByRole('button', { name: /request to borrow/i }).closest('form')!
     expect(form).toHaveClass('bg-muted')
     expect(form.className).not.toMatch(/\bborder\b|bg-card/)
     for (const field of [screen.getByLabelText(/^from/i), screen.getByLabelText(/^until/i)]) {
-      expect(field).toHaveClass('border-transparent', 'bg-background', 'dark:bg-background', 'dark:scheme-dark')
+      expect(field.tagName).toBe('BUTTON')
+      expect(field).toHaveClass('border-transparent', 'bg-background', 'dark:bg-background', 'aria-expanded:bg-background')
     }
   })
 
   it('starts on today', () => {
     renderView()
-    expect(screen.getByLabelText(/^from/i)).toHaveValue(today)
-    expect(screen.getByLabelText(/^from/i)).toHaveAttribute('min', today)
+    expect(screen.getByLabelText(/^from/i)).toHaveTextContent(formatDate(today))
+    expect(screen.getByLabelText(/^until/i)).toHaveTextContent(formatDate(today))
   })
 
-  it('rejects an end date before the start date', async () => {
+  it("can't start in the past", async () => {
     const user = userEvent.setup()
     renderView()
-    fillDates(addDays(today, 3), addDays(today, 1))
-    await user.click(screen.getByRole('button', { name: /request to borrow/i }))
-    expect(screen.getByRole('alert')).toHaveTextContent(/before the start date/i)
-    expect(mocks.request).not.toHaveBeenCalled()
+    expect(await openCalendarAt(user, /^from/i, today)).toBeEnabled()
+    // Yesterday may be in last month's grid, spilling over; either way it can't be picked.
+    const yesterday = document.querySelector<HTMLButtonElement>(`[data-day="${addDays(today, -1)}"] button`)
+    if (yesterday) expect(yesterday).toBeDisabled()
   })
 
-  it('rejects a start date in the past', async () => {
+  it('offers end dates from the start up to 30 days, counting both ends', async () => {
     const user = userEvent.setup()
     renderView()
-    fillDates(addDays(today, -1), addDays(today, 1))
-    await user.click(screen.getByRole('button', { name: /request to borrow/i }))
-    expect(screen.getByRole('alert')).toHaveTextContent(/past/i)
-    expect(mocks.request).not.toHaveBeenCalled()
+    const start = addDays(today, 3)
+    await pickDate(user, /^from/i, start)
+    // Any day in the grid, a neighbouring month's included.
+    const anyDay = (iso: string) => document.querySelector<HTMLButtonElement>(`[data-day="${iso}"] button`)
+
+    expect(await openCalendarAt(user, /^until/i, start)).toBeEnabled()
+    if (anyDay(addDays(start, -1))) expect(anyDay(addDays(start, -1))).toBeDisabled()
+    await user.keyboard('{Escape}')
+
+    expect(await openCalendarAt(user, /^until/i, addDays(start, 30))).toBeDisabled()
+    if (anyDay(addDays(start, 29))) expect(anyDay(addDays(start, 29))).toBeEnabled()
   })
 
-  it('rejects loans longer than 30 days', async () => {
+  it('moves the end along when the start moves past it', async () => {
     const user = userEvent.setup()
     renderView()
-    fillDates(today, addDays(today, 30))
-    await user.click(screen.getByRole('button', { name: /request to borrow/i }))
-    expect(screen.getByRole('alert')).toHaveTextContent(/30 days/)
-    expect(mocks.request).not.toHaveBeenCalled()
+    await pickDate(user, /^until/i, addDays(today, 2))
+    await pickDate(user, /^from/i, addDays(today, 5))
+    expect(screen.getByLabelText(/^until/i)).toHaveTextContent(formatDate(addDays(today, 5)))
+  })
+
+  it('pulls the end in when the start moves back more than 30 days before it', async () => {
+    const user = userEvent.setup()
+    renderView()
+    await pickDate(user, /^from/i, addDays(today, 10))
+    await pickDate(user, /^until/i, addDays(today, 39))
+    await pickDate(user, /^from/i, addDays(today, 1))
+    expect(screen.getByLabelText(/^until/i)).toHaveTextContent(formatDate(addDays(today, 30)))
+  })
+
+  it('still checks the dates on sending: a page left open past midnight starts in the past', async () => {
+    renderView()
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(new Date(Date.now() + 86_400_000))
+      fireEvent.click(screen.getByRole('button', { name: /request to borrow/i }))
+      expect(screen.getByRole('alert')).toHaveTextContent(/past/i)
+      expect(mocks.request).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('sends the request and confirms it', async () => {
@@ -257,7 +304,8 @@ describe('borrow form', () => {
     renderView()
     const start = addDays(today, 2)
     const end = addDays(today, 4)
-    fillDates(start, end)
+    await pickDate(user, /^from/i, start)
+    await pickDate(user, /^until/i, end)
     await user.click(screen.getByRole('button', { name: /request to borrow/i }))
 
     expect(mocks.request).toHaveBeenCalledWith({ toolId: drillDetail._id, startDate: start, endDate: end })
