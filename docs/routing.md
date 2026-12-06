@@ -1,6 +1,6 @@
 ---
 topic: routing
-last_verified: 2026-12-05
+last_verified: 2026-12-06
 sources:
   - app/layout.tsx
   - app/page.tsx
@@ -20,8 +20,12 @@ sources:
   - app/(dashboard)/tools/[toolId]/error.tsx
   - app/(dashboard)/listings/page.tsx
   - app/(dashboard)/listings/new/page.tsx
+  - app/(dashboard)/listings/[toolId]/edit/page.tsx
+  - app/(dashboard)/listings/[toolId]/edit/error.tsx
   - app/(dashboard)/requests/page.tsx
   - app/(dashboard)/incoming/page.tsx
+  - app/(dashboard)/bookmarks/page.tsx
+  - app/(dashboard)/admin/loans/page.tsx
   - components/layout/AppSidebar.tsx
   - next.config.ts
 ---
@@ -82,23 +86,30 @@ app/
     tools/[toolId]/error.tsx  → error boundary for the tool page
     listings/page.tsx         → /listings           (the caller's tools)
     listings/new/page.tsx     → /listings/new       (list a tool)
+    listings/[toolId]/edit/page.tsx  → /listings/:toolId/edit  (edit a listing; owner only, decided by tools.get's canEdit)
+    listings/[toolId]/edit/error.tsx → error boundary for the edit page
     requests/page.tsx         → /requests           (the caller's borrow requests)
     incoming/page.tsx         → /incoming           (requests on the caller's tools)
+    bookmarks/page.tsx        → /bookmarks          (the caller's bookmarked tools)
+    admin/loans/page.tsx      → /admin/loans        (every loan, for admins; AdminLoans shows "Admins only" to others)
 ```
 
-`app/page.tsx` (`/`) is public: a search band, then categories beside the public tool feed (`?category=`, `?q=`). Everything under `(dashboard)` is signed-in only. `AppSidebar` links to Board (`/tools`), My listings, My requests, Bookmarks, Incoming requests, Dashboard and Settings. The lending routes are described in [lending.md](lending.md#routes-and-views).
+`app/page.tsx` (`/`) is public: a search band, then categories beside the public tool feed (`?category=`, `?q=`). Everything under `(dashboard)` is signed-in only. `AppSidebar` links to Board (`/tools`), My listings, My requests, Bookmarks, Incoming requests, Dashboard and Settings, plus All loans (`/admin/loans`) in an Admin group shown only when `users.me` returns `isAdmin`. The lending and admin routes are described in [lending.md](lending.md#routes-and-views).
+
+No route file checks roles. `/admin/loans` is protected for sign-in like the rest; whether the caller is an admin is decided in Convex (`admin.allLoans` throws `forbidden`) and reflected by `AdminLoans`.
 
 ### Protection and redirect-back
 
-`proxy.ts` protects `/dashboard(.*)`, `/settings(.*)`, `/tools(.*)`, `/listings(.*)`, `/requests(.*)`, `/incoming(.*)` and `/bookmarks(.*)` with Clerk's `auth.protect()`. A signed-out request is redirected to `/login?redirect_url=<requested URL>` (query string included, e.g. `/tools?category=garden`), and Clerk sends the user back there after sign-in or sign-up. Without a `redirect_url`, `<SignIn>` / `<SignUp>` fall back to `/tools` (`fallbackRedirectUrl`).
+`proxy.ts` protects `/dashboard(.*)`, `/settings(.*)`, `/tools(.*)`, `/listings(.*)`, `/requests(.*)`, `/incoming(.*)`, `/bookmarks(.*)` and `/admin(.*)` with Clerk's `auth.protect()`. It checks sign-in only, not roles. A signed-out request is redirected to `/login?redirect_url=<requested URL>` (query string included, e.g. `/tools?category=garden`), and Clerk sends the user back there after sign-in or sign-up. Without a `redirect_url`, `<SignIn>` / `<SignUp>` fall back to `/tools` (`fallbackRedirectUrl`).
 
 Every `(dashboard)` page also calls `currentUser()` from `@clerk/nextjs/server` and redirects to `/login` when it is null. The sign-in and sign-up routes are optional catch-alls so Clerk can use sub-paths for its steps. See [auth.md](auth.md).
 
 ## Dynamic segments
 ```
-app/(dashboard)/tools/[toolId]/page.tsx   → /tools/<id>
+app/(dashboard)/tools/[toolId]/page.tsx           → /tools/<id>
+app/(dashboard)/listings/[toolId]/edit/page.tsx   → /listings/<id>/edit
 ```
-Access via props: `{ params }: { params: Promise<{ toolId: string }> }` in Next.js 16, then `const { toolId } = await params`. The tool page validates the id's shape with `isConvexIdShape` before passing it to Convex.
+Access via props: `{ params }: { params: Promise<{ toolId: string }> }` in Next.js 16, then `const { toolId } = await params`. Both pages validate the id's shape with `isConvexIdShape` before passing it to Convex, and render `ToolNotFound` for a malformed one.
 
 ## Default component type
 All route files (`page.tsx`, `layout.tsx`) are **Server Components** by default.
@@ -120,6 +131,6 @@ Three special files handle runtime errors and missing routes at the root segment
 
 `error.tsx` and `global-error.tsx` must have `"use client"` at the top — Next.js requires error boundaries to be Client Components. `not-found.tsx` has no such requirement and is a Server Component.
 
-Segment-level boundaries sit next to their page. `app/(dashboard)/tools/[toolId]/error.tsx` receives `{ error, retry }`, logs `error` to the console, and renders `ToolNotFound` with a "Try again" button that calls `retry()` (Next.js 16.3+: re-fetches and re-renders the segment; `reset()` only re-renders).
+Segment-level boundaries sit next to their page. `app/(dashboard)/tools/[toolId]/error.tsx` receives `{ error, retry }`, logs `error` to the console, and renders `ToolNotFound` with a "Try again" button that calls `retry()` (Next.js 16.3+: re-fetches and re-renders the segment; `reset()` only re-renders). `app/(dashboard)/listings/[toolId]/edit/error.tsx` does the same, with `ToolNotFound` titled "We couldn't load this listing" (e.g. a well-shaped id for another table, rejected by `tools.get`'s argument validation).
 
 `error.digest` is an opaque server-generated hash surfaced in both the UI and server logs; display it as a reference string when present so users can report it.

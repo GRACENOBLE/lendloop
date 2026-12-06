@@ -1,8 +1,11 @@
 ---
 topic: data-fetching
-last_verified: 2026-12-05
+last_verified: 2026-12-06
 sources:
   - convex/users.ts
+  - convex/admin.ts
+  - features/admin/components/AdminLoans.tsx
+  - components/layout/AppSidebar.tsx
   - lib/convex/ConvexClientProvider.tsx
   - app/providers.tsx
   - app/(dashboard)/dashboard/page.tsx
@@ -43,6 +46,24 @@ export function Greeting() {
 ```
 
 `useQuery` returns `undefined` while loading. Pass `'skip'` as the args to hold a query until its inputs are ready: `useQuery(api.x.get, id ? { id } : 'skip')`.
+
+`users.me` returns `{ uid, email, displayName, photoUrl, isAdmin, trustedLender }` (or `null` signed out). `isAdmin` and `trustedLender` are `false` until `users.store` has created the row. The UI uses `isAdmin` only to decide what to show (`AppSidebar`'s Admin group, `AdminLoans`); Convex enforces the role itself.
+
+### Paginated queries
+
+`admin.allLoans` takes `paginationOpts` and returns a `PaginationResult`, read with `usePaginatedQuery`. `AdminLoans` (`features/admin/components/AdminLoans.tsx`) skips it until `users.me` confirms an admin, because it throws for anyone else:
+
+```tsx
+const me = useSignedInQuery(api.users.me, {})
+const isAdmin = me?.isAdmin === true
+const { results, status, loadMore } = usePaginatedQuery(api.admin.allLoans, isAdmin ? {} : 'skip', {
+  initialNumItems: 25,
+})
+// status: 'LoadingFirstPage' | 'CanLoadMore' | 'LoadingMore' | 'Exhausted'
+// loadMore(25) fetches the next page
+```
+
+Leave `paginationOpts` out of the args; `usePaginatedQuery` supplies it.
 
 ### Queries that answer differently when signed out
 
