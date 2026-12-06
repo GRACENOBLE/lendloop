@@ -35,8 +35,11 @@ const CELL_REM = 0.75
 const ICON_FILL = 0.78
 /** Icons' strokes, thickened a little from their 1.5 so they read at this small size. */
 const ICON_STROKE_SCALE = 1.2
-/** The cursor's patch, in cells from its center to where it fades out. */
-const CURSOR_RADIUS_CELLS = 10
+/**
+ * The cursor's patch, from its center to where it fades out, in rem: the same reach
+ * whatever the cell size (in cells, the hero's bigger tool cells made it twice as wide).
+ */
+const CURSOR_RADIUS_REM = 6
 /** How quickly the patch catches up with the pointer, and fades in and out, per frame. */
 const FOLLOW = 0.2
 const FADE = 0.08
@@ -64,6 +67,7 @@ export default function GlyphField({ color = '#ff6700', tools, cellRem = CELL_RE
     let width = 0
     let height = 0
     let cell = 12
+    let rootFont = 16
     // Keyed by glyph ('·', '+', '×') or by `tool:<index>`.
     let sprites = new Map<string, HTMLCanvasElement>()
     // Where the patch is (eased toward the pointer), and how strongly it shows.
@@ -139,7 +143,7 @@ export default function GlyphField({ color = '#ff6700', tools, cellRem = CELL_RE
 
     const draw = (now: number) => {
       const time = still ? 0 : (now - start) / 1000
-      const radius = CURSOR_RADIUS_CELLS * cell
+      const radius = CURSOR_RADIUS_REM * rootFont
       const cols = Math.ceil(width / cell)
       const rows = Math.ceil(height / cell)
       context.clearRect(0, 0, width, height)
@@ -186,7 +190,7 @@ export default function GlyphField({ color = '#ff6700', tools, cellRem = CELL_RE
     const measure = () => {
       const rect = canvas.getBoundingClientRect()
       const dpr = Math.min(window.devicePixelRatio || 1, 2)
-      const rootFont = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
+      rootFont = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
       width = rect.width
       height = rect.height
       cell = cellRem * rootFont
