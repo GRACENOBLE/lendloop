@@ -281,9 +281,18 @@ function listingText(args: { name: string; description: string }) {
   return { name, description }
 }
 
-/** Throws `invalid_argument` unless the uploaded file exists. */
+/**
+ * Throws `invalid_argument` unless the uploaded file exists and no listing uses it yet. A
+ * photo belongs to one listing, so deleting or re-photographing a listing (which deletes
+ * the file) never takes another listing's photo with it.
+ */
 async function requireImage(ctx: MutationCtx, imageId: Id<'_storage'>) {
   if (!(await ctx.db.system.get('_storage', imageId))) fail('invalid_argument', 'image not found')
+  const usedBy = await ctx.db
+    .query('tools')
+    .withIndex('by_image', (q) => q.eq('imageId', imageId))
+    .first()
+  if (usedBy) fail('invalid_argument', 'image is already in use')
 }
 
 /** Deletes a tool's old photo from storage, if it is still there. */

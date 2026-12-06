@@ -61,6 +61,8 @@ export default defineSchema({
   })
     .index('by_owner', ['ownerId'])
     .index('by_category', ['category'])
+    // by_image keeps a photo to one listing and lets files.sweepOrphanUploads spot unused uploads.
+    .index('by_image', ['imageId'])
     .searchIndex('search_name', { searchField: 'name', filterFields: ['category'] }),
 
   // A borrow request; it becomes a loan once the owner approves it.
