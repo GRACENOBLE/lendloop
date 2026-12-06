@@ -311,6 +311,7 @@ describe('loans.myRequests', () => {
         imageUrl: null,
         ownerName: 'Alice',
         ownerTrusted: false,
+        lastAutomation: null,
       },
       {
         _id: first,
@@ -323,6 +324,7 @@ describe('loans.myRequests', () => {
         imageUrl: null,
         ownerName: 'Alice',
         ownerTrusted: false,
+        lastAutomation: null,
       },
     ])
 
@@ -355,6 +357,7 @@ describe('loans.incoming', () => {
         toolId,
         toolName: 'Cordless drill',
         borrowerName: 'Carol',
+        lastAutomation: null,
       },
       {
         _id: bobs,
@@ -364,6 +367,7 @@ describe('loans.incoming', () => {
         toolId,
         toolName: 'Cordless drill',
         borrowerName: 'Bob',
+        lastAutomation: null,
       },
     ])
     expect((await asBob.query(api.loans.incoming, {})).map((r) => r.borrowerName)).toEqual(['Alice'])

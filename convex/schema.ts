@@ -27,6 +27,12 @@ export const loanStatus = v.union(
   v.literal('returned'),
 )
 
+/** Which n8n automation acted on a loan. */
+export const automationKind = v.union(v.literal('request_notification'), v.literal('overdue_reminder'))
+
+/** How an automation run for a loan ended. A `sent` record is final; a `failed` one can become `sent`. */
+export const automationStatus = v.union(v.literal('sent'), v.literal('failed'))
+
 /** What a signed-in user may do beyond their own listings and loans. Absent on a user means 'user'. */
 export const userRole = v.union(v.literal('admin'), v.literal('user'))
 
@@ -79,7 +85,25 @@ export default defineSchema({
   })
     .index('by_tool_and_status', ['toolId', 'status'])
     .index('by_borrower', ['borrowerId'])
-    .index('by_owner', ['ownerId']),
+    .index('by_owner', ['ownerId'])
+    // by_status_and_end_date finds overdue loans: approved with an endDate before today.
+    .index('by_status_and_end_date', ['status', 'endDate']),
+
+  // What the n8n workflows did for a loan: one row per notification or daily reminder.
+  automationActivity: defineTable({
+    loanId: v.id('loans'),
+    kind: automationKind,
+    // Idempotency key `<kind>:<loanId>:<ref>`, where ref is the loan status a notification
+    // announced or the UTC date (YYYY-MM-DD) of a reminder. Retried write-backs reuse the row.
+    key: v.string(),
+    ref: v.string(),
+    status: automationStatus,
+    detail: v.optional(v.string()),
+    at: v.number(),
+  })
+    .index('by_key', ['key'])
+    // by_loan_and_at reads a loan's latest activity first.
+    .index('by_loan_and_at', ['loanId', 'at']),
 
   // A tool a signed-in user saved for later. At most one per user and tool.
   bookmarks: defineTable({

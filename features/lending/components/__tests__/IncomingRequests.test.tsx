@@ -120,4 +120,38 @@ describe('IncomingRequests', () => {
     await waitFor(() => expect(mocks.toast.error).toHaveBeenCalledWith('This tool is already on loan'))
     expect(screen.getByRole('button', { name: /approve/i })).toBeEnabled()
   })
+
+  it('shows the latest automation activity from the owner\'s point of view', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2027-03-10T12:00:00Z'))
+    try {
+      mocks.query.mockReturnValue([
+        {
+          ...pending,
+          lastAutomation: {
+            kind: 'request_notification',
+            status: 'sent',
+            at: new Date('2027-03-10T09:00:00Z').getTime(),
+            recipient: 'owner',
+          },
+        },
+        {
+          ...approved,
+          lastAutomation: {
+            kind: 'request_notification',
+            status: 'failed',
+            at: new Date('2027-03-10T11:55:00Z').getTime(),
+            recipient: 'borrower',
+          },
+        },
+        declined,
+      ])
+      render(<IncomingRequests />)
+      expect(within(row(pending.toolName)).getByText('You were notified 3 hours ago')).toBeInTheDocument()
+      expect(within(row(approved.toolName)).getByText("Couldn't notify the borrower 5 minutes ago")).toBeInTheDocument()
+      expect(within(row(declined.toolName)).queryByText(/notif|reminder/i)).not.toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })

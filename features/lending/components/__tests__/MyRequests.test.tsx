@@ -62,4 +62,31 @@ describe('MyRequests', () => {
     expect(within(rows[0]).getByText('Trusted lender')).toBeInTheDocument()
     expect(within(rows[1]).queryByText('Trusted lender')).not.toBeInTheDocument()
   })
+
+  it('shows the latest automation activity on a request, and nothing when there is none', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2027-03-10T12:00:00Z'))
+    try {
+      mocks.query.mockReturnValue([
+        {
+          ...myRequest,
+          status: 'approved',
+          lastAutomation: {
+            kind: 'overdue_reminder',
+            status: 'sent',
+            at: new Date('2027-03-08T12:00:00Z').getTime(),
+            recipient: 'borrower',
+          },
+        },
+        { ...myRequest, _id: loanId(2), toolName: 'Ladder' },
+      ])
+      render(<MyRequests />)
+      const rows = screen.getAllByRole('listitem')
+      const note = within(rows[0]).getByText('Reminder sent 2 days ago')
+      expect(note.closest('time') ?? note.querySelector('time')).toHaveAttribute('dateTime', '2027-03-08T12:00:00.000Z')
+      expect(within(rows[1]).queryByText(/reminder|notified|notify/i)).not.toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })

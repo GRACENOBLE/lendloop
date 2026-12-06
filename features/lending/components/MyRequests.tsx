@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { api } from '@/convex/_generated/api'
 import { useSignedInQuery } from '../hooks/useSignedInQuery'
 import { formatDateRange } from '../dates'
+import { AutomationNote } from './AutomationNote'
 import { LoanStatusBadge, TrustedLenderBadge } from './Badges'
 import { EmptyState } from './EmptyState'
 import { RequestList, RequestListSkeleton } from './RequestList'
@@ -52,6 +53,7 @@ export function MyRequests() {
               <span>from {request.ownerName}</span>
               {request.ownerTrusted && <TrustedLenderBadge />}
             </p>
+            {request.lastAutomation && <AutomationNote activity={request.lastAutomation} viewer="borrower" />}
           </div>
           <LoanStatusBadge status={request.status} />
         </li>

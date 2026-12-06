@@ -123,6 +123,8 @@ features/lending/
     RemoveListingButton.tsx "use client" confirm dialog → tools.remove; renders nothing without canRemove;
                                        optional onRemoveStart / onRemoveFailed callbacks
     MyListings.tsx, MyRequests.tsx, IncomingRequests.tsx, MyBookmarks.tsx   "use client"
+    AutomationNote.tsx   "use client"  one line under a request: the loan's lastAutomation from the viewer's side
+                                       (describeAutomation); see automation.md
     ToolCard.tsx, ToolGrid.tsx (+ ToolGridSkeleton; `dense`), ToolImage.tsx, CategoryNav.tsx,
     Badges.tsx (AvailabilityBadge, LoanStatusBadge, TrustedLenderBadge), EmptyState.tsx, PageHeader.tsx
     (PageContainer; signed-in pages show no visible title, just an sr-only h1), RequestList.tsx (+ RequestListSkeleton), ToolNotFound.tsx
@@ -132,7 +134,7 @@ features/lending/
     useToolFilters.ts    ?category= (any number, comma-separated) and ?q= via nuqs, plus query args
     useBookmarkAfterSignIn.ts   bookmarks the tool on ?bookmark=1 once signed in
   labels.ts            enum orders, display labels, category icons
-  dates.ts, ids.ts, errors.ts, photo.ts, bookmarks.ts   pure helpers, each with a .test.ts
+  dates.ts, ids.ts, errors.ts, photo.ts, bookmarks.ts, automation.ts   pure helpers, each with a .test.ts
 ```
 
 - Only components that use hooks or event handlers have `"use client"`. Presentational pieces (`ToolCard`, `ToolGrid`, `ToolImage`, `CategoryNav`, `Badges`, `EmptyState`, `PageContainer`, `RequestList`, `ToolNotFound`) have none and render inside whichever boundary uses them.

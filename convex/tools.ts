@@ -2,6 +2,7 @@ import { ConvexError, v, type Infer } from 'convex/values'
 import type { Doc, Id } from './_generated/dataModel'
 import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server'
 import { getCurrentUser, isAdmin, requireCurrentUser, upsertCurrentUser } from './lib/auth'
+import { scheduleLoanEvent } from './lib/automation'
 import { isTrustedLender, toolAvailability, toolImageUrl, userName, type Availability } from './lib/lending'
 import { canEditTool, canRemoveTool } from './lib/permissions'
 import { toolCategory, toolCondition } from './schema'
@@ -379,8 +380,8 @@ export const update = mutation({
 /**
  * Removes a listing. The owner, or any admin (`canRemoveTool`). The owner can't remove a
  * tool while it is on loan (`conflict`); an admin can. Deletes the tool's bookmarks and
- * photo and declines its pending requests; approved, returned and declined loans stay as
- * history (the lists skip loans whose tool is gone).
+ * photo and declines its pending requests (each borrower is told, through n8n); approved,
+ * returned and declined loans stay as history (the lists skip loans whose tool is gone).
  */
 export const remove = mutation({
   args: { toolId: v.id('tools') },
@@ -405,7 +406,11 @@ export const remove = mutation({
       .collect()
     const decidedAt = Date.now()
     await Promise.all(
-      pending.map((loan) => ctx.db.patch('loans', loan._id, { status: 'declined', decidedAt })),
+      pending.map(async (loan) => {
+        await ctx.db.patch('loans', loan._id, { status: 'declined', decidedAt })
+        // The event carries the tool's name, so it is safe to delete the tool below.
+        await scheduleLoanEvent(ctx, loan, 'declined', tool.name)
+      }),
     )
 
     // Delete the tool first so releaseImage only finds other listings' references.

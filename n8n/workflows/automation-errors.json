@@ -1,0 +1,149 @@
+{
+  "id": "LendLoopErrors01",
+  "name": "LendLoop \u00b7 Automation errors",
+  "active": false,
+  "nodes": [
+    {
+      "id": "627800d5-836d-551c-a3e8-e7e43d6a2fa6",
+      "name": "When a LendLoop workflow fails",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "13f5284c-c167-5dee-8f0f-d0923c40d888",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        200
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f96d800a-a247-548c-8096-20fb88bb634d",
+              "name": "convexSiteUrl",
+              "value": "https://YOUR-DEPLOYMENT.convex.site",
+              "type": "string"
+            },
+            {
+              "id": "fe01b3cd-4ecd-5a98-9229-4d8cbcb6b32b",
+              "name": "appUrl",
+              "value": "https://YOUR-APP.example.com",
+              "type": "string"
+            },
+            {
+              "id": "08f27dca-2d96-57dd-a407-8f9f8d6bd3c2",
+              "name": "fromEmail",
+              "value": "LendLoop <lendloop@example.com>",
+              "type": "string"
+            },
+            {
+              "id": "2aaebf5f-45ae-5206-b899-7f8645cca1f9",
+              "name": "alertEmail",
+              "value": "ops@example.com",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {},
+        "includeOtherFields": true
+      }
+    },
+    {
+      "id": "436bbe8a-7b13-5af9-8e5d-35f475a02d4c",
+      "name": "Compose alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        200
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Runs when a LendLoop workflow execution fails after its retries. Logs the failure (Railway\n// keeps n8n's logs) and builds an alert email, so no failed run goes unnoticed.\nconst { execution = {}, workflow = {}, trigger } = $json;\nconst error = execution.error ?? trigger?.error ?? {};\nconst where = execution.lastNodeExecuted ? ` at \"${execution.lastNodeExecuted}\"` : '';\nconst summary = `${workflow.name ?? 'A workflow'} failed${where}: ${error.message ?? 'unknown error'}`;\nconsole.error(`[lendloop-automation] ${summary} ${execution.url ?? ''}`.trim());\nreturn {\n  json: {\n    subject: `[LendLoop automation] ${summary}`.slice(0, 200),\n    text: [\n      summary,\n      '',\n      `Workflow: ${workflow.name ?? '?'} (${workflow.id ?? '?'})`,\n      `Execution: ${execution.url ?? execution.id ?? 'not saved'}`,\n      `Mode: ${execution.mode ?? '?'}`,\n      '',\n      error.stack ?? error.description ?? '',\n    ].join('\\n'),\n  },\n};\n"
+      }
+    },
+    {
+      "id": "cb744ff8-a793-5f89-b95d-db144f98235c",
+      "name": "Email the alert",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        660,
+        200
+      ],
+      "parameters": {
+        "fromEmail": "={{ $('Config').first().json.fromEmail }}",
+        "toEmail": "={{ $('Config').first().json.alertEmail }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "text",
+        "text": "={{ $json.text }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "smtp": {
+          "id": "lendloopSmtp0001",
+          "name": "LendLoop SMTP"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    }
+  ],
+  "connections": {
+    "When a LendLoop workflow fails": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Compose alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compose alert": {
+      "main": [
+        [
+          {
+            "node": "Email the alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "saveManualExecutions": true
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

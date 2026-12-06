@@ -23,6 +23,7 @@ A Next.js 16 web app with a [Convex](https://convex.dev) backend, written in Typ
 | Auth | Clerk: custom sign-in forms on Clerk's hooks, sessions in Next.js, tokens verified by Convex |
 | Server-only API | tRPC v11 + React Query v5 |
 | Push notifications | Firebase Cloud Messaging; tokens stored in Convex |
+| Automation | n8n, self-hosted on Railway: loan emails and overdue reminders over signed HTTP ([`docs/automation.md`](docs/automation.md)) |
 | Testing | Vitest + Testing Library, `convex-test`, Playwright |
 | Observability | Sentry |
 | Tooling | pnpm, ESLint, Renovate, GitHub Actions |
@@ -104,6 +105,7 @@ lendloop/
 ├── features/                    # Feature folders
 ├── lib/                         # Utilities, hooks, Convex and tRPC clients
 ├── server/                      # tRPC routers for server-only work
+├── n8n/workflows/               # n8n workflow exports (loan emails, overdue reminders, error alerts)
 ├── docs/                        # Topic docs (convex, data-fetching, auth, …) and adr/
 └── .env.example
 ```
@@ -127,8 +129,11 @@ Convex functions read their own environment variables, set with `npx convex env 
 | Variable | Required | Description |
 |---|---|---|
 | `CLERK_JWT_ISSUER_DOMAIN` | Yes | Clerk Frontend API URL. Convex accepts tokens from this issuer. |
+| `N8N_LOAN_EVENTS_URL` | No | n8n webhook that receives loan events (`https://<n8n-domain>/webhook/lendloop/loan-events`). Unset: nothing is sent; each event is logged as an error and recorded as a failed notification ("Couldn't notify …" in the app). |
+| `N8N_WEBHOOK_SECRET` | No | HMAC secret Convex signs loan events with; same value as n8n's *LendLoop webhook secret* credential. Unset: same as above. |
+| `N8N_API_SECRET` | No | HMAC secret n8n signs `/automation/*` requests with; same value as n8n's *LendLoop API secret* credential. Unset: those routes answer 500. |
 
-See [RUNBOOK.md](RUNBOOK.md) for production setup.
+The `N8N_*` variables are needed only where n8n should send email (production). Without them, local request lists show "Couldn't notify …" after each status change; that is expected. See [`docs/automation.md`](docs/automation.md). See [RUNBOOK.md](RUNBOOK.md) for production setup.
 
 ## Development commands
 

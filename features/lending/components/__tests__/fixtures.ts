@@ -57,6 +57,7 @@ export const myRequest: MyRequest = {
   imageUrl: null,
   ownerName: 'Alice Neighbor',
   ownerTrusted: false,
+  lastAutomation: null,
 }
 
 export const incoming = (status: IncomingRequest['status'], n: number): IncomingRequest => ({
@@ -67,4 +68,5 @@ export const incoming = (status: IncomingRequest['status'], n: number): Incoming
   toolId: toolId(2),
   toolName: `Leaf rake ${n}`,
   borrowerName: `Borrower ${n}`,
+  lastAutomation: null,
 })
