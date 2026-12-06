@@ -167,6 +167,17 @@ describe('ToolDetailView', () => {
     expect(screen.queryByRole('button', { name: /request to borrow/i })).not.toBeInTheDocument()
   })
 
+  it.each([
+    ['my pending request', { myPendingRequest: { _id: loanId(1), startDate: '2027-03-04', endDate: '2027-03-08' } }, /your request is pending/i],
+    ['my own listing', { isMine: true }, /this is your listing/i],
+  ])('shows the note for %s on a muted panel with no outline, like the borrow form', (_, overrides, title) => {
+    mocks.query.mockReturnValue({ ...drillDetail, ...overrides })
+    renderView()
+    const note = screen.getByText(title).closest('[data-part="note"]')!
+    expect(note).toHaveClass('bg-muted')
+    expect(note.className).not.toMatch(/\bborder\b|bg-card/)
+  })
+
   it('mentions that a tool on loan can still be requested for later', () => {
     mocks.query.mockReturnValue({ ...drillDetail, availability: 'on_loan' })
     renderView()

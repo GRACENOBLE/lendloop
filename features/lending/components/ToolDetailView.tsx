@@ -164,7 +164,8 @@ function Note({
   children: React.ReactNode
 }) {
   return (
-    <div className="flex gap-4 rounded-2xl border bg-card p-5">
+    // A muted panel with no outline, like the borrow form it stands in for.
+    <div data-part="note" className="flex gap-4 rounded-2xl bg-muted p-5 sm:p-6">
       <Icon icon={icon} className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
       <div className="space-y-1">
         <p className="font-medium">{title}</p>
