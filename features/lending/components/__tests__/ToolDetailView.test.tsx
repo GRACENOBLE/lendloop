@@ -10,6 +10,8 @@ const mocks = vi.hoisted(() => ({
   query: vi.fn(),
   request: vi.fn(),
   addBookmark: vi.fn(),
+  removeTool: vi.fn(),
+  push: vi.fn(),
   auth: { isLoading: false, isAuthenticated: true },
   toast: { success: vi.fn(), error: vi.fn() },
 }))
@@ -23,11 +25,13 @@ vi.mock('convex/react', async () => {
       const name = getFunctionName(ref)
       if (name === 'loans:request') return mocks.request
       if (name === 'bookmarks:add') return mocks.addBookmark
+      if (name === 'tools:remove') return mocks.removeTool
       throw new Error(`unexpected mutation ${name}`)
     },
   }
 })
 vi.mock('sonner', () => ({ toast: mocks.toast }))
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push }) }))
 vi.mock('../BookmarkButton', () => ({
   BookmarkButton: ({ toolName }: { toolName: string }) => <button type="button">Bookmark {toolName}</button>,
 }))
@@ -108,6 +112,48 @@ describe('ToolDetailView', () => {
     renderView()
     expect(screen.getByText('On loan')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /request to borrow/i })).toBeInTheDocument()
+  })
+})
+
+describe('ToolDetailView permissions', () => {
+  it('shows the Trusted lender mark beside the owner when an admin vouched for them', () => {
+    mocks.query.mockReturnValue({ ...drillDetail, ownerTrusted: true })
+    renderView()
+    expect(screen.getByText('Lent by Alice Neighbor')).toBeInTheDocument()
+    expect(screen.getByText('Trusted lender')).toBeInTheDocument()
+  })
+
+  it('has no Trusted lender mark otherwise', () => {
+    mocks.query.mockReturnValue(drillDetail)
+    renderView()
+    expect(screen.queryByText('Trusted lender')).not.toBeInTheDocument()
+  })
+
+  it('offers no edit or remove actions without canEdit or canRemove', () => {
+    mocks.query.mockReturnValue(drillDetail)
+    renderView()
+    expect(screen.queryByRole('link', { name: /edit listing/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /(delete|remove) listing/i })).not.toBeInTheDocument()
+  })
+
+  it('lets the owner edit or delete the listing (canEdit)', () => {
+    mocks.query.mockReturnValue({ ...drillDetail, isMine: true, canEdit: true, canRemove: true })
+    renderView()
+    expect(screen.getByRole('link', { name: /edit listing/i })).toHaveAttribute(
+      'href',
+      `/listings/${drillDetail._id}/edit`,
+    )
+    expect(screen.getByRole('button', { name: 'Delete listing' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Remove listing' })).not.toBeInTheDocument()
+  })
+
+  it("gives an admin a remove button beside the borrow form on someone else's tool (canRemove, not canEdit)", () => {
+    mocks.query.mockReturnValue({ ...drillDetail, canRemove: true })
+    renderView()
+    expect(screen.getByRole('button', { name: 'Remove listing' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /request to borrow/i })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /edit listing/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Delete listing' })).not.toBeInTheDocument()
   })
 })
 
