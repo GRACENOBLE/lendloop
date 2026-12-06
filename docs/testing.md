@@ -12,6 +12,9 @@ sources:
   - convex/admin.test.ts
   - convex/files.test.ts
   - convex/crons.test.ts
+  - convex/automation.test.ts
+  - convex/http.test.ts
+  - convex/lib/signature.test.ts
   - convex/lib/permissions.test.ts
   - app/(dashboard)/__tests__/dashboard.test.tsx
   - app/(auth)/__tests__/auth-pages.test.tsx
@@ -215,6 +218,61 @@ expect(Object.values(crons.crons)).toContainEqual({
 ```
 
 The job function itself is tested directly in its module's test file.
+
+A function that scheduled another is found in `_scheduled_functions` by name (`convex/automation.test.ts`):
+
+```ts
+import { getFunctionName } from 'convex/server'
+
+const deliver = getFunctionName(internal.automation.deliverLoanEvent)
+const jobs = await t.run((ctx) => ctx.db.system.query('_scheduled_functions').collect())
+const retry = jobs.find((job) => job.name === deliver && job.args[0].attempt === 2)
+expect(retry?.scheduledTime).toBe(NOW + retryDelayMs(1))
+```
+
+convex-test advances its clock about 1 ms per transaction, even with fake timers, so stored times (`at`, `_creationTime`) drift from `vi.setSystemTime`. Compare them with `expect.closeTo`:
+
+```ts
+const aboutAt = (ms: number) => expect.closeTo(ms, -3) // within ±500 ms
+expect(rows[0]).toMatchObject({ status: 'failed', at: aboutAt(NOW) })
+```
+
+### HTTP actions, env vars and `fetch` in Convex tests
+
+HTTP routes (`convex/http.ts`) are called with `t.fetch(path, init)`, which returns a `Response` (`convex/http.test.ts`). Env vars that functions read from `process.env` are set with `vi.stubEnv`; an action's outgoing `fetch` is replaced with `vi.stubGlobal` (`convex/automation.test.ts`, `convex/seed.test.ts`). Undo all of them in `afterEach`:
+
+```ts
+beforeEach(() => {
+  vi.useFakeTimers()
+  vi.setSystemTime(NOW)
+  vi.stubEnv('N8N_API_SECRET', API_SECRET)
+})
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllEnvs()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+// HTTP action, signed as n8n would
+const timestamp = Math.floor(NOW / 1000)
+const res = await t.fetch('/automation/overdue-loans', {
+  method: 'GET',
+  headers: { [TIMESTAMP_HEADER]: String(timestamp), [SIGNATURE_HEADER]: await signPayload(API_SECRET, timestamp, '') },
+})
+expect(res.status).toBe(200)
+
+// Outgoing fetch from an action
+const fetchMock = vi.fn<typeof fetch>(async () => new Response(null, { status: 202 }))
+vi.stubGlobal('fetch', fetchMock)
+await t.action(internal.automation.deliverLoanEvent, { event, attempt: 1 })
+const [url, init] = fetchMock.mock.calls[0]
+```
+
+- "Not configured": stub the variable to `''` (`vi.stubEnv('N8N_API_SECRET', '')`), or leave it unstubbed.
+- Expected `console.warn` / `console.error` are silenced with `vi.spyOn(console, 'error').mockImplementation(() => {})` and asserted with `toHaveBeenCalled()`.
+- Web Crypto rejects a zero-length HMAC key (`importKey` throws), so signing code checks for an empty secret before calling it; test that path explicitly (`convex/lib/signature.test.ts`).
+- Pure signing helpers are tested against a known vector computed with Node's `crypto.createHmac` (the command is in the test's comment).
 
 ### Mocking `convex/react` in Client Component and hook tests
 

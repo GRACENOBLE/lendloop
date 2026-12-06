@@ -4,9 +4,11 @@ last_verified: 2026-12-06
 sources:
   - convex/schema.ts
   - convex/lib/lending.ts
+  - convex/lib/automation.ts
   - convex/lib/permissions.ts
   - convex/tools.ts
   - convex/loans.ts
+  - convex/automation.ts
   - convex/bookmarks.ts
   - convex/admin.ts
   - convex/users.ts
@@ -48,6 +50,7 @@ sources:
   - features/lending/errors.ts
   - features/lending/photo.ts
   - features/lending/bookmarks.ts
+  - features/lending/automation.ts
   - features/lending/hooks/useSignedInQuery.ts
   - features/lending/hooks/useToolFilters.ts
   - features/lending/hooks/useBookmarkAfterSignIn.ts
@@ -69,8 +72,9 @@ Neighbors list tools they own; other signed-in neighbors ask to borrow them for 
 | Table | Fields | Indexes |
 |---|---|---|
 | `tools` | `ownerId` (`users`), `name`, `category`, `condition`, `description`, `imageId?` (`_storage`) | `by_owner`, `by_category`, `by_image` (one listing per photo; used by the orphan sweep); search index `search_name` (`name`, filter on `category`) |
-| `loans` | `toolId`, `ownerId` (denormalized from the tool), `borrowerId`, `startDate`, `endDate` (`YYYY-MM-DD`), `status`, `decidedAt?`, `returnedAt?` | `by_tool_and_status`, `by_borrower`, `by_owner` |
+| `loans` | `toolId`, `ownerId` (denormalized from the tool), `borrowerId`, `startDate`, `endDate` (`YYYY-MM-DD`), `status`, `decidedAt?`, `returnedAt?` | `by_tool_and_status`, `by_borrower`, `by_owner`, `by_status_and_end_date` (overdue loans, for the n8n reminders) |
 | `bookmarks` | `userId`, `toolId`; at most one per user and tool | `by_user` (a user's bookmarks in the order made), `by_user_and_tool`, `by_tool` (clears a removed tool's bookmarks) |
+| `automationActivity` | what n8n did for a loan (notification or daily reminder, `sent` / `failed`); see [automation.md](automation.md#automationactivity-and-idempotency) | `by_key`, `by_loan_and_at` |
 
 Validators exported from `schema.ts` and reused by functions and the UI types:
 
@@ -90,6 +94,16 @@ pending ──approve──▶ approved ──markReturned──▶ returned
 ```
 
 Only the tool's owner (`loan.ownerId === caller`) can approve, decline or mark returned. Each action requires the expected current status (`ownedLoan` in `convex/loans.ts`), otherwise `conflict`. Approving one request does not change other pending requests on the same tool.
+
+Every status a loan reaches is announced by email through n8n (on deployments where `N8N_LOAN_EVENTS_URL` and `N8N_WEBHOOK_SECRET` are set; elsewhere each event is recorded as a failed notification at once, so the request lists show "Couldn't notify …"). The mutation snapshots a loan event and schedules its delivery (`scheduleLoanEvent` in `convex/lib/automation.ts`), so nothing is sent if the mutation throws:
+
+| Mutation | Event | Emailed to |
+|---|---|---|
+| `loans.request` | `pending` | owner |
+| `loans.approve` / `decline` / `markReturned` | `approved` / `declined` / `returned` | borrower |
+| `tools.remove` | `declined`, for each pending request it declines | each borrower |
+
+Delivery, retries and the write-back are in [automation.md](automation.md). Approved loans past their `endDate` also get a daily reminder email from n8n.
 
 ### Availability (`toolAvailability` in `convex/lib/lending.ts`)
 
@@ -126,7 +140,7 @@ Remove (`tools.remove({ toolId })`):
 
 - The owner or any admin (`canRemoveTool`); anyone else gets `forbidden`.
 - The owner can't remove a tool while it is on loan (`conflict`, `this tool is on loan; mark it returned first`). An admin can.
-- Side effects: the tool's bookmarks are deleted (`by_tool`), its pending requests are declined (`decidedAt` set), and its photo is deleted from storage after the tool, unless another listing still uses it (`releaseImage`). Approved, returned and declined loans stay as history; `myRequests` and `incoming` skip them, and `admin.allLoans` shows them with `toolName: null`.
+- Side effects: the tool's bookmarks are deleted (`by_tool`), its pending requests are declined (`decidedAt` set, and a `declined` loan event naming the tool is scheduled for each, so n8n emails each borrower), and its photo is deleted from storage after the tool, unless another listing still uses it (`releaseImage`). Approved, returned and declined loans stay as history; `myRequests` and `incoming` skip them, and `admin.allLoans` shows them with `toolName: null`.
 
 Who may do what is decided on the server only. The UI reads `canEdit` / `canRemove` from `tools.get` and never checks roles (see [convex.md](convex.md#roles-and-permissions)).
 
@@ -142,8 +156,8 @@ Who may do what is decided on the server only. The UI reads `canEdit` / `canRemo
 | `tools.suggest({ search, categories? })` | signed in; `[]` when signed out or the search is blank | `PublicTool[]`: the best 6 name matches, on loan or not, for the top bar's typeahead. The search index matches the last word as a prefix, so "cordless dri" finds "Cordless drill" |
 | `tools.get({ toolId })` | signed in; `null` when signed out or missing | `ToolDetail`: adds `ownerName`, `ownerTrusted`, `myPendingRequest`, `canEdit` (`canEditTool`: owner) and `canRemove` (`canRemoveTool`: owner or admin). Both flags are `false` for a caller with no `users` row |
 | `tools.myListings` | signed in; `[]` otherwise | `MyListing[]`: the caller's tools plus `pendingRequestCount` |
-| `loans.myRequests` | signed in; `[]` otherwise | `MyRequest[]`: caller's requests as borrower, newest first, with tool name/category/photo, `ownerName` and `ownerTrusted` |
-| `loans.incoming` | signed in; `[]` otherwise | `IncomingRequest[]`: requests on the caller's tools, newest first, with `borrowerName` |
+| `loans.myRequests` | signed in; `[]` otherwise | `MyRequest[]`: caller's requests as borrower, newest first, with tool name/category/photo, `ownerName`, `ownerTrusted` and `lastAutomation` |
+| `loans.incoming` | signed in; `[]` otherwise | `IncomingRequest[]`: requests on the caller's tools, newest first, with `borrowerName` and `lastAutomation` |
 | `bookmarks.myBookmarkIds` | signed in; `[]` otherwise | `Id<'tools'>[]`: the tools the caller bookmarked (at most 500), for the bookmark buttons |
 | `bookmarks.myBookmarks` | signed in; `[]` otherwise | `ToolSummary[]`: the caller's bookmarked tools, most recently bookmarked first; deleted tools skipped |
 | `admin.allLoans({ paginationOpts })` | admin (`requireAdmin`); throws `unauthorized` / `forbidden` otherwise | `PaginationResult<AdminLoan>`: every loan and request, newest first, with `toolName` (`null` once the tool is removed), `ownerName`, `ownerTrusted`, `borrowerName` |
@@ -154,7 +168,9 @@ Both lists order newest first. With a non-blank `search` (trimmed, cut to 100 ch
 
 `myRequests` and `incoming` skip loans whose tool was deleted. `userName` returns `'Former neighbor'` for a deleted user.
 
-The interfaces (`PublicTool`, `CategoryCounts`, `ToolSummary`, `ToolDetail`, `MyListing`, `MyRequest`, `IncomingRequest`, `AdminLoan`) and types (`ToolCategory`, `ToolCondition`, `LoanStatus`) are exported from `convex/tools.ts` / `convex/loans.ts` / `convex/admin.ts` and imported by the UI.
+`lastAutomation` (`LoanAutomation | null`, from `latestAutomation` in `convex/lib/automation.ts`) is the loan's newest `automationActivity` row: `{ kind, status, at, recipient }`, where `recipient` is `'owner'` only for the new-request notification. `null` until n8n has acted on the loan.
+
+The interfaces (`PublicTool`, `CategoryCounts`, `ToolSummary`, `ToolDetail`, `MyListing`, `MyRequest`, `IncomingRequest`, `LoanAutomation`, `AdminLoan`) and types (`ToolCategory`, `ToolCondition`, `LoanStatus`) are exported from `convex/tools.ts` / `convex/loans.ts` / `convex/admin.ts` and imported by the UI.
 
 ## Routes and views
 
@@ -186,6 +202,7 @@ The interfaces (`PublicTool`, `CategoryCounts`, `ToolSummary`, `ToolDetail`, `My
 - `EditListing` (`/listings/[toolId]/edit`) reads `tools.get` with `useSignedInQuery`: `ListingFormSkeleton` while loading, `ToolNotFound` for `null`, and an "Only the owner can edit this listing" `EmptyState` (link back to the tool) when `!canEdit`. Otherwise it renders `ListingForm` prefilled from the tool; saving calls `tools.update`, toasts "Saved your changes to <name>.", and returns to `/tools/<id>`. Cancel also goes to the tool page.
 - `NewListingForm` and `EditListing` share `ListingForm` (`features/lending/components/ListingForm.tsx`): react-hook-form + zod, `submitLabel` / `submittingLabel` / `cancelHref`, and `onSubmit(values, photo)` where `photo` is a `PhotoChange`: a storage id for a new upload, `null` when an existing photo was removed, `undefined` when unchanged (or none, for a new listing). `NewListingForm` sends `imageId` only for an id; `EditListing` sends it unless `undefined`. When editing, the current photo shows ("Current photo", with "Replace photo" and "Remove photo") until removed or a replacement finishes uploading.
 - `ToolCard` links every card to `/tools/<id>`, including on the public feed. It has no border or card surface: the photo sits in a rounded square tile (`ToolImage` with `aspect-square`), and the name and any `children` sit under it, with no category line on any grid. The availability badge (when given) and "Yours" (`isMine`) sit over the photo's top-left corner (`data-testid="tool-card-badges"`), on solid frosted backgrounds (`bg-background/90 backdrop-blur-sm`) so they read over any photo. `AvailabilityBadge` sets `text-[0.6875rem] leading-none` so the label centers in the 20px pill, and its dot is `shrink-0` and `size-[round(0.375rem,1px)]` so it stays round: Chrome snaps a box's edges to whole pixels, so at a fractional size (0.375rem is ~7.4px on a scaled-up wide screen) the dot could paint 8×7. Rounded to whole pixels, width and height snap alike. It is green (`bg-success`) when available, grey on loan. `action` puts a control over the photo's top-right corner, beside the link rather than inside it (a button can't go in a link): `PublicToolFeed`, `ToolBoard` (not on your own tools) and `MyBookmarks` pass a `BookmarkButton`.
+- `MyRequests` and `IncomingRequests` rows show `AutomationNote` (`features/lending/components/AutomationNote.tsx`) under the request when `lastAutomation` isn't `null`, with `viewer="borrower"` / `viewer="owner"`: one muted `text-xs` line such as "Owner notified 3 hours ago", "You were notified yesterday" or "Reminder sent 2 days ago", red with an alert icon when it failed ("Couldn't notify the borrower 5 minutes ago"). The wording comes from `describeAutomation` (`features/lending/automation.ts`); full table in [automation.md](automation.md#ui-featureslending).
 - `AppSidebar` `navItems`, each with a `group`: Lending (Board `/tools`, My listings, My requests, Bookmarks, Incoming requests), Account (Dashboard, Settings) and Admin (All loans `/admin/loans`). The Admin group (`AdminNav`) renders only when `useQuery(api.users.me)` returns `isAdmin: true`; it is hidden while loading and when signed out. Hiding it is tidiness only: the page and `admin.*` check the role themselves. The current page's item is lit (`isActivePath`: the page or any page under it, so `/tools/<id>` lights Board).
 
 ### Invalid tool ids
@@ -300,6 +317,7 @@ UI handling:
 | `ids.ts` | `isConvexIdShape` |
 | `errors.ts` | `errorMessage` |
 | `photo.ts` | `MAX_PHOTO_BYTES`, `photoProblem` |
+| `automation.ts` | `timeAgo`, `describeAutomation` (the `AutomationNote` label) |
 
 ## Seeding (dev only)
 
@@ -346,9 +364,10 @@ CC BY and CC BY-SA require crediting the author and the license. Keep this table
 ## Tests
 
 - `convex/tools.test.ts`, `convex/loans.test.ts`, `convex/seed.test.ts` — `convex-test` (`seed.test.ts` stubs `fetch` with `vi.stubGlobal` for `seedPhotos`)
+- `convex/automation.test.ts` — loan events scheduled by `loans.*` and `tools.remove`, delivery and retries, `recordActivity`, `overdueLoans`, `lastAutomation` on both lists; `convex/http.test.ts` — the `/automation/*` routes
 - `convex/seedImages.test.ts` — every seeded tool has exactly one `SEED_IMAGES` entry
-- `features/lending/*.test.ts` — utilities; `features/lending/hooks/useSignedInQuery.test.ts`
-- `features/lending/components/__tests__/` — component tests with `convex/react` mocked; shared data in `fixtures.ts` (includes `EditListing`, `RemoveListingButton`, `Badges`, `ToolDetailView`, `MyRequests`)
+- `features/lending/*.test.ts` — utilities (incl. `automation.test.ts`); `features/lending/hooks/useSignedInQuery.test.ts`
+- `features/lending/components/__tests__/` — component tests with `convex/react` mocked; shared data in `fixtures.ts` (`lastAutomation: null` by default; includes `EditListing`, `RemoveListingButton`, `Badges`, `ToolDetailView`, `MyRequests`, `IncomingRequests`, `AutomationNote`)
 - `features/admin/components/__tests__/AdminLoans.test.tsx` — mocks `usePaginatedQuery` and asserts `'skip'` for non-admins
 - `app/(dashboard)/__tests__/tool-error.test.tsx`, `app/(dashboard)/__tests__/edit-listing-error.test.tsx` — the tool and edit page error boundaries
 - `e2e/lending.spec.ts` — sign-in redirects with `redirect_url` (including `/admin/loans`) and the public home page

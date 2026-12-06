@@ -72,8 +72,11 @@ There is no separate staging environment: PR previews are where changes are trie
 | Variable | Required | Description |
 |---|---|---|
 | `CLERK_JWT_ISSUER_DOMAIN` | Yes | Clerk Frontend API URL of the matching Clerk instance (`https://<app>.clerk.accounts.dev` for development, `https://clerk.<your-domain>` for production). Convex only accepts tokens from this issuer. |
+| `N8N_LOAN_EVENTS_URL` | Production | n8n webhook for loan events: `https://n8n-production-f858a4d0.up.railway.app/webhook/lendloop/loan-events`. Unset: nothing is sent; each event logs an error and is recorded at once as a failed notification. |
+| `N8N_WEBHOOK_SECRET` | Production | HMAC secret Convex signs loan events with. Same value as the n8n credential *LendLoop webhook secret*. Unset: same as above. |
+| `N8N_API_SECRET` | Production | HMAC secret n8n signs `/automation/*` requests with. Same value as the n8n credential *LendLoop API secret*. Unset: those routes answer `500`. |
 
-Set these on every deployment, including each preview deployment's defaults (dashboard → Project settings → Environment variables for preview deployments).
+Set `CLERK_JWT_ISSUER_DOMAIN` on every deployment, including each preview deployment's defaults (dashboard → Project settings → Environment variables for preview deployments). Set the `N8N_*` variables on production only: there is one n8n instance and it emails real people, so previews and dev deployments leave them unset. There, every loan status change is recorded as a failed notification and the request lists show "Couldn't notify …"; that is expected. On production, the same line after every change means a variable is missing or misspelled. See [n8n](#lendloop-workflows) and [docs/automation.md](docs/automation.md).
 
 ---
 
@@ -129,6 +132,8 @@ An unknown `clerkUserId` throws `not_found`, usually because the person hasn't s
 - [ ] Vercel's Production `CONVEX_DEPLOY_KEY` is the production deploy key, and Preview uses the preview key
 - [ ] Production Vercel uses the Clerk `pk_live_…` / `sk_live_…` keys, not test keys
 - [ ] `CLERK_JWT_ISSUER_DOMAIN` on the production Convex deployment is the Clerk production Frontend API URL
+- [ ] `N8N_LOAN_EVENTS_URL`, `N8N_WEBHOOK_SECRET` and `N8N_API_SECRET` are set on the production Convex deployment, and the two secrets match the n8n credentials
+- [ ] The three LendLoop workflows are imported, their **Config** nodes point at the production Convex site URL and app URL, and the two triggered workflows are active (see [LendLoop workflows](#lendloop-workflows))
 
 ### Data and auth
 - [ ] Every query and mutation that reads or writes user data checks the caller (`convex/lib/auth.ts`)
@@ -229,6 +234,9 @@ There are no migration files. `convex/schema.ts` is the schema, and `convex depl
 |---|---|
 | Vercel → Environment Variables | Web variables and `CONVEX_DEPLOY_KEY`, per environment |
 | Convex dashboard → Environment Variables | Variables read by Convex functions, per deployment |
+| n8n → Credentials | The two LendLoop HMAC secrets (mirroring `N8N_WEBHOOK_SECRET` / `N8N_API_SECRET`) and SMTP. Encrypted with `N8N_ENCRYPTION_KEY` |
+
+The n8n shared secrets have their own procedure: [Rotating the shared secrets](#rotating-the-shared-secrets).
 
 **Rotation procedure:**
 1. Generate the new value (new deploy key, service account key, etc.).
@@ -262,6 +270,7 @@ Or revert the commit on `main` and run `make deploy-prod`, which redeploys both 
 - **Function health and usage:** Convex dashboard → Health / Usage
 - **Web errors:** Sentry via `NEXT_PUBLIC_SENTRY_DSN` (Next.js Sentry plugin)
 - **Web runtime logs:** Vercel → Logs
+- **Automation (n8n):** error-workflow alert emails, n8n → Executions, `failed` lines on the request lists; see [Seeing automation failures](#seeing-automation-failures)
 
 ---
 
@@ -324,6 +333,97 @@ railway connect Postgres                        # psql into n8n's database
 **Upgrading:** read n8n's release notes and breaking changes for the target version, then back up the database. Change the service image tag (Railway → `n8n` → Settings → Source), then deploy the staged change. Confirm that `railway logs --service n8n` shows `Version: <new version>`. Don't downgrade after an upgrade has run its migrations.
 
 **Backups:** Railway Postgres → Backups (enable scheduled backups), plus a copy of `N8N_ENCRYPTION_KEY`. Workflows can also be exported from the editor or with `n8n export:workflow --all` over `railway ssh`.
+
+### LendLoop workflows
+
+How the integration works (signing, routes, retries, idempotency): [docs/automation.md](docs/automation.md). The workflows are versioned in `n8n/workflows/`:
+
+| File | Workflow id | Name |
+|---|---|---|
+| `automation-errors.json` | `LendLoopErrors01` | LendLoop · Automation errors |
+| `loan-event-notifications.json` | `LendLoopEvents01` | LendLoop · Loan event notifications |
+| `overdue-reminders.json` | `LendLoopOverdue1` | LendLoop · Overdue reminders (daily 09:00 `Africa/Addis_Ababa`) |
+
+The second and third name `LendLoopErrors01` as their error workflow.
+
+#### Credentials
+
+Secrets live in n8n credentials, not in `$env`: n8n 3.4.4 denies `$env` in nodes by default, and that default is kept. Create these in n8n → **Credentials** before importing, with exactly these names (the exports reference them by name and id):
+
+| Name (id in the exports) | Type | Value | Used by |
+|---|---|---|---|
+| `LendLoop webhook secret` (`lendloopWebhkKey`) | **Crypto**, field *Hmac Secret* | Same value as Convex `N8N_WEBHOOK_SECRET` | *Sign received body* (loan events) |
+| `LendLoop API secret` (`lendloopApiKey01`) | **Crypto**, field *Hmac Secret* | Same value as Convex `N8N_API_SECRET` | *Sign request*, *Sign write-back* (both workflows) |
+| `LendLoop SMTP` (`lendloopSmtp0001`) | **SMTP** | The mail provider's host, port, user, password | *Send email*, *Send reminder*, *Email the alert* |
+
+A Crypto credential left blank fails closed: its node throws "No HMAC secret set in credentials", so nothing is accepted or sent with an empty key.
+
+Generate each HMAC secret separately, e.g. `openssl rand -hex 32`, and set the same value in Convex:
+
+```bash
+npx convex env set --prod N8N_WEBHOOK_SECRET <webhook secret>
+npx convex env set --prod N8N_API_SECRET <api secret>
+npx convex env set --prod N8N_LOAN_EVENTS_URL https://n8n-production-f858a4d0.up.railway.app/webhook/lendloop/loan-events
+```
+
+#### Importing workflows
+
+1. Open a shell in the n8n container (`railway ssh --service n8n`, from the directory linked to `lendloop-n8n`) and put the three files there, e.g. `mkdir -p /home/node/.n8n/import`, then paste each with `cat > /home/node/.n8n/import/<file> <<'EOF' … EOF`.
+2. Import the error workflow first (or all three in one go), so `LendLoopErrors01` exists when the others point at it. `import:workflow` keeps the ids in the files:
+   ```bash
+   n8n import:workflow --input=/home/node/.n8n/import/automation-errors.json
+   n8n import:workflow --input=/home/node/.n8n/import/loan-event-notifications.json
+   n8n import:workflow --input=/home/node/.n8n/import/overdue-reminders.json
+   ```
+   Importing through the editor (*Import from File*) into a new workflow gives it a new id; then set each workflow's Settings → **Error workflow** to *LendLoop · Automation errors* by hand.
+3. In the editor, open each workflow and edit its **Config** node, which ships with placeholders:
+   - `convexSiteUrl`: the production deployment's HTTP Actions URL, `https://<deployment>.convex.site` (not `.convex.cloud`), no trailing slash
+   - `appUrl`: the production web app URL, used for links in emails
+   - `fromEmail`: the sender, e.g. `LendLoop <lendloop@your-domain>`
+   - `alertEmail` (error workflow only): who receives failure alerts
+
+   Check every Crypto and Send Email node shows its credential; select it if not. Save.
+4. Activate the two triggered workflows:
+   ```bash
+   n8n publish:workflow --id=LendLoopEvents01
+   n8n publish:workflow --id=LendLoopOverdue1
+   ```
+   or with the editor's toggle. The loan-event webhook (`/webhook/lendloop/loan-events`) answers only while its workflow is active; until then Convex's deliveries fail and retry.
+5. Check: run *Overdue reminders* by hand (below). A green execution whose *Fetch overdue loans* node got `200` proves `convexSiteUrl` and the API secret.
+
+#### Updating workflows
+
+- Re-importing a file with the same id replaces the workflow, **including its Config node, which goes back to the placeholders**. Re-enter the Config values afterwards and activate it again (the exports are saved inactive).
+- After changing a workflow in the editor, export it back to the repo (`n8n export:workflow --id=<id> --output=<file>`), put the Config placeholders back, and commit. Exports carry credential names and ids, never their values.
+
+#### Rotating the shared secrets
+
+`N8N_WEBHOOK_SECRET` and `N8N_API_SECRET` each live in two places, which must match:
+
+1. Generate a new value (`openssl rand -hex 32`).
+2. Set it in Convex (`npx convex env set --prod N8N_WEBHOOK_SECRET <new>`, or `N8N_API_SECRET`) and in the matching n8n credential (Credentials → *LendLoop webhook secret* / *LendLoop API secret* → *Hmac Secret*), one right after the other.
+3. While the two differ, requests fail with `401`:
+   - Webhook secret: n8n rejects loan events with `401` (visible only in n8n → Executions; no alert). Convex retries every event for about 42 minutes (30 s, 2 min, 8 min, 32 min), so events retried after both sides match still go through.
+   - API secret: reminder fetches and write-backs fail after n8n's 3 tries, with an alert. Rotate away from 09:00 so the daily run isn't caught in between; a reminder whose run failed goes out on the next run.
+4. Check: run *Overdue reminders* by hand (API secret); watch the next loan event's execution succeed (webhook secret).
+
+Leaked secret: rotate it straight away. Anyone holding the API secret can read overdue loans (names, emails) and write activity rows; anyone holding the webhook secret can make n8n send LendLoop emails, with names and tool names of their choosing, to any address.
+
+#### Running reminders by hand
+
+Editor → *LendLoop · Overdue reminders* → **Execute workflow** (runs from the *Run now* trigger). It does what the 09:00 run does. Safe to repeat: Convex leaves out loans already reminded that UTC day, so only new or previously failed reminders are sent.
+
+#### Seeing automation failures
+
+| Where | What |
+|---|---|
+| Error-workflow email to `alertEmail` | Every failed execution of the two workflows: Convex unreachable or erroring (overdue fetch, write-backs), an empty Crypto credential secret, code errors outside the compose step. Includes the execution URL. Not rejected signatures |
+| n8n → **Executions** | Every execution (all are saved), with each node's input and output. Filter by status *Error*. Rejected (`401`) loan events show only here, as successful executions that took the *Reject (401)* branch |
+| The app's request lists | A red "Couldn't notify …" / "Reminder couldn't be sent …" line: an email that failed (no email on file, compose or SMTP error), an event Convex couldn't deliver after 5 attempts, or n8n not configured on that deployment |
+| `npx convex logs --prod` | `loan event … attempt N failed … retrying`, `loan event … undeliverable`, `loan event … not sent: set N8N_LOAN_EVENTS_URL and N8N_WEBHOOK_SECRET`, `N8N_API_SECRET is not set` |
+| `railway logs --service n8n` | `[lendloop-automation] …` lines written by the error workflow |
+
+A user's email failing (compose error, bad address, SMTP down after 3 tries) doesn't fail the execution: it is recorded as `failed` activity and shows in the app, not as an alert. Failed notifications aren't resent; failed reminders are retried by the next run.
 
 ### Known limitations
 

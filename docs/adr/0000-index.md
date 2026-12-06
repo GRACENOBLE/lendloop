@@ -30,6 +30,7 @@ Each ADR follows this structure:
 | [0012](0012-n8n-on-railway.md) | Self-hosted n8n on Railway for workflow automation | Accepted |
 | [0013](0013-roles-in-convex.md) | Roles stored and enforced in Convex | Accepted |
 | [0014](0014-custom-auth-forms.md) | Custom sign-in and sign-up forms on Clerk's hooks | Accepted |
+| [0015](0015-signed-n8n-integration.md) | Signed HTTP between Convex and n8n, with an outbox and idempotent write-backs | Accepted |
 
 ## Adding a new ADR
 

@@ -7,6 +7,10 @@ sources:
   - convex/lib/auth.ts
   - convex/lib/permissions.ts
   - convex/lib/lending.ts
+  - convex/lib/signature.ts
+  - convex/lib/automation.ts
+  - convex/automation.ts
+  - convex/http.ts
   - convex/users.ts
   - convex/notifications.ts
   - convex/files.ts
@@ -21,6 +25,9 @@ sources:
   - convex/admin.test.ts
   - convex/files.test.ts
   - convex/crons.test.ts
+  - convex/automation.test.ts
+  - convex/http.test.ts
+  - convex/lib/signature.test.ts
   - convex/lib/permissions.test.ts
   - lib/convex/ConvexClientProvider.tsx
 ---
@@ -42,6 +49,15 @@ Deployment environment variables are set with the CLI, not `.env.local`:
 ```bash
 npx convex env set CLERK_JWT_ISSUER_DOMAIN https://<your-app>.clerk.accounts.dev
 ```
+
+| Variable | Required | Read by | When unset |
+|---|---|---|---|
+| `CLERK_JWT_ISSUER_DOMAIN` | Yes | `auth.config.ts` | Pushing to the deployment fails |
+| `N8N_LOAN_EVENTS_URL` | Production | `automation.deliverLoanEvent` | Nothing is sent: `console.error` and an immediate `failed` `request_notification`, no retries. On a deployment without n8n (dev, previews) every status change shows "Couldn't notify …"; expected |
+| `N8N_WEBHOOK_SECRET` | Production | `automation.deliverLoanEvent` (signs events) | Same as above |
+| `N8N_API_SECRET` | Production | `http.ts` (verifies `/automation/*` requests) | Every `/automation/*` request gets `500` (fail closed) |
+
+The three `N8N_*` values and where each is mirrored in n8n: [automation.md](automation.md#secrets).
 
 ## Auth
 
@@ -101,10 +117,11 @@ Add `--prod` for the production deployment. The Clerk user id is the `clerkUserI
 | `users` | `clerkUserId`, `name`, `email?`, `photoUrl?`, `role?` (`userRole`: `admin` \| `user`), `trustedLender?` | `by_clerk_user_id` |
 | `fcmTokens` | `userId`, `token`, `platform` (`android` \| `ios` \| `web`) | `by_token`, `by_user` |
 | `tools` | `ownerId`, `name`, `category` (`toolCategory`), `condition` (`toolCondition`), `description`, `imageId?` (`_storage`) | `by_owner`, `by_category`, `by_image` (keeps a photo to one listing; `files.sweepOrphanUploads` checks it); search index `search_name` (`name`, filter on `category`) |
-| `loans` | `toolId`, `ownerId` (denormalized from the tool), `borrowerId`, `startDate`, `endDate` (`YYYY-MM-DD`), `status` (`loanStatus`), `decidedAt?`, `returnedAt?` | `by_tool_and_status`, `by_borrower`, `by_owner` |
+| `loans` | `toolId`, `ownerId` (denormalized from the tool), `borrowerId`, `startDate`, `endDate` (`YYYY-MM-DD`), `status` (`loanStatus`), `decidedAt?`, `returnedAt?` | `by_tool_and_status`, `by_borrower`, `by_owner`, `by_status_and_end_date` (overdue loans: `approved` with `endDate` before today) |
+| `automationActivity` | `loanId`, `kind` (`automationKind`: `request_notification` \| `overdue_reminder`), `key` (`<kind>:<loanId>:<ref>`), `ref` (loan status or reminder UTC date), `status` (`automationStatus`: `sent` \| `failed`), `detail?`, `at` | `by_key` (idempotency), `by_loan_and_at` (a loan's newest activity) |
 | `bookmarks` | `userId`, `toolId` | `by_user`, `by_user_and_tool`, `by_tool` (clears a removed tool's bookmarks) |
 
-`schema.ts` also exports the shared validators `platform`, `toolCategory`, `toolCondition`, `loanStatus` and `userRole`; functions use them in `args`, and modules derive TS types with `Infer<typeof …>`. See [lending.md](lending.md) for the tools/loans domain.
+`schema.ts` also exports the shared validators `platform`, `toolCategory`, `toolCondition`, `loanStatus`, `automationKind`, `automationStatus` and `userRole`; functions use them in `args`, and modules derive TS types with `Infer<typeof …>`. See [lending.md](lending.md) for the tools/loans domain and [automation.md](automation.md) for `automationActivity`.
 
 Index names are snake_case `by_<field>` (`by_clerk_user_id`, `by_token`, `by_user`). Name a multi-field index `by_<field>_and_<field>` after its fields in order, e.g. `loans.by_tool_and_status` (`['toolId', 'status']`), queried as `.withIndex('by_tool_and_status', (q) => q.eq('toolId', id).eq('status', 'approved'))`. Name a full-text search index `search_<field>` after its search field, e.g. `tools.search_name`, queried as `.withSearchIndex('search_name', (q) => q.search('name', term).eq('category', category))`; results come in relevance order, so `.order()` does not apply.
 
@@ -124,10 +141,13 @@ Change the schema by editing `schema.ts`. `convex dev` applies it on push and re
 | `tools` | `list({ categories?, search? })`, `suggest({ search, categories? })`, `get({ toolId })`, `myListings` | query | optional (`[]` / `null` when signed out). `get` also returns `ownerTrusted`, `canEdit` (`canEditTool`) and `canRemove` (`canRemoveTool`); both flags are `false` for a caller with no `users` row |
 | `tools` | `create({ name, category, condition, description, imageId? })` | mutation | required. `imageId` must exist and not be used by any other listing (`requireImage`) |
 | `tools` | `update({ toolId, name, category, condition, description, imageId? })` | mutation | required; owner only (`canEditTool`), admins included. `imageId`: omitted keeps the photo, `null` removes it, an id replaces it; a replaced or removed photo is deleted from storage once no other listing uses it (`releaseImage`). A new id goes through `requireImage`; passing the tool's current id is not a change and is not checked |
-| `tools` | `remove({ toolId })` | mutation | required; owner or admin (`canRemoveTool`). Owner can't remove while on loan; an admin can. Deletes the tool's bookmarks and photo, declines its pending requests, keeps other loans as history |
-| `loans` | `myRequests`, `incoming` | query | optional (`[]` when signed out). `myRequests` rows include `ownerTrusted` |
-| `loans` | `request({ toolId, startDate, endDate })` | mutation | required; not the tool's owner |
-| `loans` | `approve({ loanId })`, `decline({ loanId })`, `markReturned({ loanId })` | mutation | required; tool owner only, admins included |
+| `tools` | `remove({ toolId })` | mutation | required; owner or admin (`canRemoveTool`). Owner can't remove while on loan; an admin can. Deletes the tool's bookmarks and photo, declines its pending requests (scheduling a `declined` loan event for each), keeps other loans as history |
+| `loans` | `myRequests`, `incoming` | query | optional (`[]` when signed out). `myRequests` rows include `ownerTrusted`; both include `lastAutomation` (`LoanAutomation \| null`) |
+| `loans` | `request({ toolId, startDate, endDate })` | mutation | required; not the tool's owner. Schedules a `pending` loan event |
+| `loans` | `approve({ loanId })`, `decline({ loanId })`, `markReturned({ loanId })` | mutation | required; tool owner only, admins included. Each schedules a loan event for the new status |
+| `automation` | `deliverLoanEvent({ event, attempt })` | internal action | not callable from clients; scheduled by the loan mutations (`scheduleLoanEvent` in `lib/automation.ts`). POSTs the signed event to n8n, retries itself with backoff, records a `failed` activity after 5 attempts, or at once when the `N8N_*` URL or secret is unset |
+| `automation` | `recordActivity({ loanId, kind, ref, status, detail? })` | internal mutation | not callable from clients; via `POST /automation/activity` and `deliverLoanEvent`. `loanId` is a `v.string()` resolved with `ctx.db.normalizeId('loans', …)`. Idempotent per key; returns `'created' \| 'updated' \| 'unchanged'` |
+| `automation` | `overdueLoans({ today })` | internal query | not callable from clients; via `GET /automation/overdue-loans`. Returns `OverdueLoan[]` |
 | `bookmarks` | `myBookmarkIds`, `myBookmarks` | query | optional (`[]` when signed out) |
 | `bookmarks` | `add({ toolId })`, `remove({ toolId })` | mutation | required |
 | `admin` | `allLoans({ paginationOpts })` | query | admin (`requireAdmin`). Every loan, newest first, paginated, as `AdminLoan` (`toolName` is `null` when the tool was removed; includes `ownerTrusted`) |
@@ -144,6 +164,21 @@ See [storage.md](storage.md) and [fcm.md](fcm.md) for the upload and push-token 
 
 Shared lending helpers live in `convex/lib/lending.ts`: `toolAvailability`, `toolImageUrl`, `userName`, `isTrustedLender`, `parseIsoDate`, `validateLoanDates`, `MAX_LOAN_DAYS`. `parseIsoDate` and `MAX_LOAN_DAYS` are also imported by the client (`features/lending/dates.ts`).
 
+Automation helpers live in `convex/lib/automation.ts` (`activityKey`, `utcDate`, `convexErrorData`, `loanEvent`, `scheduleLoanEvent`, `latestAutomation`) and `convex/lib/signature.ts` (`signPayload`, `verifySignature`, `TIMESTAMP_HEADER`, `SIGNATURE_HEADER`, `SIGNATURE_TOLERANCE_SECONDS`). See [automation.md](automation.md).
+
+## HTTP routes (`convex/http.ts`)
+
+Served on `https://<deployment>.convex.site` (not `.convex.cloud`). They exist for the n8n workflows only and use no Clerk auth: each request must carry `x-lendloop-timestamp` and `x-lendloop-signature`, an HMAC-SHA256 of `<timestamp>.<body>` made with `N8N_API_SECRET` (`verifySignature`, 300 s window).
+
+| Route | Calls | Response |
+|---|---|---|
+| `GET /automation/overdue-loans` | `internal.automation.overdueLoans({ today })`, `today` = the UTC date now | `200 { date, loans }` |
+| `POST /automation/activity` | `internal.automation.recordActivity` with the body's `loanId`, `kind`, `ref`, `status`, `detail?` (other fields ignored) | `200 { outcome }` |
+
+Status codes: `400` invalid JSON, body or arguments (incl. `invalid_argument` from the mutation: bad `ref`, or a `loanId` that `ctx.db.normalizeId('loans', …)` rejects); `401` missing, wrong or stale signature; `404` valid loan id, loan deleted (`not_found`); `500` `N8N_API_SECRET` unset. Details: [automation.md](automation.md#http-routes-convexhttpts).
+
+`httpAction`s read the raw body with `request.text()` before verifying, then parse it; `ConvexError` codes from the internal functions are mapped to status codes with `convexErrorData`.
+
 ## Errors
 
 Throw `ConvexError({ code, message })` for failures the client should handle. Codes in use:
@@ -151,8 +186,8 @@ Throw `ConvexError({ code, message })` for failures the client should handle. Co
 | Code | Where |
 |---|---|
 | `unauthorized` | Signed out: `requireIdentity` and everything built on it (`upsertCurrentUser`, so every required-auth mutation). Signed in with no `users` row: `requireCurrentUser` / `requireAdmin` (`admin.allLoans`, `admin.setTrustedLender`) |
-| `invalid_argument` | `tools.create` and `tools.update` (name 1–80 / description 1–280 characters after trimming; `requireImage`: `image not found` when the file isn't in storage, `image is already in use` when another listing, the caller's own included, has it), `loans.request` (dates, via `validateLoanDates`) |
-| `not_found` | Tool: `tools.update`, `tools.remove`, `loans.request`, `bookmarks.add`. Request: `loans.approve` / `decline` / `markReturned`. User: `admin.setTrustedLender` (`userId`), `admin.setRole` (`clerkUserId`) |
+| `invalid_argument` | `tools.create` and `tools.update` (name 1–80 / description 1–280 characters after trimming; `requireImage`: `image not found` when the file isn't in storage, `image is already in use` when another listing, the caller's own included, has it), `loans.request` (dates, via `validateLoanDates`), `automation.recordActivity` (`ref` not a date / not a loan status; `loanId` not a loans id), `automation.overdueLoans` (`today` not a real date) |
+| `not_found` | Tool: `tools.update`, `tools.remove`, `loans.request`, `bookmarks.add`. Request: `loans.approve` / `decline` / `markReturned`. Loan: `automation.recordActivity`. User: `admin.setTrustedLender` (`userId`), `admin.setRole` (`clerkUserId`) |
 | `forbidden` | `tools.update` by anyone but the owner (admins included); `tools.remove` by a non-owner non-admin; `loans.request` on your own tool; `loans.approve` / `decline` / `markReturned` by anyone but the owner (admins included); `admin.allLoans` and `admin.setTrustedLender` by a non-admin |
 | `conflict` | `loans.request` (duplicate pending request), `loans.approve` / `decline` / `markReturned` (wrong status; approving a tool already on loan), `tools.remove` by the owner while the tool is on loan |
 
@@ -162,7 +197,7 @@ The lending UI shows `data.message` through `errorMessage` in `features/lending/
 
 ## Database call style
 
-`convex/tools.ts`, `convex/loans.ts`, `convex/admin.ts`, `convex/seed.ts`, `convex/lib/lending.ts` and their tests pass the table name to by-id calls:
+`convex/tools.ts`, `convex/loans.ts`, `convex/admin.ts`, `convex/automation.ts`, `convex/seed.ts`, `convex/lib/lending.ts`, `convex/lib/automation.ts` and their tests pass the table name to by-id calls:
 
 ```ts
 const tool = await ctx.db.get('tools', toolId)
@@ -219,6 +254,8 @@ export default crons
 > **Warning: the sweep deletes every file in `_storage` older than 24 h that `tools.imageId` does not reference.** `tools.imageId` is the only storage reference it checks. A new feature that stores files (avatars, attachments, seed assets kept outside `tools`, …) must reference them in a way `sweepOrphanUploads` checks (add an indexed lookup to its loop), or its files will be deleted within about 30 hours of upload.
 
 New scheduled jobs go in `convex/crons.ts` and call `internal.*` functions only.
+
+Not crons: loan-event delivery runs through the scheduler (`ctx.scheduler.runAfter(0, internal.automation.deliverLoanEvent, …)` from the mutation, then `runAfter(retryDelayMs(attempt), …)` for each retry), and the daily overdue reminders are scheduled in n8n, which calls `GET /automation/overdue-loans` ([automation.md](automation.md)).
 
 ## Adding a function
 
@@ -290,5 +327,21 @@ it('returns the profile for a signed-in user', async () => {
     schedule: { type: 'interval', hours: 6 },
   })
   ```
+- HTTP actions (`convex/http.test.ts`): `t.fetch(path, init)` calls the routes in `http.ts` and returns a `Response`; build signed headers with `signPayload`:
+
+  ```ts
+  const timestamp = Math.floor(Date.now() / 1000)
+  const res = await t.fetch('/automation/activity', {
+    method: 'POST',
+    headers: { [TIMESTAMP_HEADER]: String(timestamp), [SIGNATURE_HEADER]: await signPayload(API_SECRET, timestamp, body) },
+    body,
+  })
+  expect(res.status).toBe(200)
+  ```
+- Env vars: `vi.stubEnv('N8N_API_SECRET', 'api-secret')` (functions read `process.env`), undone with `vi.unstubAllEnvs()` in `afterEach`. To test "unset", stub it to `''`.
+- Outgoing `fetch` in actions (`convex/automation.test.ts`, `convex/seed.test.ts`): `vi.stubGlobal('fetch', vi.fn<typeof fetch>(async () => new Response(null, { status: 202 })))`, undone with `vi.unstubAllGlobals()`; assert on `fetchMock.mock.calls`.
+- Stored times: convex-test advances its clock about 1 ms per transaction even under fake timers, so assert `at` / `_creationTime` with `expect.closeTo(ms, -3)`, not `toBe`.
+- Scheduled calls are found in `_scheduled_functions` by name: `job.name === getFunctionName(internal.automation.deliverLoanEvent)`; `job.args[0]` holds the args and `job.scheduledTime` the run time.
+- Web Crypto rejects a zero-length HMAC key, so code that signs or verifies must check for an empty secret first (`verifySignature` returns `false`).
 - Pure rules (`convex/lib/permissions.ts`, `isAdmin`) are tested without a backend by passing hand-built `Doc<'users'>` / `Doc<'tools'>` objects (`convex/lib/permissions.test.ts`).
 - Client code that uses `convex/react` is tested by mocking `useQuery` / `useMutation` with `vi.mock('convex/react', ...)`.
