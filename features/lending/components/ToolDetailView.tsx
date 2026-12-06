@@ -45,8 +45,10 @@ export function ToolDetailView({ toolId }: { toolId: Id<'tools'> }) {
     <div className="space-y-8">
       <BackToBoard />
       <div className="grid gap-8 lg:grid-cols-2 lg:gap-12">
-        {/* The name, lender and description sit under the photo rather than beside it, to save height. */}
-        <div data-part="photo-column" className="space-y-4 self-start">
+        {/* The name, lender and description sit under the photo rather than beside it, to save
+            height. Side by side (lg), this column stays put while the form beside it scrolls:
+            sticky in AppScroll, the page's scroller, at the page's own top gap (pt-2). */}
+        <div data-part="photo-column" className="space-y-4 self-start lg:sticky lg:top-2">
           <div className="relative">
             <ToolImage
               src={tool.imageUrl}

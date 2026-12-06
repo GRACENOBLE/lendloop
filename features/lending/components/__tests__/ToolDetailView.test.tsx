@@ -127,6 +127,13 @@ describe('ToolDetailView', () => {
     expect(column).not.toContainElement(screen.getByRole('button', { name: /request to borrow/i }))
   })
 
+  it('keeps the photo column in place on wide screens while the form beside it scrolls', () => {
+    mocks.query.mockReturnValue(drillDetail)
+    renderView()
+    const column = screen.getByRole('img', { name: 'Cordless drill' }).closest('[data-part="photo-column"]')!
+    expect(column).toHaveClass('self-start', 'lg:sticky', 'lg:top-2')
+  })
+
   it('lists availability first among the properties, instead of as a badge over the name', () => {
     mocks.query.mockReturnValue({ ...drillDetail, availability: 'on_loan' })
     const { container } = render(<ToolDetailView toolId={drillDetail._id} />, {
