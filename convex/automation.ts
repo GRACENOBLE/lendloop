@@ -11,12 +11,11 @@ import { automationKind, automationStatus, loanStatus } from './schema'
 export const MAX_DELIVERY_ATTEMPTS = 5
 const DELIVERY_TIMEOUT_MS = 10_000
 const DETAIL_MAX = 500
-// overdueLoans reads at most this many overdue loans per call, the longest overdue first,
-// before filtering. Loans already reminded today, loans whose tool was deleted and loans
-// that stay overdue for good all count towards it, so with more than this many overdue
-// loans the newest are never reminded. Far beyond a neighborhood board; paginate if that
-// ever changes.
-const OVERDUE_LIMIT = 500
+/**
+ * Overdue loans read per page of `overdueLoans`, before filtering. The workflow follows
+ * `nextCursor` until it is null, so every overdue loan is reached however many there are.
+ */
+export const OVERDUE_PAGE_SIZE = 100
 const DAY_MS = 86_400_000
 
 /** What n8n receives when a loan changes status. Signed per `lib/signature.ts`. */
@@ -47,6 +46,12 @@ export interface OverdueLoan {
   toolName: string
   endDate: string
   daysOverdue: number
+}
+
+/** One page of overdue loans; `cursor` continues the walk, null after the last page. */
+export interface OverdueLoansPage {
+  loans: OverdueLoan[]
+  cursor: string | null
 }
 
 /** Wait before attempt `attempt + 1`: 30 s, 2 min, 8 min, 32 min. */
@@ -194,24 +199,26 @@ export const recordActivity = internalMutation({
 })
 
 /**
- * Approved loans whose end date is before `today` (UTC, YYYY-MM-DD), the longest overdue
- * first, for the daily reminder workflow. Leaves out loans already reminded `today`, so a
- * re-run doesn't remind twice, and loans whose tool was deleted. Reads at most
- * OVERDUE_LIMIT loans.
+ * One page of the approved loans whose end date is before `today` (UTC, YYYY-MM-DD), the
+ * longest overdue first, for the daily reminder workflow. Pass `cursor: null` for the first
+ * page, then each page's `cursor` until it is null. Leaves out loans already reminded
+ * `today`, so a re-run doesn't remind twice, and loans whose tool was deleted; a page can
+ * therefore be empty while later pages are not. Reads `pageSize` (default
+ * OVERDUE_PAGE_SIZE) loans per page.
  */
 export const overdueLoans = internalQuery({
-  args: { today: v.string() },
-  handler: async (ctx, { today }): Promise<OverdueLoan[]> => {
+  args: { today: v.string(), cursor: v.union(v.string(), v.null()), pageSize: v.optional(v.number()) },
+  handler: async (ctx, { today, cursor, pageSize = OVERDUE_PAGE_SIZE }): Promise<OverdueLoansPage> => {
     const todayMs = parseIsoDate(today)
     if (todayMs === null) invalid('today must be a real date in YYYY-MM-DD format')
 
-    const loans = await ctx.db
+    const page = await ctx.db
       .query('loans')
       .withIndex('by_status_and_end_date', (q) => q.eq('status', 'approved').lt('endDate', today))
-      .take(OVERDUE_LIMIT)
+      .paginate({ cursor, numItems: pageSize })
 
     const rows: OverdueLoan[] = []
-    for (const loan of loans) {
+    for (const loan of page.page) {
       const endMs = parseIsoDate(loan.endDate)
       const tool = await ctx.db.get('tools', loan.toolId)
       if (endMs === null || !tool) continue
@@ -230,6 +237,6 @@ export const overdueLoans = internalQuery({
         daysOverdue: Math.round((todayMs - endMs) / DAY_MS),
       })
     }
-    return rows
+    return { loans: rows, cursor: page.isDone ? null : page.continueCursor }
   },
 })

@@ -465,12 +465,17 @@ describe('automation.recordActivity', () => {
 })
 
 describe('automation.overdueLoans', () => {
+  /** The loans on the first page for today. */
+  async function overdue(s: Setup) {
+    return (await s.t.query(internal.automation.overdueLoans, { today: day(0), cursor: null })).loans
+  }
+
   it('lists approved loans whose end date is before today, oldest first', async () => {
     const s = await setup()
     const older = await insertLoan(s, { status: 'approved', startDate: day(-10), endDate: day(-4) })
     const newer = await insertLoan(s, { status: 'approved', startDate: day(-3), endDate: day(-1) }, 'user_carol')
 
-    const rows = await s.t.query(internal.automation.overdueLoans, { today: day(0) })
+    const rows = await overdue(s)
 
     expect(rows).toEqual([
       {
@@ -492,14 +497,14 @@ describe('automation.overdueLoans', () => {
     await insertLoan(s, { status: 'pending', startDate: day(-5), endDate: day(-2) })
     await insertLoan(s, { status: 'returned', startDate: day(-5), endDate: day(-2) })
     await insertLoan(s, { status: 'declined', startDate: day(-5), endDate: day(-2) })
-    expect(await s.t.query(internal.automation.overdueLoans, { today: day(0) })).toEqual([])
+    expect(await overdue(s)).toEqual([])
   })
 
   it("leaves out a loan already reminded today, so a re-run doesn't remind twice", async () => {
     const s = await setup()
     const loanId = await insertLoan(s, { status: 'approved', startDate: day(-5), endDate: day(-2) })
     await s.t.mutation(internal.automation.recordActivity, { loanId, kind: 'overdue_reminder', ref: day(0), status: 'sent' })
-    expect(await s.t.query(internal.automation.overdueLoans, { today: day(0) })).toEqual([])
+    expect(await overdue(s)).toEqual([])
   })
 
   it('still lists a loan whose reminder failed today, or was sent on an earlier day', async () => {
@@ -518,7 +523,7 @@ describe('automation.overdueLoans', () => {
       ref: day(-1),
       status: 'sent',
     })
-    const ids = (await s.t.query(internal.automation.overdueLoans, { today: day(0) })).map((row) => row.loanId)
+    const ids = (await overdue(s)).map((row) => row.loanId)
     expect(ids.sort()).toEqual([failedToday, sentYesterday].sort())
   })
 
@@ -526,12 +531,43 @@ describe('automation.overdueLoans', () => {
     const s = await setup()
     await insertLoan(s, { status: 'approved', startDate: day(-5), endDate: day(-2) })
     await s.t.run((ctx) => ctx.db.delete('tools', s.toolId))
-    expect(await s.t.query(internal.automation.overdueLoans, { today: day(0) })).toEqual([])
+    expect(await overdue(s)).toEqual([])
+  })
+
+  it('pages through every overdue loan, ending with a null cursor', async () => {
+    const s = await setup()
+    const ids = [
+      await insertLoan(s, { status: 'approved', startDate: day(-9), endDate: day(-6) }),
+      await insertLoan(s, { status: 'approved', startDate: day(-9), endDate: day(-5) }),
+      await insertLoan(s, { status: 'approved', startDate: day(-9), endDate: day(-4) }),
+    ]
+    const first = await s.t.query(internal.automation.overdueLoans, { today: day(0), cursor: null, pageSize: 2 })
+    expect(first.loans.map((row) => row.loanId)).toEqual(ids.slice(0, 2))
+    expect(first.cursor).toEqual(expect.any(String))
+    const second = await s.t.query(internal.automation.overdueLoans, { today: day(0), cursor: first.cursor, pageSize: 2 })
+    expect(second.loans.map((row) => row.loanId)).toEqual(ids.slice(2))
+    expect(second.cursor).toBeNull()
+  })
+
+  it('keeps paging past loans already reminded today, so later loans are still reached', async () => {
+    const s = await setup()
+    const reminded = [
+      await insertLoan(s, { status: 'approved', startDate: day(-9), endDate: day(-6) }),
+      await insertLoan(s, { status: 'approved', startDate: day(-9), endDate: day(-5) }),
+    ]
+    const later = await insertLoan(s, { status: 'approved', startDate: day(-9), endDate: day(-4) })
+    for (const loanId of reminded) {
+      await s.t.mutation(internal.automation.recordActivity, { loanId, kind: 'overdue_reminder', ref: day(0), status: 'sent' })
+    }
+    const first = await s.t.query(internal.automation.overdueLoans, { today: day(0), cursor: null, pageSize: 2 })
+    expect(first.loans).toEqual([])
+    const second = await s.t.query(internal.automation.overdueLoans, { today: day(0), cursor: first.cursor, pageSize: 2 })
+    expect(second.loans.map((row) => row.loanId)).toEqual([later])
   })
 
   it('rejects a today that is not a real date', async () => {
     const s = await setup()
-    await expect(s.t.query(internal.automation.overdueLoans, { today: '2027-02-30' })).rejects.toThrow()
+    await expect(s.t.query(internal.automation.overdueLoans, { today: '2027-02-30', cursor: null })).rejects.toThrow()
   })
 })
 

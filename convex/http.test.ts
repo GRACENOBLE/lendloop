@@ -2,6 +2,7 @@
 import { convexTest } from 'convex-test'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from './_generated/api'
+import { OVERDUE_PAGE_SIZE } from './automation'
 import type { Id } from './_generated/dataModel'
 import { SIGNATURE_HEADER, SIGNATURE_TOLERANCE_SECONDS, TIMESTAMP_HEADER, signPayload } from './lib/signature'
 import schema from './schema'
@@ -87,7 +88,50 @@ describe('GET /automation/overdue-loans', () => {
           daysOverdue: 2,
         },
       ],
+      nextCursor: null,
     })
+  })
+
+  /** Adds `count` more overdue loans of the same drill, so the list spans pages. */
+  async function addOverdueLoans(t: Awaited<ReturnType<typeof setup>>['t'], loanId: Id<'loans'>, count: number) {
+    await t.run(async (ctx) => {
+      const { toolId, ownerId, borrowerId, startDate, endDate, status } = (await ctx.db.get('loans', loanId))!
+      for (let i = 0; i < count; i++) {
+        await ctx.db.insert('loans', { toolId, ownerId, borrowerId, startDate, endDate, status })
+      }
+    })
+  }
+
+  it('pages with nextCursor, keeping the first page date even after midnight UTC', async () => {
+    const { t, loanId } = await setup()
+    await addOverdueLoans(t, loanId, OVERDUE_PAGE_SIZE)
+    const first = await t.fetch(path, { method: 'GET', headers: await signedHeaders('') })
+    const page1 = await first.json()
+    expect(page1.loans).toHaveLength(OVERDUE_PAGE_SIZE)
+    expect(page1.nextCursor).toEqual(expect.stringMatching(/^2027-03-10\./))
+
+    const nextDay = new Date('2027-03-11T00:00:30Z').getTime()
+    vi.setSystemTime(nextDay)
+    const second = await t.fetch(`${path}?cursor=${encodeURIComponent(page1.nextCursor)}`, {
+      method: 'GET',
+      headers: await signedHeaders('', { at: nextDay }),
+    })
+    expect(second.status).toBe(200)
+    const page2 = await second.json()
+    expect(page2).toMatchObject({ date: TODAY, nextCursor: null })
+    expect(page2.loans).toHaveLength(1)
+    expect(page2.loans[0].daysOverdue).toBe(2)
+  })
+
+  it('rejects a cursor from an older day, or one without a date, with 400', async () => {
+    const { t } = await setup()
+    for (const cursor of ['2027-03-07.abc', 'abc', '2027-02-30.abc']) {
+      const res = await t.fetch(`${path}?cursor=${encodeURIComponent(cursor)}`, {
+        method: 'GET',
+        headers: await signedHeaders(''),
+      })
+      expect(res.status).toBe(400)
+    }
   })
 
   it('rejects a request without a signature with 401 and no data', async () => {

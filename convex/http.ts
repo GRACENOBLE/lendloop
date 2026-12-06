@@ -4,8 +4,12 @@
  * HMAC headers over the raw body, empty for GET). Unsigned, mis-signed or stale requests
  * get 401 and no data; if the secret isn't set, every request gets 500 (fail closed).
  *
- * - `GET /automation/overdue-loans` → `{ date, loans }`: today's UTC date and the approved
- *   loans past their end date that weren't reminded today (`automation.overdueLoans`).
+ * - `GET /automation/overdue-loans[?cursor=…]` → `{ date, loans, nextCursor }`: one page of the
+ *   approved loans past their end date that weren't reminded on `date` (`automation.overdueLoans`).
+ *   The first page uses today's UTC date. While `nextCursor` isn't null, request it as `?cursor=`
+ *   for the next page; the cursor carries the first page's date, so a walk that crosses midnight
+ *   UTC stays on one day. The cursor isn't part of the signature (GET signs an empty body); it
+ *   only picks a page of data the signed request may read, and must be from today or yesterday.
  * - `POST /automation/activity` with `{ loanId, kind, ref, status, detail? }` → `{ outcome }`:
  *   records what a workflow did for a loan (`automation.recordActivity`). Idempotent.
  */
@@ -14,6 +18,7 @@ import type { Infer } from 'convex/values'
 import { internal } from './_generated/api'
 import { httpAction } from './_generated/server'
 import { convexErrorData, utcDate } from './lib/automation'
+import { parseIsoDate } from './lib/lending'
 import { SIGNATURE_HEADER, TIMESTAMP_HEADER, verifySignature } from './lib/signature'
 import { automationKind, automationStatus } from './schema'
 
@@ -73,6 +78,27 @@ function parseActivity(payload: unknown): ActivityArgs | string {
   }
 }
 
+const DAY_MS = 86_400_000
+
+/** `nextCursor` for the client: the walk's date, a dot, then Convex's pagination cursor. */
+function pageCursor(date: string, cursor: string): string {
+  return `${date}.${cursor}`
+}
+
+/**
+ * The date and Convex cursor inside a `pageCursor`, or null when it is malformed or its date
+ * is neither today nor yesterday (UTC), since a walk takes minutes, not days.
+ */
+function parsePageCursor(value: string, nowMs: number): { date: string; cursor: string } | null {
+  const dot = value.indexOf('.')
+  if (dot === -1) return null
+  const date = value.slice(0, dot)
+  const cursor = value.slice(dot + 1)
+  if (!cursor || parseIsoDate(date) === null) return null
+  if (date !== utcDate(nowMs) && date !== utcDate(nowMs - DAY_MS)) return null
+  return { date, cursor }
+}
+
 const http = httpRouter()
 
 http.route({
@@ -81,9 +107,14 @@ http.route({
   handler: httpAction(async (ctx, request) => {
     const denied = await authenticate(request, await request.text())
     if (denied) return denied
-    const today = utcDate(Date.now())
-    const loans = await ctx.runQuery(internal.automation.overdueLoans, { today })
-    return json(200, { date: today, loans })
+    const now = Date.now()
+    const param = new URL(request.url).searchParams.get('cursor')
+    const start = param === null ? { date: utcDate(now), cursor: null } : parsePageCursor(param, now)
+    if (!start) return json(400, { error: 'cursor is malformed or expired; start again without one' })
+
+    const page = await ctx.runQuery(internal.automation.overdueLoans, { today: start.date, cursor: start.cursor })
+    const nextCursor = page.cursor === null ? null : pageCursor(start.date, page.cursor)
+    return json(200, { date: start.date, loans: page.loans, nextCursor })
   }),
 })
 
