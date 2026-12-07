@@ -45,10 +45,13 @@ export interface CategoryCounts {
   byCategory: Record<ToolCategory, number>
 }
 
+// Without a `limit`, listPublic returns at most PUBLIC_LIMIT tools and list at most LIST_LIMIT.
 const PUBLIC_LIMIT = 60
 const LIST_LIMIT = 100
-// listPublic hides tools on loan, so it reads a wider (still bounded) window to fill a page.
-const PUBLIC_SCAN_LIMIT = 300
+// The most either list returns, however much is asked for.
+const MAX_LIMIT = 500
+// listPublic hides tools on loan, so it reads a wider (still bounded) window to fill `limit`.
+const PUBLIC_SCAN_FACTOR = 5
 // publicCategoryCounts counts within the newest COUNT_SCAN_LIMIT tools.
 const COUNT_SCAN_LIMIT = 500
 const SEARCH_MAX = 100
@@ -66,6 +69,13 @@ interface ToolFilter {
 }
 
 const toolFilterArgs = { categories: v.optional(v.array(toolCategory)), search: v.optional(v.string()) }
+const toolListArgs = { ...toolFilterArgs, limit: v.optional(v.number()) }
+
+/** `limit` as a whole number of tools from 1 to MAX_LIMIT; `fallback` when missing or not a number. */
+function listLimit(limit: number | undefined, fallback: number) {
+  if (limit === undefined || Number.isNaN(limit)) return fallback
+  return Math.min(MAX_LIMIT, Math.max(1, Math.floor(limit)))
+}
 
 /** Tools in one category (or any, when undefined), reading at most `limit` documents. */
 function findInCategory(ctx: QueryCtx, category: ToolCategory | undefined, term: string, limit: number) {
@@ -128,13 +138,18 @@ export async function summarize(
   }
 }
 
-/** Available tools for the signed-out landing page. No auth; never exposes owner details. */
+/**
+ * Available tools for the signed-out landing page, at most `limit` (default 60, up to 500).
+ * No auth; never exposes owner details. The feed asks for one more than it shows, to know
+ * whether to offer "Load more".
+ */
 export const listPublic = query({
-  args: toolFilterArgs,
-  handler: async (ctx, filter): Promise<PublicTool[]> => {
+  args: toolListArgs,
+  handler: async (ctx, { limit, ...filter }): Promise<PublicTool[]> => {
+    const max = listLimit(limit, PUBLIC_LIMIT)
     const result: PublicTool[] = []
-    for (const tool of await findTools(ctx, filter, PUBLIC_SCAN_LIMIT)) {
-      if (result.length >= PUBLIC_LIMIT) break
+    for (const tool of await findTools(ctx, filter, max * PUBLIC_SCAN_FACTOR)) {
+      if (result.length >= max) break
       if ((await toolAvailability(ctx, tool._id)) !== 'available') continue
       result.push({
         _id: tool._id,
@@ -173,14 +188,18 @@ export const publicCategoryCounts = query({
   },
 })
 
-/** The board for signed-in neighbors: every tool, newest first, with availability. */
+/**
+ * The board for signed-in neighbors: every tool, newest first, with availability, at most
+ * `limit` (default 100, up to 500). The board asks for one more than it shows, to know
+ * whether to offer "Load more".
+ */
 export const list = query({
-  args: toolFilterArgs,
-  handler: async (ctx, filter): Promise<ToolSummary[]> => {
+  args: toolListArgs,
+  handler: async (ctx, { limit, ...filter }): Promise<ToolSummary[]> => {
     const identity = await ctx.auth.getUserIdentity()
     if (!identity) return []
     const me = await getCurrentUser(ctx)
-    const tools = await findTools(ctx, filter, LIST_LIMIT)
+    const tools = await findTools(ctx, filter, listLimit(limit, LIST_LIMIT))
     return Promise.all(tools.map((tool) => summarize(ctx, tool, me?._id)))
   },
 })
