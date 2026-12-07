@@ -1,6 +1,6 @@
 ---
 topic: data-fetching
-last_verified: 2026-12-06
+last_verified: 2026-12-08
 sources:
   - convex/users.ts
   - convex/admin.ts
@@ -11,6 +11,7 @@ sources:
   - lib/trpc/server.ts
   - lib/trpc/client.tsx
   - features/lending/hooks/useSignedInQuery.ts
+  - features/lending/hooks/useToolPages.ts
   - features/lending/errors.ts
 ---
 
@@ -61,6 +62,8 @@ const { results, status, loadMore } = usePaginatedQuery(api.admin.allLoans, isAd
 
 Leave `paginationOpts` out of the args; `usePaginatedQuery` supplies it.
 
+The tool lists (`tools.listPublic`, `tools.list`) aren't cursor-paginated: they merge several categories, search, and (public) skip tools on loan, which a single `paginate` can't. They take a `limit` instead, and `useToolPages` (`features/lending/hooks/useToolPages.ts`) asks for five rows of the grid, then five more on each "Load more". See [lending.md](lending.md#usetoolpages-featureslendinghooksusetoolpagests).
+
 ### Queries that answer differently when signed out
 
 Convex renders children before Clerk's token reaches it, so a query that returns `[]` or `null` for signed-out callers (`tools.list`, `tools.get`, `loans.myRequests`, …) first runs signed out and flashes an empty or "not found" state. `useSignedInQuery` (`features/lending/hooks/useSignedInQuery.ts`) skips the query while `useConvexAuth().isLoading`, so it stays `undefined` (loading) until auth settles:
@@ -71,7 +74,7 @@ if (tool === undefined) return <ToolDetailSkeleton />
 if (tool === null) return <ToolNotFound />
 ```
 
-Queries that answer the same either way (`tools.listPublic`, `tools.publicCategoryCounts`) use plain `useQuery`.
+Queries that answer the same either way (`tools.listPublic`, `tools.publicCategoryCounts`) use plain `useQuery`. `ToolBoard` gets the same wait from `useToolPages`' `skip` option, given `useConvexAuth().isLoading`.
 
 ## Writing Convex data
 
