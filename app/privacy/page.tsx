@@ -134,6 +134,10 @@ const sections: LegalSection[] = [
           <li>
             <strong>Google:</strong> Sign in with Google, if you choose it.
           </li>
+          <li>
+            <strong>Sentry:</strong> error reports when something breaks: what failed, the page or request it
+            happened on, and your browser and device type. Not your name, email address or IP address.
+          </li>
         </ul>
         <p>
           Some of these providers store or process data outside {LEGAL.country}, including in the United States. We
