@@ -41,7 +41,7 @@ describe('useBookmarkAfterSignIn', () => {
 
     expect(mocks.add).toHaveBeenCalledTimes(1)
     expect(mocks.add).toHaveBeenCalledWith({ toolId })
-    expect(mocks.toast.success).toHaveBeenCalledWith('Bookmarked Cordless drill')
+    expect(mocks.toast.success).toHaveBeenCalledWith('Saved Cordless drill')
     const update = onUrlUpdate.mock.calls.at(-1)?.[0]
     expect(update?.queryString).toBe('')
     expect(update?.options.history).toBe('replace')

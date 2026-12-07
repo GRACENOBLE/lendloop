@@ -19,11 +19,11 @@ export function MyBookmarks() {
     return (
       <EmptyState
         icon={Bookmark01Icon}
-        title="No bookmarks yet."
-        description="Bookmark a tool from its card or its page to find it again here."
+        title="Nothing saved yet."
+        description="Save a tool from its card or its page to find it again here."
         action={
           <Button asChild>
-            <Link href="/tools">Browse the board</Link>
+            <Link href="/tools">Browse tools</Link>
           </Button>
         }
       />

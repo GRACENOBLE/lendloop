@@ -38,7 +38,7 @@ export function AdminLoans() {
         description="This page is for LendLoop admins."
         action={
           <Button asChild>
-            <Link href="/tools">Back to the board</Link>
+            <Link href="/tools">Back to tools</Link>
           </Button>
         }
       />

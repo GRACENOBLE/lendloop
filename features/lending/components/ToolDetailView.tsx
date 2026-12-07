@@ -13,7 +13,7 @@ import type { Id } from '@/convex/_generated/dataModel'
 import type { ToolDetail } from '@/convex/tools'
 import { formatDateRange } from '../dates'
 import { CATEGORY_LABELS, CONDITION_LABELS } from '../labels'
-import { AvailabilityBadge, TrustedLenderBadge } from './Badges'
+import { AvailabilityLabel, TrustedLenderBadge } from './Badges'
 import { BookmarkButton } from './BookmarkButton'
 import { BorrowForm } from './BorrowForm'
 import { RemoveListingButton } from './RemoveListingButton'
@@ -43,30 +43,41 @@ export function ToolDetailView({ toolId }: { toolId: Id<'tools'> }) {
 
   return (
     <div className="space-y-8">
-      <BackToBoard />
+      <BackToTools />
       <div className="grid gap-8 lg:grid-cols-2 lg:gap-12">
-        <div className="relative self-start">
-          <ToolImage
-            src={tool.imageUrl}
-            category={tool.category}
-            alt={tool.name}
-            className="rounded-2xl border"
-            iconClassName="size-16"
-          />
-          {!tool.isMine && (
-            <BookmarkButton toolId={tool._id} toolName={tool.name} className="absolute top-3 right-3 size-7" />
-          )}
-        </div>
-        <div className="space-y-6">
-          <div className="space-y-3">
-            <AvailabilityBadge availability={tool.availability} />
-            <h1 className="text-3xl font-semibold tracking-tight">{tool.name}</h1>
+        {/* The name, lender and description sit under the photo rather than beside it, to save
+            height. Side by side (lg), this column stays put while the form beside it scrolls:
+            sticky in AppScroll, the page's scroller, at the page's own top gap (pt-2). */}
+        <div data-part="photo-column" className="space-y-4 self-start lg:sticky lg:top-2">
+          <div className="relative">
+            <ToolImage
+              src={tool.imageUrl}
+              category={tool.category}
+              alt={tool.name}
+              className="rounded-2xl border"
+              iconClassName="size-16"
+            />
+            {!tool.isMine && (
+              <BookmarkButton toolId={tool._id} toolName={tool.name} className="absolute top-3 right-3 size-7" />
+            )}
+          </div>
+          <div className="space-y-1.5">
+            <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{tool.name}</h1>
             <p className="flex flex-wrap items-center gap-2 text-muted-foreground">
               <span>Lent by {tool.ownerName}</span>
               {tool.ownerTrusted && <TrustedLenderBadge />}
             </p>
           </div>
-          <dl className="grid grid-cols-2 gap-4 rounded-xl bg-muted/50 p-4 text-sm">
+          <p className="leading-relaxed whitespace-pre-line">{tool.description}</p>
+        </div>
+        <div className="space-y-6">
+          <dl className="grid grid-cols-3 gap-4 rounded-xl bg-muted/50 p-4 text-sm">
+            <div className="space-y-0.5">
+              <dt className="text-muted-foreground">Availability</dt>
+              <dd className="font-medium">
+                <AvailabilityLabel availability={tool.availability} className="flex" />
+              </dd>
+            </div>
             <div className="space-y-0.5">
               <dt className="text-muted-foreground">Category</dt>
               <dd className="font-medium">{CATEGORY_LABELS[tool.category]}</dd>
@@ -76,7 +87,6 @@ export function ToolDetailView({ toolId }: { toolId: Id<'tools'> }) {
               <dd className="font-medium">{CONDITION_LABELS[tool.condition]}</dd>
             </div>
           </dl>
-          <p className="leading-relaxed whitespace-pre-line">{tool.description}</p>
           <BorrowSection tool={tool} {...removeCallbacks} />
           {/* Allowed to remove it without owning it: an admin. They can still borrow it too. */}
           {tool.canRemove && !tool.canEdit && <AdminRemove tool={tool} {...removeCallbacks} />}
@@ -154,7 +164,8 @@ function Note({
   children: React.ReactNode
 }) {
   return (
-    <div className="flex gap-4 rounded-2xl border bg-card p-5">
+    // A muted panel with no outline, like the borrow form it stands in for.
+    <div data-part="note" className="flex gap-4 rounded-2xl bg-muted p-5 sm:p-6">
       <Icon icon={icon} className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
       <div className="space-y-1">
         <p className="font-medium">{title}</p>
@@ -164,14 +175,15 @@ function Note({
   )
 }
 
-function BackToBoard() {
+/** Phones only: from md up the sidebar, with Tools in it, is always on screen. */
+function BackToTools() {
   return (
     <Link
       href="/tools"
-      className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+      className="inline-flex items-center gap-1.5 md:hidden text-sm text-muted-foreground transition-colors hover:text-foreground"
     >
       <Icon icon={ArrowLeft02Icon} className="size-4" />
-      Board
+      Tools
     </Link>
   )
 }
@@ -179,14 +191,19 @@ function BackToBoard() {
 function ToolDetailSkeleton() {
   return (
     <div data-testid="tool-detail-skeleton" aria-busy="true" className="space-y-8">
-      <Skeleton className="h-4 w-16" />
+      <Skeleton className="h-4 w-16 md:hidden" />
       <div className="grid gap-8 lg:grid-cols-2 lg:gap-12">
-        <Skeleton className="aspect-[4/3] rounded-2xl" />
         <div className="space-y-4">
-          <Skeleton className="h-5 w-20" />
-          <Skeleton className="h-8 w-2/3" />
-          <Skeleton className="h-4 w-1/3" />
-          <Skeleton className="h-20 w-full" />
+          <Skeleton className="aspect-[4/3] rounded-2xl" />
+          <div className="space-y-2">
+            <Skeleton className="h-8 w-2/3" />
+            <Skeleton className="h-4 w-1/3" />
+          </div>
+          <Skeleton className="h-12 w-full" />
+        </div>
+        <div className="space-y-6">
+          <Skeleton className="h-[4.25rem] rounded-xl" />
+          <Skeleton className="h-80 rounded-2xl" />
         </div>
       </div>
     </div>

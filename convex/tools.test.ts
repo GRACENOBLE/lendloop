@@ -391,6 +391,35 @@ describe('tools.suggest', () => {
   })
 })
 
+describe('tools.suggestPublic', () => {
+  it('suggests tools to signed-out visitors as the name is typed, with only public fields', async () => {
+    const { t, asAlice } = setup()
+    await asAlice.mutation(api.tools.create, drill)
+    await asAlice.mutation(api.tools.create, rake)
+    const found = await t.query(api.tools.suggestPublic, { search: 'cordless dri' })
+    expect(found.map((x) => x.name)).toEqual(['Cordless drill'])
+    expect(Object.keys(found[0]).sort()).toEqual(['_id', 'category', 'imageUrl', 'name'])
+  })
+
+  it('leaves out tools on loan, like the public feed', async () => {
+    const s = setup()
+    const drillId = await s.asAlice.mutation(api.tools.create, drill)
+    await s.asAlice.mutation(api.tools.create, { ...drill, name: 'Hammer drill' })
+    await lendDrill(s, drillId)
+    expect((await s.t.query(api.tools.suggestPublic, { search: 'drill' })).map((x) => x.name)).toEqual(['Hammer drill'])
+  })
+
+  it('suggests at most six, within the picked categories, and nothing for a blank search', async () => {
+    const { t, asAlice } = setup()
+    for (let i = 0; i < 8; i++) await asAlice.mutation(api.tools.create, { ...drill, name: `Drill ${i}` })
+    await asAlice.mutation(api.tools.create, { ...rake, name: 'Drill bit rake' })
+    expect(await t.query(api.tools.suggestPublic, { search: 'drill' })).toHaveLength(6)
+    const garden = await t.query(api.tools.suggestPublic, { search: 'drill', categories: ['garden'] })
+    expect(garden.map((x) => x.name)).toEqual(['Drill bit rake'])
+    expect(await t.query(api.tools.suggestPublic, { search: '  ' })).toEqual([])
+  })
+})
+
 describe('tools.get', () => {
   it('returns null when signed out', async () => {
     const { t, asAlice } = setup()

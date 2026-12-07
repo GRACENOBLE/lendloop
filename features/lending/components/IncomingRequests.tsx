@@ -24,8 +24,6 @@ export function IncomingRequests() {
   if (requests.length === 0) {
     return (
       <EmptyState
-        // Centered in the space under the top bar: the page is a full-height flex column.
-        className="my-auto"
         icon={InboxIcon}
         title="No requests yet."
         description="When a neighbor asks to borrow one of your tools, it shows up here."

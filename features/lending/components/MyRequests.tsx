@@ -25,7 +25,7 @@ export function MyRequests() {
         description="Find something on the board and pick the dates you need it."
         action={
           <Button asChild>
-            <Link href="/tools">Browse the board</Link>
+            <Link href="/tools">Browse tools</Link>
           </Button>
         }
       />

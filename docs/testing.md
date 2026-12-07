@@ -16,7 +16,6 @@ sources:
   - convex/http.test.ts
   - convex/lib/signature.test.ts
   - convex/lib/permissions.test.ts
-  - app/(dashboard)/__tests__/dashboard.test.tsx
   - app/(auth)/__tests__/auth-pages.test.tsx
   - features/auth/components/__tests__/clerkFakes.ts
   - features/auth/components/__tests__/SignInForm.test.tsx
@@ -280,24 +279,26 @@ const [url, init] = fetchMock.mock.calls[0]
 import { beforeEach, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 
-const useQuery = vi.hoisted(() => vi.fn())
-vi.mock('convex/react', () => ({ useQuery }))
+// Route each query by its function name ("loans:myRequests"), so a test can answer several.
+const mocks = vi.hoisted(() => ({ query: vi.fn() }))
+vi.mock('convex/react', async () => {
+  const { getFunctionName } = await import('convex/server')
+  return {
+    useConvexAuth: () => ({ isLoading: false, isAuthenticated: true }),
+    useQuery: (ref: Parameters<typeof getFunctionName>[0], args: unknown) =>
+      mocks.query(getFunctionName(ref), args),
+  }
+})
 
-import { LiveProfileCard } from '../dashboard/LiveProfileCard'
+import { MyRequests } from '../MyRequests'
 
-beforeEach(() => useQuery.mockReset())
+beforeEach(() => mocks.query.mockReset())
 
-it('shows the Convex profile once loaded', () => {
-  useQuery.mockReturnValue({
-    uid: 'u',
-    email: null,
-    displayName: 'Bob',
-    photoUrl: null,
-    isAdmin: false,
-    trustedLender: false,
-  })
-  render(<LiveProfileCard fallback={{ uid: 'u', email: null, displayName: 'Fallback' }} />)
-  expect(screen.getByText('Bob')).toBeInTheDocument()
+it('shows skeletons while loading', () => {
+  mocks.query.mockReturnValue(undefined)
+  render(<MyRequests />)
+  expect(mocks.query).toHaveBeenCalledWith('loans:myRequests', {})
+  expect(screen.getByTestId('request-list-skeleton')).toBeInTheDocument()
 })
 ```
 
@@ -409,8 +410,8 @@ signIn.password.mockResolvedValue({ error: clerkError('form_password_incorrect',
 ```ts
 import { test, expect } from '@playwright/test'
 
-test('redirects /dashboard to /login when signed out', async ({ page }) => {
-  await page.goto('/dashboard')
+test('redirects /tools to /login when signed out', async ({ page }) => {
+  await page.goto('/tools')
   await expect(page).toHaveURL(/\/login/)
 })
 ```

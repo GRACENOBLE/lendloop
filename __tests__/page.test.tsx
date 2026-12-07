@@ -9,9 +9,13 @@ vi.mock('@clerk/nextjs', () => ({
   UserButton: () => null,
 }))
 
+// The hero's search suggests tools and opens their pages: it reads the router and the sign-in.
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }))
+
 vi.mock('convex/react', async () => {
   const { getFunctionName } = await import('convex/server')
   return {
+    useConvexAuth: () => ({ isLoading: false, isAuthenticated: false }),
     useQuery: (ref: Parameters<typeof getFunctionName>[0]) =>
       getFunctionName(ref) === 'tools:publicCategoryCounts'
         ? {
@@ -33,7 +37,7 @@ describe('Home page', () => {
   it('shows the hero with search, the public feed with categories, and a How it works button', () => {
     renderHome()
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/borrow what you need/i)
-    expect(screen.getByRole('searchbox', { name: /search tools/i })).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: /search tools/i })).toBeInTheDocument()
     expect(screen.getByRole('group', { name: 'Categories' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Available now' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /how it works/i })).toBeInTheDocument()

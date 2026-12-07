@@ -5,8 +5,8 @@ import { test, expect } from '@playwright/test'
 // branding. Full sign-in flows need @clerk/testing and a Clerk test user.
 
 test.describe('auth guard', () => {
-  test('redirects /dashboard to /login when signed out', async ({ page }) => {
-    await page.goto('/dashboard')
+  test('redirects /tools to /login when signed out', async ({ page }) => {
+    await page.goto('/tools')
     await expect(page).toHaveURL(/\/login/)
   })
 

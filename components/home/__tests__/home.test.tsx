@@ -15,6 +15,15 @@ vi.mock('@/components/common/GlyphField', () => ({
   default: ({ color }: { color?: string }) => <div data-testid="glyph-field" data-color={color} />,
 }))
 
+// The combobox reads Convex and the router; it has its own tests. Here, what the hero asks of it.
+vi.mock('@/features/lending/components/ToolSearchCombobox', () => ({
+  ToolSearchCombobox: ({ size, placeholder }: { size?: string; placeholder?: string }) => (
+    <form role="search" data-size={size}>
+      <input role="combobox" aria-label="Search tools" placeholder={placeholder} />
+    </form>
+  ),
+}))
+
 import Hero from '../hero'
 import QuickLinks from '../quick-links'
 
@@ -33,10 +42,15 @@ describe('Hero', () => {
     expect(screen.queryByText(/neighborhood tool-lending board/i)).not.toBeInTheDocument()
   })
 
-  it('has a search box for tools', () => {
+  it("searches with the dashboard's combobox, as the big box, suggesting tools as you type", () => {
     renderHero()
-    expect(screen.getByRole('search')).toBeInTheDocument()
-    expect(screen.getByRole('searchbox', { name: /search tools/i })).toBeInTheDocument()
+    expect(screen.getByRole('search')).toHaveAttribute('data-size', 'lg')
+    // The home header shows its own search once this one scrolls away (HeaderSearch).
+    expect(screen.getByRole('search').closest('[data-slot="hero-search"]')).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: /search tools/i })).toHaveAttribute(
+      'placeholder',
+      'What do you need to borrow?',
+    )
   })
 
   it('has no sign-in button under the search when signed out (the header has one)', () => {
@@ -50,6 +64,8 @@ describe('Hero', () => {
     const background = container.querySelector('[data-slot="hero-background"]')
     expect(background).toHaveAttribute('aria-hidden', 'true')
     expect(background?.querySelector('[data-testid="glyph-field"]')).toHaveAttribute('data-color', '#ff6700')
+    // Toned down, so the tools stay in the background: the brightest are under half strength.
+    expect(background).toHaveClass('opacity-50')
   })
 
   it('leaves "Go to the board" to the header, signed in or not', () => {
@@ -60,9 +76,9 @@ describe('Hero', () => {
 })
 
 describe('QuickLinks', () => {
-  it('links to listing a tool, my requests and my bookmarks', () => {
+  it('links to listing a tool, my requests and my saved items', () => {
     render(<QuickLinks />)
-    expect(screen.getByRole('link', { name: /my bookmarks/i })).toHaveAttribute('href', '/bookmarks')
+    expect(screen.getByRole('link', { name: /saved items/i })).toHaveAttribute('href', '/bookmarks')
     expect(screen.getByRole('link', { name: /lend a tool/i })).toHaveAttribute('href', '/listings/new')
     expect(screen.getByRole('link', { name: /my requests/i })).toHaveAttribute('href', '/requests')
   })

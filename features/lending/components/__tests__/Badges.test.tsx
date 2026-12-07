@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import { AvailabilityBadge, TrustedLenderBadge } from '../Badges'
+import { AvailabilityBadge, LoanStatusBadge, TrustedLenderBadge } from '../Badges'
 
 describe('AvailabilityBadge', () => {
   it('labels the availability', () => {
@@ -35,5 +35,21 @@ describe('TrustedLenderBadge', () => {
   it('takes extra classes', () => {
     const { container } = render(<TrustedLenderBadge className="ml-1" />)
     expect(container.firstElementChild).toHaveClass('ml-1')
+  })
+})
+
+describe('LoanStatusBadge on the muted request rows', () => {
+  it('fills pending and returned white, with no outline, so they show on the grey', () => {
+    for (const status of ['pending', 'returned'] as const) {
+      const { unmount } = render(<LoanStatusBadge status={status} />)
+      const badge = screen.getByText(status === 'pending' ? 'Pending' : 'Returned')
+      expect(badge).toHaveClass('border-transparent', 'bg-background')
+      unmount()
+    }
+  })
+
+  it('mutes returned, the one that is over', () => {
+    render(<LoanStatusBadge status="returned" />)
+    expect(screen.getByText('Returned')).toHaveClass('text-muted-foreground')
   })
 })

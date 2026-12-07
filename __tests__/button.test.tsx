@@ -19,3 +19,11 @@ it('applies variant via data-variant attribute', () => {
     'destructive'
   )
 })
+
+it('shows the pointer cursor on hover, in every variant (Tailwind v4 leaves buttons on the default arrow)', () => {
+  for (const variant of ['default', 'outline', 'secondary', 'ghost', 'destructive', 'link'] as const) {
+    const { unmount } = render(<Button variant={variant}>Go</Button>)
+    expect(screen.getByRole('button', { name: 'Go' })).toHaveClass('hover:cursor-pointer')
+    unmount()
+  }
+})

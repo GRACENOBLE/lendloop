@@ -11,6 +11,16 @@ export function toIsoDate(date: Date): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
 }
 
+/**
+ * Midnight local time on a `YYYY-MM-DD` date, the reverse of `toIsoDate`: what the calendar
+ * works with. Undefined for a bad date.
+ */
+export function fromIsoDate(iso: string): Date | undefined {
+  if (parseIsoDate(iso) === null) return undefined
+  const [y, m, d] = iso.split('-').map(Number)
+  return new Date(y, m - 1, d)
+}
+
 /** Today in the browser's local time zone, as `YYYY-MM-DD`. */
 export function todayIso(now: Date = new Date()): string {
   return toIsoDate(now)

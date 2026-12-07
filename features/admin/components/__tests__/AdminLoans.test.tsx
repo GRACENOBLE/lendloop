@@ -89,6 +89,7 @@ describe('AdminLoans', () => {
     mocks.paginated.mockReturnValue(page([], 'LoadingFirstPage'))
     render(<AdminLoans />)
     expect(screen.getByText('Admins only')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Back to tools' })).toHaveAttribute('href', '/tools')
     expect(screen.queryByTestId('request-list-skeleton')).not.toBeInTheDocument()
     expect(mocks.paginated).toHaveBeenCalledWith('admin:allLoans', 'skip', { initialNumItems: 25 })
     expect(mocks.paginated).not.toHaveBeenCalledWith('admin:allLoans', {}, expect.anything())

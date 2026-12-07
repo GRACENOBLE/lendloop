@@ -18,8 +18,6 @@ sources:
   - features/auth/components/
   - features/auth/components/__tests__/clerkFakes.ts
   - e2e/auth.spec.ts
-  - app/(dashboard)/dashboard/page.tsx
-  - app/(dashboard)/dashboard/profileFromClerkUser.ts
   - app/(dashboard)/settings/page.tsx
   - components/layout/NavAuth.tsx
   - components/layout/SidebarUser.tsx
@@ -88,7 +86,6 @@ The Clerk Dashboard must match the forms: email address + password (minimum leng
 
 ```ts
 const isProtectedRoute = createRouteMatcher([
-  '/dashboard(.*)',
   '/settings(.*)',
   '/tools(.*)',
   '/listings(.*)',
@@ -166,7 +163,7 @@ Signed-in visitors to `/login` or `/register` go straight to the destination. `/
 
 | Component | What it is |
 |---|---|
-| `AuthShell` | Server Component. Two columns from `lg`: a `bg-primary` brand panel (`GlyphField color="#ff6700"` (blaze orange) behind `data-slot="auth-background"`, inverted `Logo`, tagline as a `figure`/`blockquote`, not a heading) and the page centred in `max-w-sm`; below `lg` only the form, with a `Logo` above it. Each page brings its own `h1`. |
+| `AuthShell` | Server Component. Two columns from `lg`: a `bg-primary` brand panel (`GlyphField color="#ff6700"` (blaze orange) with the hero's tools (`TOOL_GLYPHS`, `TOOL_CELL_REM`) behind `data-slot="auth-background"`, at `opacity-50` like the hero's, inverted `Logo`, tagline as a `figure`/`blockquote`, not a heading) and the page centred in `max-w-sm`; below `lg` only the form, with a `Logo` above it. Each page brings its own `h1`. |
 | `AuthParts` | `AuthHeading` (the step's `h1` and a muted line), `FormAlert` (`role="alert"`, form-level error), `OrDivider`, `GoogleButton` ("Continue with Google" / "Redirecting to Google…") |
 | `SignInForm` | `"use client"`. Steps: `credentials`, `second-factor`, `reset-email`, `reset-code`, `reset-password` |
 | `SignUpForm` | `"use client"`. Steps: `details`, `verify` |
@@ -299,7 +296,16 @@ export default async function SettingsPage() {
 }
 ```
 
-The dashboard turns the Clerk user into its profile fallback with `profileFromClerkUser` and swaps in the live Convex profile on the client ([data-fetching.md](data-fetching.md#server-components)). Use `auth()` instead of `currentUser()` when only the user id is needed: it reads the session without a Clerk API call.
+`currentUser()` calls Clerk's API, so the page waits on the network before it renders. Only Settings uses it, for the name and email it shows. A page that only needs someone signed in calls `requireSignedIn()` (`features/auth/server.ts`) instead: it reads the session with `auth()`, with no API call, and redirects to `/login` without one. Every other `(dashboard)` page does this.
+
+```tsx
+import { requireSignedIn } from '@/features/auth/server'
+
+export default async function ListingsPage() {
+  await requireSignedIn()
+  // …
+}
+```
 
 ## tRPC
 

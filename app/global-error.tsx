@@ -1,13 +1,14 @@
 "use client"
 
-import { Button } from "@/components/ui/button"
+import { ReloadButton } from "@/components/common/ReloadButton"
 
 interface GlobalErrorProps {
   error: Error & { digest?: string }
+  /** Unused: Try again reloads the page instead (ReloadButton). */
   reset: () => void
 }
 
-export default function GlobalError({ error, reset }: GlobalErrorProps) {
+export default function GlobalError({ error }: GlobalErrorProps) {
   return (
     <html lang="en" className="h-full antialiased">
       <body className="min-h-full flex flex-col bg-background text-foreground font-sans">
@@ -26,7 +27,7 @@ export default function GlobalError({ error, reset }: GlobalErrorProps) {
               </p>
             )}
           </div>
-          <Button onClick={reset}>Try again</Button>
+          <ReloadButton />
         </div>
       </body>
     </html>

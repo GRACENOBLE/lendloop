@@ -24,11 +24,11 @@ describe('MyRequests', () => {
     expect(screen.getByTestId('request-list-skeleton')).toBeInTheDocument()
   })
 
-  it('shows an empty state pointing to the board', () => {
+  it('shows an empty state pointing to Tools', () => {
     mocks.query.mockReturnValue([])
     render(<MyRequests />)
     expect(screen.getByText(/you haven.t asked to borrow anything yet/i)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /browse the board/i })).toHaveAttribute('href', '/tools')
+    expect(screen.getByRole('link', { name: 'Browse tools' })).toHaveAttribute('href', '/tools')
   })
 
   it('lists requests with status, dates and owner', () => {

@@ -8,10 +8,6 @@ sources:
   - components/layout/AppSidebar.tsx
   - lib/convex/ConvexClientProvider.tsx
   - app/providers.tsx
-  - app/(dashboard)/dashboard/page.tsx
-  - app/(dashboard)/dashboard/profileFromClerkUser.ts
-  - app/(dashboard)/dashboard/LiveProfileCard.tsx
-  - app/(dashboard)/dashboard/ProfileCard.tsx
   - lib/trpc/server.ts
   - lib/trpc/client.tsx
   - features/lending/hooks/useSignedInQuery.ts
@@ -94,7 +90,7 @@ Every `useQuery` that reads the changed documents updates automatically after th
 
 ## Server Components
 
-- Prefer rendering what Clerk already knows on the server and letting a small Client Component swap in live Convex data. `app/(dashboard)/dashboard/page.tsx` does this: it builds a profile from `currentUser()` with `profileFromClerkUser` and passes it as `fallback` to `LiveProfileCard`, which shows `useQuery(api.users.me) ?? fallback`.
+- Prefer rendering what Clerk already knows on the server and letting a small Client Component swap in live Convex data: pass the server's value as a `fallback` prop and show `useQuery(…) ?? fallback`.
 - To read Convex as the user on the server, get a Convex token from Clerk and pass it to `fetchQuery` from `convex/nextjs`: `const token = await (await auth()).getToken({ template: 'convex' })`, then `fetchQuery(api.users.me, {}, { token })`. The result is a one-off snapshot, not reactive.
 - For public data that needs no user, call `fetchQuery` without a token.
 

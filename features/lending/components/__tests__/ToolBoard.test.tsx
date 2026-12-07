@@ -15,7 +15,7 @@ vi.mock('convex/react', async () => {
 })
 
 vi.mock('../BookmarkButton', () => ({
-  BookmarkButton: ({ toolName }: { toolName: string }) => <button type="button">Bookmark {toolName}</button>,
+  BookmarkButton: ({ toolName }: { toolName: string }) => <button type="button">Save {toolName}</button>,
 }))
 
 import { ToolBoard } from '../ToolBoard'
@@ -32,27 +32,28 @@ describe('ToolBoard', () => {
   it("leaves the category off the cards, as on the home page", () => {
     mocks.query.mockReturnValue([drillSummary, rakeSummary])
     render(<ToolBoard />, { wrapper: withNuqsTestingAdapter() })
-    const drillCard = screen.getByRole('link', { name: /cordless drill/i })
+    const drillCard = screen.getByRole('link', { name: /cordless drill/i }).closest('article')!
     expect(within(drillCard).queryByText('Power tools')).not.toBeInTheDocument()
   })
 
   it("puts a bookmark button on other people's tools, not on mine", () => {
     mocks.query.mockReturnValue([drillSummary, rakeSummary])
     render(<ToolBoard />, { wrapper: withNuqsTestingAdapter() })
-    expect(screen.getByRole('button', { name: 'Bookmark Cordless drill' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Bookmark Leaf rake' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Save Cordless drill' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Save Leaf rake' })).not.toBeInTheDocument()
   })
 
   it('shows availability and marks my own tools', () => {
     mocks.query.mockReturnValue([drillSummary, rakeSummary])
     render(<ToolBoard />, { wrapper: withNuqsTestingAdapter() })
 
-    const drillCard = screen.getByRole('link', { name: /cordless drill/i })
-    expect(drillCard).toHaveAttribute('href', `/tools/${drillSummary._id}`)
+    const drillLink = screen.getByRole('link', { name: /cordless drill/i })
+    expect(drillLink).toHaveAttribute('href', `/tools/${drillSummary._id}`)
+    const drillCard = drillLink.closest('article')!
     expect(within(drillCard).getByText('Available')).toBeInTheDocument()
     expect(within(drillCard).queryByText('Yours')).not.toBeInTheDocument()
 
-    const rakeCard = screen.getByRole('link', { name: /leaf rake/i })
+    const rakeCard = screen.getByRole('link', { name: /leaf rake/i }).closest('article')!
     expect(within(rakeCard).getByText('On loan')).toBeInTheDocument()
     expect(within(rakeCard).getByText('Yours')).toBeInTheDocument()
   })

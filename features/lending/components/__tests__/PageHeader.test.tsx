@@ -15,4 +15,17 @@ describe('PageContainer', () => {
     expect(container.firstElementChild).toHaveClass('max-w-none')
     expect(container.firstElementChild).not.toHaveClass('max-w-6xl')
   })
+
+  it('fills the height under the top bar as a flex column when asked, so an empty state can fill it', () => {
+    const { container, rerender } = render(<PageContainer>content</PageContainer>)
+    expect(container.firstElementChild).not.toHaveClass('flex-1')
+    rerender(<PageContainer fill>content</PageContainer>)
+    expect(container.firstElementChild).toHaveClass('flex', 'flex-1', 'flex-col')
+  })
+
+  it("keeps the bottom gap as wide as the sides when filling, so an empty state's box sits evenly", () => {
+    const { container } = render(<PageContainer fill>content</PageContainer>)
+    expect(container.firstElementChild).toHaveClass('px-4', 'pb-4')
+    expect(container.firstElementChild?.className).not.toMatch(/\bpb-8\b|sm:pb-/)
+  })
 })

@@ -1,13 +1,14 @@
 "use client"
 
-import { Button } from "@/components/ui/button"
+import { ReloadButton } from "@/components/common/ReloadButton"
 
 interface ErrorPageProps {
   error: Error & { digest?: string }
+  /** Unused: Try again reloads the page instead (ReloadButton). */
   reset: () => void
 }
 
-export default function ErrorPage({ error, reset }: ErrorPageProps) {
+export default function ErrorPage({ error }: ErrorPageProps) {
   return (
     <div className="min-h-screen flex flex-col items-center justify-center gap-6 px-4 text-center">
       <div className="space-y-2">
@@ -26,7 +27,7 @@ export default function ErrorPage({ error, reset }: ErrorPageProps) {
           </p>
         )}
       </div>
-      <Button onClick={reset}>Try again</Button>
+      <ReloadButton />
     </div>
   )
 }

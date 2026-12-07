@@ -82,3 +82,44 @@ export function glyphFor(level: number, col: number, row: number, time: number):
   if (level <= 0) return '·'
   return hash3(col, row, Math.floor(time * FLICKER)) < 0.28 ? '+' : '×'
 }
+
+/** How often a lit cell may swap its tool, per second: slower than the marks' flicker. */
+const TOOL_SWAP = 0.2
+
+/**
+ * The tool a lit cell shows, as an index into `count` tools; -1 (a dot) at the faintest
+ * level, as with the marks. Each cell keeps its tool for a few seconds before some swap.
+ */
+export function toolFor(level: number, col: number, row: number, time: number, count: number): number {
+  if (level <= 0 || count <= 0) return -1
+  return Math.floor(hash3(col, row, Math.floor(time * TOOL_SWAP) + 7919) * count)
+}
+
+/** An icon as `@hugeicons/core-free-icons` gives it: SVG elements in a 24-unit box. */
+export type IconElements = readonly (readonly [string, { readonly [attr: string]: string | number | undefined }])[]
+
+/**
+ * An icon's paths and their stroke widths, for drawing it on a canvas with Path2D. Its
+ * other elements (circles, rects) are skipped; the tool icons are paths only.
+ */
+export function iconStrokes(icon: IconElements): { d: string; width: number }[] {
+  return icon.flatMap(([tag, attrs]) =>
+    tag === 'path' && typeof attrs.d === 'string' ? [{ d: attrs.d, width: Number(attrs.strokeWidth ?? 1.5) }] : [],
+  )
+}
+
+/** The share of cells lit at any moment (any level, dots included). */
+export const COVERAGE = 0.26
+
+/**
+ * How far to shift this frame's field so that `coverage` of its cells reach the faintest
+ * level. On its own the field swells and ebbs as a whole: from nearly empty (1% lit) to
+ * half the grid within seconds, and nearly empty at the very start. Shifted each frame, the
+ * clusters still grow, fade and drift, but there is always about as much to see.
+ */
+export function steadyOffset(values: ArrayLike<number>, coverage: number = COVERAGE): number {
+  if (values.length === 0) return 0
+  const sorted = Float64Array.from(values).sort()
+  const index = Math.min(sorted.length - 1, Math.max(0, Math.floor((1 - coverage) * sorted.length)))
+  return GLYPH_LEVELS[0].min - sorted[index]
+}

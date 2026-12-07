@@ -5,6 +5,8 @@ sources:
   - components/ui/button.tsx
   - components/ui/select.tsx
   - components/ui/textarea.tsx
+  - components/ui/calendar.tsx
+  - features/lending/components/BorrowForm.tsx
   - components/common/GlyphField.tsx
   - lib/glyphField.ts
   - components/common/Icon.tsx
@@ -14,12 +16,14 @@ sources:
   - components/common/h1.tsx
   - components/common/h2.tsx
   - components/common/h3.tsx
-  - components/common/loader.tsx
+  - components/common/PageLoader.tsx
   - components/home/hero.tsx
   - components/home/quick-links.tsx
   - components/home/how-it-works.tsx
   - components/layout/header.tsx
   - components/layout/HeaderBar.tsx
+  - components/layout/HeaderSearch.tsx
+  - lib/useScrolledPast.ts
   - lib/useScrolled.ts
   - components/layout/footer.tsx
   - components/layout/NavAuth.tsx
@@ -60,15 +64,23 @@ Do not add `"use client"` to layouts, pages, or wrapper components just because 
 ## Directory structure
 ```
 components/
-  ui/          — shadcn primitives: avatar, badge, breadcrumb, button, card, combobox, dialog,
-                 dropdown-menu, form, input, input-group, label, select, separator, sheet,
-                 sidebar, skeleton, sonner, textarea, tooltip
-  common/      — cross-feature reusable UI: GlyphField, Icon, Logo, container, h1, h2, h3, loader
-  home/        — home page sections: hero (dark band: tagline and ToolSearch over GlyphField),
+  ui/          — shadcn primitives: avatar, badge, breadcrumb, button, calendar, card, combobox,
+                 dialog, dropdown-menu, form, input, input-group, label, select, separator,
+                 sheet, sidebar, skeleton, sonner, textarea, tooltip
+  common/      — cross-feature reusable UI: GlyphField, Icon, Logo, ReloadButton (the error pages'
+                 "Try again": a full page reload), PageLoader (the logo mark turning, a
+                 role="status"; still and pulsing for reduced motion), container, h1, h2, h3
+  home/        — home page sections: hero (muted panel: tagline and ToolSearchCombobox size="lg" over GlyphField),
                  quick-links (How it works button, Lend a tool, My requests),
                  how-it-works (HowItWorks: dialog with the list, request, return steps,
                  opened by the element passed as children)
-  layout/      — header.tsx    (Header: Logo + NavAuth inside HeaderBar; used by app/page.tsx)
+  layout/      — header.tsx    (Header: Logo, HeaderSearch and NavAuth inside HeaderBar, a grid of three
+                                columns from md (1fr / minmax(0,32rem) / 1fr) so the search is in the true
+                                middle; used by app/page.tsx)
+                 HeaderSearch.tsx ("use client": ToolSearchCombobox surface="white", shown once the hero's
+                                search ([data-slot="hero-search"]) has scrolled up behind the 4rem header
+                                (lib/useScrolledPast.ts, an IntersectionObserver); until then opacity-0,
+                                inert and aria-hidden; fades in and out; from md up only)
                  HeaderBar.tsx ("use client": the sticky <header>, pt-2, around a rounded-xl panel (like the
                                 tool cards) inside the page's Container, so it is as wide as the content:
                                 bg-transparent at the top of the page, so the hero's glyphs show behind it,
@@ -101,7 +113,7 @@ lib/
 types/         — shared TypeScript type definitions
 ```
 
-New primitives (tabs, popover, calendar, …) are added with the shadcn CLI, not written by hand. `select.tsx` (Radix `Select` from `radix-ui`, `"use client"`; exports `Select`, `SelectTrigger`, `SelectValue`, `SelectContent`, `SelectItem`, `SelectGroup`, `SelectLabel`, `SelectSeparator`, `SelectScrollUpButton`, `SelectScrollDownButton`) and `textarea.tsx` (`Textarea`, a styled `<textarea>`) were added this way for `NewListingForm`.
+New primitives (tabs, popover, calendar, …) are added with the shadcn CLI, not written by hand. `select.tsx` (Radix `Select` from `radix-ui`, `"use client"`; exports `Select`, `SelectTrigger`, `SelectValue`, `SelectContent`, `SelectItem`, `SelectGroup`, `SelectLabel`, `SelectSeparator`, `SelectScrollUpButton`, `SelectScrollDownButton`) and `textarea.tsx` (`Textarea`, a styled `<textarea>`) were added this way for `NewListingForm`. `calendar.tsx` (react-day-picker) was added this way for `BorrowForm`. The radix-nova registry gives it `import { cn } from "cn"` and lists an npm package `cn` as a dependency: point the import at `@/lib/utils` and don't install `cn`. Answer no when the CLI asks to overwrite `button.tsx`. Our `button.tsx` differs from the registry's: its base classes add `hover:cursor-pointer`, since Tailwind v4 leaves buttons on the default arrow. Every `Button`, and anything styled with `buttonVariants` (the calendar's days and arrows), shows the pointer; disabled ones don't, since they have `pointer-events-none`.
 
 ## `features/<feature>/` — feature folders
 
@@ -114,13 +126,14 @@ features/lending/
     ToolBoard.tsx        "use client"  board on /tools: the grid (search and filter are in the top bar)
     HeaderToolSearch.tsx "use client"  top bar: ToolSearchCombobox + CategoryFilter; filters /tools or navigates there
     CategoryFilter.tsx   "use client"  filter button with a count badge; dropdown menu of category checkboxes
-    ToolSearch.tsx       "use client"  the home page's search box; writes ?q= on submit, or calls onSearch
-    ToolSearchCombobox.tsx "use client" top bar search: shadcn Combobox suggesting tools (tools.suggest) as you type
+    ToolSearchCombobox.tsx "use client" top bar and home hero search (size lg): shadcn Combobox suggesting tools as
+                                       you type (tools.suggest, or tools.suggestPublic signed out)
     ToolDetailView.tsx   "use client"  tool page; renders BorrowForm or a note, BookmarkButton, and edit/remove
                                        actions from tools.get's canEdit / canRemove (never roles); skeleton,
                                        not ToolNotFound, while its own removal is in flight
     BookmarkButton.tsx   "use client"  bookmark toggle; signed out → sign in, then bookmark
-    BorrowForm.tsx       "use client"  date range → loans.request
+    BorrowForm.tsx       "use client"  shadcn Calendar in range mode, inline → loans.request; past days and days
+                                       over 30 from the first are disabled; one day picked = a one-day loan
     ListingForm.tsx      "use client"  shared create/edit form (+ ListingFormSkeleton): react-hook-form + zod,
                                        photo uploaded on selection; onSubmit(values, photo: PhotoChange)
     NewListingForm.tsx   "use client"  ListingForm → tools.create
@@ -130,9 +143,9 @@ features/lending/
     MyListings.tsx, MyRequests.tsx, IncomingRequests.tsx, MyBookmarks.tsx   "use client"
     AutomationNote.tsx   "use client"  one line under a request: the loan's lastAutomation from the viewer's side
                                        (describeAutomation); see automation.md
-    ToolCard.tsx, ToolGrid.tsx (+ ToolGridSkeleton; `dense`), ToolImage.tsx, CategoryNav.tsx,
-    Badges.tsx (AvailabilityBadge, LoanStatusBadge, TrustedLenderBadge), EmptyState.tsx, PageHeader.tsx
-    (PageContainer; signed-in pages show no visible title, just an sr-only h1), RequestList.tsx (+ RequestListSkeleton), ToolNotFound.tsx
+    ToolCard.tsx, ToolGrid.tsx (+ ToolGridSkeleton; `dense`, `action`), ToolImage.tsx, CategoryNav.tsx,
+    Badges.tsx (AvailabilityBadge, AvailabilityLabel, LoanStatusBadge: pending and returned are white pills with no outline, for the muted request rows; TrustedLenderBadge), EmptyState.tsx, PageHeader.tsx
+    (PageContainer; signed-in pages show no visible title, just an sr-only h1), RequestList.tsx (+ RequestListSkeleton; each row its own muted panel, no outline or dividers), ToolNotFound.tsx
     __tests__/           component tests + fixtures.ts
   hooks/
     useSignedInQuery.ts  useQuery that waits for Convex auth to settle
@@ -218,12 +231,15 @@ features/auth/
 - Components that don't use hooks (`AuthShell`, `AuthParts`) have no `"use client"`; `GoogleButton` takes its `onClick` from the client form that renders it.
 - The `app/(auth)/` pages stay Server Components and pass the checked destination as `redirectUrl`. See [auth.md](auth.md#sign-in-and-sign-up-pages).
 
-`Logo` (`components/common/Logo.tsx`) is a named export: a `next/link` to `/` showing the mark and the "LendLoop" wordmark, with optional `tone` and `className`. `LogoMark` is the mark alone: an inline SVG, `aria-hidden`, sized with a height class (square: the loop is drawn turned 45°, rising to the right).
+`Logo` (`components/common/Logo.tsx`) is a named export: a `next/link` to `/` showing the mark (`h-7`) and the "LendLoop" wordmark, with optional `tone` and `className`. `LogoMark` is the mark alone: an inline SVG, `aria-hidden`, sized with a height class. It is a circle (`data-part="badge"`) with the loop inside, turned 45° so it rises to the right.
 
-- `tone="default"`: the navy mark (`#131927`) as exported, for light surfaces, and light in dark mode. `AppSidebar` uses `LogoMark` in that tone with its own wordmark, which hides on the icon rail; `Header` uses `Logo` in it, over the muted hero.
-- `tone="inverted"`: a `primary-foreground` mark for dark surfaces. The auth pages' brand panel uses it.
+- The circle is centered on the loop's center (204, 101.5) with a radius of 275. The loop's tips reach 203.3 units from that center, about 74% of the radius: a thin diagonal band can come that close to the edge without looking crowded. The viewBox is the circle's bounds. The SVG is `overflow-visible`, so when Chrome snaps a fractional size (1.75rem on a scaled-up screen) to whole pixels, the edge isn't shaved off.
+- `tone="default"`: a dark circle (`fill-primary`) with a white loop (`fill-primary-foreground`), for light surfaces. Dark mode flips `primary`, so there it is a light circle with a dark loop. `AppSidebar` uses `LogoMark` at `h-7` with its own wordmark, which hides on the icon rail; the mark stays `h-7` there, and in the same place: the link's padding is `px-0.5` in both states, so with the header's `p-2` the mark centers 24px in, over the nav icons (a menu button's 16px icon, inside 0.5rem of group and 0.5rem of button padding). `Header` uses `Logo`, over the muted hero.
+- `tone="inverted"`: the reverse, a light circle with a dark loop, for dark panels (`bg-primary`). The auth pages' brand panel uses it.
 
-The mark is two fill paths (the arms) and a cut path drawn over them in the surface color (`stroke-background` or `stroke-primary`), which separates the fingers and wrists. To place it on another surface, add a tone whose cut color matches that surface.
+The loop is two fill paths (the arms) and a cut path drawn over them in the circle's color (stroke width 6), which separates the fingers and wrists. To add a tone, give the cut the circle's color.
+
+The favicon (`app/icon.svg`) is the same badge but fills more of the circle (the tips at 79% of the radius), since at 16px every pixel of the mark counts.
 
 The app icons use the same mark, light on a `#171717` tile like the header, through Next.js's file conventions in `app/`:
 - `icon.svg`: the browser tab icon, on a rounded tile.
@@ -327,10 +343,10 @@ const Container = ({ children, className }: { children: React.ReactNode; classNa
 
 `Loader` — accepts a required `className` prop and renders a `div` with those classes applied via `cn()`.
 
-`GlyphField` (default export, client) — a grid of small glyphs (`·`, `+`, `×`) on a canvas that fills its positioned parent (`absolute inset-0`, `pointer-events-none`, `aria-hidden`). The pattern comes from `lib/glyphField.ts` (pure, unit tested): two octaves of value noise drift over the grid, so clusters grow, fade and wander (about a quarter of the cells lit, brighter toward their cores), lit cells reshuffle between `+` and `×` a couple of times a second, and the mouse lifts the field in a patch around it (10 cells across its radius, eased in and out). Cells are `0.75rem`, so the grid follows the wide-screen scale. Each glyph is drawn once as a shape (strokes, not a font's thin `×`) and stamped per cell. It reads the pointer from the window, ignores touch, pauses off screen and in hidden tabs, holds a still frame under `prefers-reduced-motion` (the patch still follows the pointer), and stays an empty canvas without a 2D context. Prop: `color` (any CSS color; each level draws it at its own opacity). Used by the home hero (`components/home/hero.tsx`) and the auth pages' brand panel (`features/auth/components/AuthShell.tsx`), both blaze orange (`#ff6700`, also the default): on the hero's `bg-muted` and on the auth panel's `bg-primary`. Tests give it a fake 2D context, since jsdom can't draw; components that use it mock the module.
+`GlyphField` (default export, client) — a grid of small glyphs (`·`, `+`, `×`) on a canvas that fills its positioned parent (`absolute inset-0`, `pointer-events-none`, `aria-hidden`). The pattern comes from `lib/glyphField.ts` (pure, unit tested): two octaves of value noise drift over the grid, so clusters grow, fade and wander, brighter toward their cores. On its own the field swells and ebbs as a whole (from 1% of cells lit to half the grid within seconds, and nearly empty at the start), so each frame is shifted by `steadyOffset` to keep `COVERAGE` (26%) of the cells lit, the first frame included, before the cursor's lift is added; lit cells reshuffle between `+` and `×` a couple of times a second, and the mouse lifts the field in a patch around it (`CURSOR_RADIUS_REM`, 6rem from its center to where it fades, whatever the cell size; eased in and out). Cells are `0.75rem`, so the grid follows the wide-screen scale. Each glyph is drawn once as a shape (strokes, not a font's thin `×`) and stamped per cell. It reads the pointer from the window, ignores touch, pauses off screen and in hidden tabs, holds a still frame under `prefers-reduced-motion` (the patch still follows the pointer), and stays an empty canvas without a 2D context. Props: `color` (any CSS color; each level draws it at its own opacity); `tools` (Hugeicons icon data: lit cells show one of these in place of `+` and `×`, picked per cell by `toolFor` and kept for about five seconds before some swap; the faintest level stays dots so clusters still fade at their edges; each icon's paths, read by `iconStrokes`, are drawn once as a `Path2D` sprite scaled from its 24-unit box to 78% of the cell, strokes ×1.2 to read at this size; pass a stable array, since a new one redraws the sprites); `cellRem` (the cell size, `0.75` by default; icons need more room). Used by the home hero (`components/home/hero.tsx`) and the auth pages' brand panel, both with `tools={TOOL_GLYPHS}` and `cellRem={TOOL_CELL_REM}` (`components/common/toolGlyphs.ts`: drill, hammer, wrench, axe, shovel, paint roller and tape measure, in 1.25rem cells) at `opacity-50` (`features/auth/components/AuthShell.tsx`), both blaze orange (`#ff6700`, also the default): on the hero's `bg-muted` and on the auth panel's `bg-primary`. Tests give it a fake 2D context, since jsdom can't draw; components that use it mock the module.
 
 ## `components/home/` — home page sections
-Components specific to the home page (`hero.tsx`, `quick-links.tsx`, `how-it-works.tsx`). Scoped to avoid polluting `common/`. The hero's background is `GlyphField` in an `aria-hidden` `absolute inset-0` wrapper (`data-slot="hero-background"`), drawing blaze orange glyphs (`#ff6700`, a fixed color: the theme is all neutrals). The hero is a `bg-muted` panel with dark text, `rounded-[2rem]` on every corner and inset `mx-2` from the page's sides, like a screen inside the screen. `-mt-14` pulls it up under the sticky header (`pt-2` + `h-14`) to 0.5rem from the top, level with the header's panel, which is see-through until the page scrolls (`HeaderBar`), so the logo, buttons and pattern share the hero. Its top padding includes the header's height and equals the bottom padding, so the content is centered in the panel below the header. The hero is `relative isolate overflow-hidden` so it is clipped to the rounded corners, and the content sits above it with `relative`. The home page's tool feed comes from `features/lending/components/PublicToolFeed.tsx`.
+Components specific to the home page (`hero.tsx`, `quick-links.tsx`, `how-it-works.tsx`). Scoped to avoid polluting `common/`. The hero's background is `GlyphField` in an `aria-hidden` `absolute inset-0` wrapper (`data-slot="hero-background"`) at `opacity-50`, so the brightest tools stay under half strength and the pattern stays a background, drawing blaze orange tool icons (`#ff6700`, a fixed color: the theme is all neutrals). The hero is a `bg-muted` panel with dark text, `rounded-[2rem]` on every corner and inset `mx-2` from the page's sides, like a screen inside the screen. `-mt-14` pulls it up under the sticky header (`pt-2` + `h-14`) to 0.5rem from the top, level with the header's panel, which is see-through until the page scrolls (`HeaderBar`), so the logo, buttons and pattern share the hero. Its top padding includes the header's height and equals the bottom padding, so the content is centered in the panel below the header. The hero is `relative isolate overflow-hidden` so it is clipped to the rounded corners, and the content sits above it with `relative`. The home page's tool feed comes from `features/lending/components/PublicToolFeed.tsx`.
 
 ## TypeScript rules
 - No `any`. Use proper interfaces or `unknown`.

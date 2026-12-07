@@ -25,7 +25,7 @@ export function ToolNotFound({
       <div className="mt-6 flex gap-3">
         {children}
         <Button asChild variant={children ? 'outline' : 'default'}>
-          <Link href="/tools">Back to the board</Link>
+          <Link href="/tools">Back to tools</Link>
         </Button>
       </div>
     </div>

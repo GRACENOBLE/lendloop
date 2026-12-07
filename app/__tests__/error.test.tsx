@@ -1,6 +1,16 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+const reloadPage = vi.hoisted(() => vi.fn())
+// The real one reloads the window, which jsdom can't do.
+vi.mock('@/components/common/ReloadButton', () => ({
+  ReloadButton: () => (
+    <button type="button" onClick={reloadPage}>
+      Try again
+    </button>
+  ),
+}))
+
 import ErrorPage from '../error'
 
 describe('ErrorPage', () => {
@@ -18,13 +28,14 @@ describe('ErrorPage', () => {
     expect(screen.getByText(/network connection lost/i)).toBeInTheDocument()
   })
 
-  it('calls reset when the Try again button is clicked', async () => {
+  it('reloads the whole page on Try again, rather than calling reset', async () => {
     const user = userEvent.setup()
     const error = new Error('Boom')
     const reset = vi.fn()
     render(<ErrorPage error={error} reset={reset} />)
     await user.click(screen.getByRole('button', { name: /try again/i }))
-    expect(reset).toHaveBeenCalledTimes(1)
+    expect(reloadPage).toHaveBeenCalledTimes(1)
+    expect(reset).not.toHaveBeenCalled()
   })
 
   it('shows the digest when present', () => {

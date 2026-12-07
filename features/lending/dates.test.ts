@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   addDays,
   formatDateRange,
+  fromIsoDate,
   loanDays,
   todayIso,
   toIsoDate,
@@ -89,5 +90,18 @@ describe('formatDateRange', () => {
 
   it('falls back to the raw values for malformed dates', () => {
     expect(formatDateRange('soon', 'later')).toBe('soon – later')
+  })
+})
+
+describe('fromIsoDate', () => {
+  it('gives midnight local time on that day, for the calendar, which works in local time', () => {
+    const date = fromIsoDate('2026-03-10')!
+    expect([date.getFullYear(), date.getMonth(), date.getDate(), date.getHours()]).toEqual([2026, 2, 10, 0])
+    expect(toIsoDate(date)).toBe('2026-03-10')
+  })
+
+  it('is undefined for a bad date', () => {
+    expect(fromIsoDate('')).toBeUndefined()
+    expect(fromIsoDate('2027-02-30')).toBeUndefined()
   })
 })

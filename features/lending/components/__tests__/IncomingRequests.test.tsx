@@ -51,10 +51,10 @@ describe('IncomingRequests', () => {
     expect(screen.getByText(/no requests yet/i)).toBeInTheDocument()
   })
 
-  it('centers the empty state in the space below the top bar (my-auto in the page\'s flex column)', () => {
+  it('fills the space below the top bar with the empty state (flex-1 in the page\'s flex column)', () => {
     mocks.query.mockReturnValue([])
     render(<IncomingRequests />)
-    expect(screen.getByText(/no requests yet/i).closest('.border-dashed')).toHaveClass('my-auto')
+    expect(screen.getByText(/no requests yet/i).closest('.border-dashed')).toHaveClass('flex-1')
   })
 
   it('offers the right actions for each status', () => {

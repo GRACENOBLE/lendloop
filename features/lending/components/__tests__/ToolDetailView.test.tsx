@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event'
 import { ConvexError } from 'convex/values'
 import { withNuqsTestingAdapter, type UrlUpdateEvent } from 'nuqs/adapters/testing'
-import { addDays, todayIso } from '../../dates'
+import { addDays, formatDateRange, todayIso } from '../../dates'
 import { drillDetail, loanId } from './fixtures'
 
 const mocks = vi.hoisted(() => ({
@@ -33,7 +33,7 @@ vi.mock('convex/react', async () => {
 vi.mock('sonner', () => ({ toast: mocks.toast }))
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push }) }))
 vi.mock('../BookmarkButton', () => ({
-  BookmarkButton: ({ toolName }: { toolName: string }) => <button type="button">Bookmark {toolName}</button>,
+  BookmarkButton: ({ toolName }: { toolName: string }) => <button type="button">Save {toolName}</button>,
 }))
 
 import { ToolDetailView } from '../ToolDetailView'
@@ -56,10 +56,26 @@ function renderView(searchParams = '') {
   return { onUrlUpdate, rerender: () => rerender(view) }
 }
 
-function fillDates(start: string, end: string) {
-  fireEvent.change(screen.getByLabelText(/^from/i), { target: { value: start } })
-  fireEvent.change(screen.getByLabelText(/^until/i), { target: { value: end } })
+type User = ReturnType<typeof userEvent.setup>
+
+/** A day of the month on show (not one spilling over from the next), if it's there. */
+const dayButton = (iso: string) =>
+  document.querySelector<HTMLButtonElement>(`[data-day="${iso}"]:not([data-outside]) button`)
+
+/** Pages the calendar forward to `iso`'s month and returns that day's button. */
+async function showDay(user: User, iso: string) {
+  for (let i = 0; i < 3 && !dayButton(iso); i++) {
+    await user.click(screen.getByRole('button', { name: /next month/i }))
+  }
+  return dayButton(iso)!
 }
+
+async function pickDay(user: User, iso: string) {
+  await user.click(await showDay(user, iso))
+}
+
+const summary = () => screen.getByTestId('borrow-summary')
+const send = (user: User) => user.click(screen.getByRole('button', { name: /request to borrow/i }))
 
 describe('ToolDetailView', () => {
   it('reads the tool by id', () => {
@@ -73,7 +89,7 @@ describe('ToolDetailView', () => {
     mocks.query.mockReturnValue(null)
     renderView()
     expect(screen.getByRole('heading', { name: /tool not found/i })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /back to the board/i })).toHaveAttribute('href', '/tools')
+    expect(screen.getByRole('link', { name: 'Back to tools' })).toHaveAttribute('href', '/tools')
   })
 
   it('shows the tool, its owner and availability', () => {
@@ -86,6 +102,49 @@ describe('ToolDetailView', () => {
     expect(screen.getByText('Two batteries, charger included.')).toBeInTheDocument()
     expect(screen.getByText('Lent by Alice Neighbor')).toBeInTheDocument()
     expect(screen.getByText('Available')).toBeInTheDocument()
+  })
+
+  it('links back to Tools on phones only: from md up the sidebar always shows it', () => {
+    mocks.query.mockReturnValue(drillDetail)
+    renderView()
+    const back = screen.getByRole('link', { name: 'Tools' })
+    expect(back).toHaveAttribute('href', '/tools')
+    expect(back).toHaveClass('md:hidden')
+  })
+
+  it('puts the name, the lender and the description under the photo, not beside it, to save height', () => {
+    mocks.query.mockReturnValue(drillDetail)
+    renderView()
+    const column = screen.getByRole('img', { name: 'Cordless drill' }).closest('[data-part="photo-column"]')!
+    expect(column).toContainElement(screen.getByRole('heading', { name: 'Cordless drill' }))
+    expect(column).toContainElement(screen.getByText('Lent by Alice Neighbor'))
+    const description = screen.getByText('Two batteries, charger included.')
+    expect(column).toContainElement(description)
+    // Under the title, not above it.
+    expect(screen.getByRole('heading', { name: 'Cordless drill' }).compareDocumentPosition(description)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    )
+    expect(column).not.toContainElement(screen.getByRole('button', { name: /request to borrow/i }))
+  })
+
+  it('keeps the photo column in place on wide screens while the form beside it scrolls', () => {
+    mocks.query.mockReturnValue(drillDetail)
+    renderView()
+    const column = screen.getByRole('img', { name: 'Cordless drill' }).closest('[data-part="photo-column"]')!
+    expect(column).toHaveClass('self-start', 'lg:sticky', 'lg:top-2')
+  })
+
+  it('lists availability first among the properties, instead of as a badge over the name', () => {
+    mocks.query.mockReturnValue({ ...drillDetail, availability: 'on_loan' })
+    const { container } = render(<ToolDetailView toolId={drillDetail._id} />, {
+      wrapper: withNuqsTestingAdapter({}),
+    })
+    const terms = [...container.querySelectorAll('dl dt')].map((dt) => dt.textContent)
+    expect(terms).toEqual(['Availability', 'Category', 'Condition'])
+    expect(container.querySelector('dl dd')).toHaveTextContent('On loan')
+    // A block, so the dot doesn't make this value sit lower than the others.
+    expect(container.querySelector('dl dd > span')).toHaveClass('flex')
+    expect(screen.getAllByText('On loan')).toHaveLength(1)
   })
 
   it('tells the owner it is their listing instead of offering the form', () => {
@@ -106,6 +165,17 @@ describe('ToolDetailView', () => {
     expect(screen.getByText('Mar 4 – Mar 8, 2027')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /my requests/i })).toHaveAttribute('href', '/requests')
     expect(screen.queryByRole('button', { name: /request to borrow/i })).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['my pending request', { myPendingRequest: { _id: loanId(1), startDate: '2027-03-04', endDate: '2027-03-08' } }, /your request is pending/i],
+    ['my own listing', { isMine: true }, /this is your listing/i],
+  ])('shows the note for %s on a muted panel with no outline, like the borrow form', (_, overrides, title) => {
+    mocks.query.mockReturnValue({ ...drillDetail, ...overrides })
+    renderView()
+    const note = screen.getByText(title).closest('[data-part="note"]')!
+    expect(note).toHaveClass('bg-muted')
+    expect(note.className).not.toMatch(/\bborder\b|bg-card/)
   })
 
   it('mentions that a tool on loan can still be requested for later', () => {
@@ -208,51 +278,107 @@ describe('ToolDetailView after removing the listing', () => {
 describe('borrow form', () => {
   beforeEach(() => mocks.query.mockReturnValue(drillDetail))
 
-  it('starts on today', () => {
+  it('shows a range calendar right in the muted panel, with no outline and nothing to open', () => {
     renderView()
-    expect(screen.getByLabelText(/^from/i)).toHaveValue(today)
-    expect(screen.getByLabelText(/^from/i)).toHaveAttribute('min', today)
+    const form = screen.getByRole('form', { name: /ask to borrow it/i })
+    expect(form).toHaveClass('bg-muted')
+    expect(form.className).not.toMatch(/\bborder\b|bg-card/)
+    expect(within(form).getByRole('grid')).toBeInTheDocument()
+    expect(within(form).queryByRole('button', { expanded: false })).not.toBeInTheDocument()
+    expect(dayButton(today)).toBeEnabled()
   })
 
-  it('rejects an end date before the start date', async () => {
+  it('stretches the calendar across its card, keeping the rows a cell tall', () => {
+    renderView()
+    const calendar = screen.getByRole('grid').closest('[data-slot="calendar"]')!
+    expect(calendar).toHaveClass('w-full!')
+    expect(calendar.parentElement).not.toHaveClass('justify-center')
+    expect(calendar.className).toContain('[&_button[data-day]]:aspect-auto')
+    expect(calendar.className).toContain('[&_td[data-day]]:aspect-auto')
+  })
+
+  it('gives the 30-day cap in brackets after the hint', () => {
+    renderView()
+    expect(screen.getByText('Pick the first and last day (up to 30 days).')).toBeInTheDocument()
+  })
+
+  it('starts with nothing picked, and says what to do', async () => {
     const user = userEvent.setup()
     renderView()
-    fillDates(addDays(today, 3), addDays(today, 1))
-    await user.click(screen.getByRole('button', { name: /request to borrow/i }))
-    expect(screen.getByRole('alert')).toHaveTextContent(/before the start date/i)
+    expect(summary()).toHaveTextContent('No dates picked yet.')
+    await send(user)
+    expect(screen.getByRole('alert')).toHaveTextContent(/choose a start date/i)
     expect(mocks.request).not.toHaveBeenCalled()
   })
 
-  it('rejects a start date in the past', async () => {
-    const user = userEvent.setup()
+  it("can't start in the past, nor page back before this month", () => {
     renderView()
-    fillDates(addDays(today, -1), addDays(today, 1))
-    await user.click(screen.getByRole('button', { name: /request to borrow/i }))
-    expect(screen.getByRole('alert')).toHaveTextContent(/past/i)
-    expect(mocks.request).not.toHaveBeenCalled()
+    const yesterday = document.querySelector<HTMLButtonElement>(`[data-day="${addDays(today, -1)}"] button`)
+    if (yesterday) expect(yesterday).toBeDisabled()
+    expect(screen.getByRole('button', { name: /previous month/i })).toHaveAttribute('aria-disabled', 'true')
   })
 
-  it('rejects loans longer than 30 days', async () => {
-    const user = userEvent.setup()
-    renderView()
-    fillDates(today, addDays(today, 30))
-    await user.click(screen.getByRole('button', { name: /request to borrow/i }))
-    expect(screen.getByRole('alert')).toHaveTextContent(/30 days/)
-    expect(mocks.request).not.toHaveBeenCalled()
-  })
-
-  it('sends the request and confirms it', async () => {
+  it('sends the first and last day picked, counting both in the summary', async () => {
     const user = userEvent.setup()
     mocks.request.mockResolvedValue(loanId(9))
     renderView()
     const start = addDays(today, 2)
-    const end = addDays(today, 4)
-    fillDates(start, end)
-    await user.click(screen.getByRole('button', { name: /request to borrow/i }))
+    const end = addDays(today, 6)
+    await pickDay(user, start)
+    await pickDay(user, end)
+    expect(summary()).toHaveTextContent(formatDateRange(start, end))
+    expect(summary()).toHaveTextContent('5 days')
+    await send(user)
 
     expect(mocks.request).toHaveBeenCalledWith({ toolId: drillDetail._id, startDate: start, endDate: end })
     await waitFor(() => expect(mocks.toast.success).toHaveBeenCalled())
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('takes a single picked day as a one-day loan', async () => {
+    const user = userEvent.setup()
+    mocks.request.mockResolvedValue(loanId(9))
+    renderView()
+    const day = addDays(today, 1)
+    await pickDay(user, day)
+    expect(summary()).toHaveTextContent(formatDateRange(day, day))
+    expect(summary()).toHaveTextContent('1 day')
+    await send(user)
+    expect(mocks.request).toHaveBeenCalledWith({ toolId: drillDetail._id, startDate: day, endDate: day })
+  })
+
+  it('caps the end at 30 days from the start, counting both, by disabling the days past it', async () => {
+    const user = userEvent.setup()
+    renderView()
+    const start = addDays(today, 3)
+    await pickDay(user, start)
+    expect(await showDay(user, addDays(start, 29))).toBeEnabled()
+    expect(await showDay(user, addDays(start, 30))).toBeDisabled()
+  })
+
+  it('starts a new range on the next click once one is complete, lifting the cap', async () => {
+    const user = userEvent.setup()
+    renderView()
+    await pickDay(user, addDays(today, 1))
+    await pickDay(user, addDays(today, 3))
+    const later = addDays(today, 40)
+    await pickDay(user, later)
+    expect(summary()).toHaveTextContent(formatDateRange(later, later))
+  })
+
+  it('still checks the dates on sending: a page left open past midnight starts in the past', async () => {
+    const user = userEvent.setup()
+    renderView()
+    await pickDay(user, today)
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(new Date(Date.now() + 86_400_000))
+      fireEvent.click(screen.getByRole('button', { name: /request to borrow/i }))
+      expect(screen.getByRole('alert')).toHaveTextContent(/past/i)
+      expect(mocks.request).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('disables the button while sending', async () => {
@@ -260,7 +386,8 @@ describe('borrow form', () => {
     let finish!: () => void
     mocks.request.mockReturnValue(new Promise<void>((resolve) => (finish = resolve)))
     renderView()
-    await user.click(screen.getByRole('button', { name: /request to borrow/i }))
+    await pickDay(user, today)
+    await send(user)
     expect(screen.getByRole('button', { name: /sending/i })).toBeDisabled()
     finish()
     await waitFor(() => expect(screen.getByRole('button', { name: /request to borrow/i })).toBeEnabled())
@@ -272,7 +399,8 @@ describe('borrow form', () => {
       new ConvexError({ code: 'conflict', message: 'you already have a pending request for this tool' }),
     )
     renderView()
-    await user.click(screen.getByRole('button', { name: /request to borrow/i }))
+    await pickDay(user, today)
+    await send(user)
     await waitFor(() =>
       expect(mocks.toast.error).toHaveBeenCalledWith('You already have a pending request for this tool'),
     )
@@ -282,7 +410,7 @@ describe('borrow form', () => {
   it("has a bookmark button for someone else's tool", () => {
     mocks.query.mockReturnValue(drillDetail)
     renderView()
-    expect(screen.getByRole('button', { name: 'Bookmark Cordless drill' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Save Cordless drill' })).toBeInTheDocument()
   })
 
   it('has no bookmark button on my own listing', () => {
@@ -296,7 +424,7 @@ describe('borrow form', () => {
     const { onUrlUpdate } = renderView('?bookmark=1')
 
     await waitFor(() => expect(mocks.addBookmark).toHaveBeenCalledWith({ toolId: drillDetail._id }))
-    await waitFor(() => expect(mocks.toast.success).toHaveBeenCalledWith('Bookmarked Cordless drill'))
+    await waitFor(() => expect(mocks.toast.success).toHaveBeenCalledWith('Saved Cordless drill'))
     await waitFor(() => expect(onUrlUpdate).toHaveBeenCalled())
     expect(onUrlUpdate.mock.calls.at(-1)?.[0].queryString).toBe('')
     expect(mocks.addBookmark).toHaveBeenCalledTimes(1)

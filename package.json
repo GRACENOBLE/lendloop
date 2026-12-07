@@ -39,6 +39,7 @@
     "nuqs": "^2.10.2",
     "radix-ui": "^1.8.1",
     "react": "19.2.4",
+    "react-day-picker": "^10.0.2",
     "react-dom": "19.2.4",
     "react-hook-form": "^7.91.0",
     "shadcn": "^4.24.0",
