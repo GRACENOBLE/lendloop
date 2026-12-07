@@ -389,7 +389,7 @@ Demo neighbours can't sign in and have no email. A real neighbour's request for 
 
 ### Demo photos
 
-117 photos from Wikimedia Commons (960px renditions, or the original when it is narrower), each CC0 or public domain. They need no credit on the site; `source` in `DEMO_TOOLS` links each file's Commons page. They were picked by hand to show the tool itself, without patent drawings, posters or people front and centre.
+117 photos from Wikimedia Commons (960px thumbnails, or 500px for files narrower than that: Wikimedia answers `429` to Convex for original files), each CC0 or public domain. They need no credit on the site; `source` in `DEMO_TOOLS` links each file's Commons page. They were picked by hand to show the tool itself, without patent drawings, posters or people front and centre.
 
 The signed-in board (`tools.list`) shows the newest 100 tools (`LIST_LIMIT`). With the full catalogue, the oldest demo tools appear only when filtered by category or found through search.
 

@@ -5,8 +5,8 @@ import type { toolCategory, toolCondition } from './schema'
  * The demo catalogue (`convex/demo.ts`): neighbours and the tools they list, to fill an empty board.
  *
  * Every photo is CC0 or public domain on Wikimedia Commons, so no credit is required on the site;
- * `source` records where each came from. `url` is a 960px rendition (the original when the file is
- * narrower). Keep `owner` keys, names and photos unique: `demoCatalog.test.ts` checks them.
+ * `source` records where each came from. `url` is a 960px rendition (500px when the file is narrower:
+ * Wikimedia rate-limits original files for Convex's servers). Keep `owner` keys, names and photos unique: `demoCatalog.test.ts` checks them.
  */
 
 export interface DemoUser {
@@ -499,7 +499,7 @@ export const DEMO_TOOLS: readonly DemoTool[] = [
     condition: 'good',
     description: 'Metric hex keys from 1.5 to 10 mm. Every flat-pack wardrobe needs them.',
     image: {
-      url: 'https://upload.wikimedia.org/wikipedia/commons/c/c3/Allen_keys.jpg',
+      url: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c3/Allen_keys.jpg/500px-Allen_keys.jpg',
       source: 'https://commons.wikimedia.org/wiki/File:Allen_keys.jpg',
       license: 'Public domain',
     },
@@ -763,7 +763,7 @@ export const DEMO_TOOLS: readonly DemoTool[] = [
     condition: 'fair',
     description: 'Food processor with slicing and grating discs. Older, but the motor\'s strong. Chops onions in seconds.',
     image: {
-      url: 'https://upload.wikimedia.org/wikipedia/commons/6/63/American_food_processor.jpg',
+      url: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/6/63/American_food_processor.jpg/500px-American_food_processor.jpg',
       source: 'https://commons.wikimedia.org/wiki/File:American_food_processor.jpg',
       license: 'Public domain',
     },
@@ -883,7 +883,7 @@ export const DEMO_TOOLS: readonly DemoTool[] = [
     condition: 'good',
     description: 'Cheese fondue pot with burner and six forks. Fuel paste not included.',
     image: {
-      url: 'https://upload.wikimedia.org/wikipedia/commons/8/86/Full_cheese_fondue_set_-_in_Switzerland.JPG',
+      url: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/8/86/Full_cheese_fondue_set_-_in_Switzerland.JPG/500px-Full_cheese_fondue_set_-_in_Switzerland.JPG',
       source: 'https://commons.wikimedia.org/wiki/File:Full_cheese_fondue_set_-_in_Switzerland.JPG',
       license: 'Public domain',
     },

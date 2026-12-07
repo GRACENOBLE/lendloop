@@ -41,10 +41,8 @@ describe('DEMO_TOOLS', () => {
   it('uses only CC0 or public-domain photos from Wikimedia Commons, each once', () => {
     for (const { name, image } of DEMO_TOOLS) {
       expect(['CC0', 'Public domain'], name).toContain(image.license)
-      // A 960px rendition, or the original when the file is narrower than that.
-      expect(image.url, name).toMatch(
-        /^https:\/\/(thumb\.wikimedia\.org\/wikipedia\/commons\/thumb\/.+\/960px-[^/?]+|upload\.wikimedia\.org\/wikipedia\/commons\/[0-9a-f]\/[0-9a-f]{2}\/[^/?]+)$/,
-      )
+      // A 960px thumbnail, or 500px for narrower files: never the original, which Wikimedia rate-limits.
+      expect(image.url, name).toMatch(/^https:\/\/thumb\.wikimedia\.org\/wikipedia\/commons\/thumb\/.+\/(960|500)px-[^/?]+$/)
       expect(image.source, name).toMatch(/^https:\/\/commons\.wikimedia\.org\/wiki\/File:/)
     }
     expect(new Set(DEMO_TOOLS.map((tool) => tool.image.url)).size).toBe(DEMO_TOOLS.length)
