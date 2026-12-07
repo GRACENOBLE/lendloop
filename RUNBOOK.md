@@ -63,7 +63,8 @@ There is no separate staging environment: PR previews are where changes are trie
 | `CLERK_SECRET_KEY` | Yes | Clerk secret key: `sk_live_…` in Production, `sk_test_…` elsewhere. Server only. |
 | `NEXT_PUBLIC_FIREBASE_*` | No | Firebase web app config, for push notifications only |
 | `NEXT_PUBLIC_FIREBASE_VAPID_KEY` | No | Web push. Omit to disable. |
-| `NEXT_PUBLIC_SENTRY_DSN`, `SENTRY_ORG`, `SENTRY_PROJECT` | No | Error tracking and source maps |
+| `NEXT_PUBLIC_SENTRY_DSN` | No | Error tracking: the DSN of the `lendloop` Sentry project. Omit to disable. |
+| `SENTRY_AUTH_TOKEN` | No | Uploads source maps at build time, for readable stack traces. Production only; a secret. |
 
 `NEXT_PUBLIC_CONVEX_URL` is **not** set in Vercel: `convex deploy --cmd` provides it to the build.
 
@@ -143,7 +144,7 @@ An unknown `clerkUserId` throws `not_found`, usually because the person hasn't s
 - [ ] At least one admin exists on the production deployment (see [Bootstrap the first admin](#4-bootstrap-the-first-admin))
 
 ### Observability
-- [ ] `NEXT_PUBLIC_SENTRY_DSN` is set, so errors are reported from day one
+- [ ] `NEXT_PUBLIC_SENTRY_DSN` and `SENTRY_AUTH_TOKEN` are set in Vercel (Production), so errors are reported from day one with readable stack traces
 - [ ] You can see function logs: Convex dashboard → Logs, or `npx convex logs`
 
 ---
@@ -268,7 +269,7 @@ Or revert the commit on `main` and run `pnpm deploy:prod`, which redeploys both 
 
 - **Function logs and errors:** Convex dashboard → Logs, or `npx convex logs` (add `--prod` for production)
 - **Function health and usage:** Convex dashboard → Health / Usage
-- **Web errors:** Sentry via `NEXT_PUBLIC_SENTRY_DSN` (Next.js Sentry plugin)
+- **Web errors:** Sentry, project `lendloop` in the `asiimwe-noble` org, via `NEXT_PUBLIC_SENTRY_DSN` (see [docs/observability.md](docs/observability.md))
 - **Web runtime logs:** Vercel → Logs
 - **Automation (n8n):** error-workflow alert emails, n8n → Executions, `failed` lines on the request lists; see [Seeing automation failures](#seeing-automation-failures)
 
