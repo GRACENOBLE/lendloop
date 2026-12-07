@@ -72,6 +72,8 @@ export function useToolPages<Query extends ListQuery>(
 
   const key = JSON.stringify(args)
   const [paged, setPaged] = useState({ key, rows: PAGE_ROWS })
+  // New filters start again from PAGE_ROWS rows, and so does coming back to earlier ones.
+  if (paged.key !== key) setPaged({ key, rows: PAGE_ROWS })
   const rows = paged.key === key ? paged.rows : PAGE_ROWS
   const wanted = columns === null ? null : rows * columns
 

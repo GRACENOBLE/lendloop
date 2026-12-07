@@ -130,6 +130,19 @@ describe('useToolPages', () => {
     expect(screen.getByText('loading')).toBeInTheDocument()
   })
 
+  it('starts again from five rows when coming back to filters expanded earlier', async () => {
+    const user = userEvent.setup()
+    mocks.query.mockReturnValue(someTools(16))
+    const { rerender } = render(<Board columns={3} />)
+    await user.click(screen.getByRole('button', { name: 'Load more' }))
+    expect(lastArgs()).toEqual({ limit: 31 })
+
+    rerender(<Board columns={3} categories={['kitchen']} />)
+    expect(lastArgs()).toEqual({ categories: ['kitchen'], limit: 16 })
+    rerender(<Board columns={3} />)
+    expect(lastArgs()).toEqual({ limit: 16 })
+  })
+
   it('follows the column count as the grid resizes, keeping the rows loaded', async () => {
     let resized = () => {}
     vi.stubGlobal(
