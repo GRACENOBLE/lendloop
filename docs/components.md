@@ -26,6 +26,8 @@ sources:
   - lib/useScrolledPast.ts
   - lib/useScrolled.ts
   - components/layout/footer.tsx
+  - components/legal/LegalPage.tsx
+  - lib/legal.ts
   - components/layout/NavAuth.tsx
   - components/layout/AppSidebar.tsx
   - components/layout/SidebarUser.tsx
@@ -85,7 +87,15 @@ components/
                                 tool cards) inside the page's Container, so it is as wide as the content:
                                 bg-transparent at the top of the page, so the hero's glyphs show behind it,
                                 bg-muted once scrolled (useScrolled); contents never move)
-                 footer.tsx    (Footer: currently an empty <div>)
+                 footer.tsx    (Footer: a muted strip inset like the hero (mx-2 mb-2 rounded-2xl bg-muted,
+                                no rule): © year LendLoop, then a "Legal" nav with Privacy, Terms and a
+                                mailto Contact; on the home page and the legal pages)
+  legal/       — LegalPage.tsx (the privacy policy and terms of use: home header, h1, "Last updated", a
+                                muted contents box linking to each numbered section's #anchor, the sections,
+                                the footer; ContactEmail, the contact address as a mail link). Who runs
+                                LendLoop, the contact address, the country (Uganda) and the version date come
+                                from lib/legal.ts (LEGAL), so both documents agree. Update its lastUpdated
+                                when either document changes in substance. The terms quote MAX_LOAN_DAYS.
                  NavAuth.tsx   (Clerk <Show>: signed out, Sign in + "Lend a tool"; signed in, "Go to the
                    board" + <UserButton>; inside <Suspense>)
                  AppSidebar.tsx ("use client" sidebar for app/(dashboard)/layout.tsx, after Gigz's: variant="inset",
