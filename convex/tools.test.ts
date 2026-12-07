@@ -61,6 +61,24 @@ function insertTools(t: ReturnType<typeof convexTest>, count: number) {
   })
 }
 
+/** Inserts `count` tools named `<prefix> 0` … oldest first, each out on an approved loan. */
+function insertToolsOnLoan(t: ReturnType<typeof convexTest>, count: number, tool: typeof drill | typeof rake, prefix: string) {
+  return t.run(async (ctx) => {
+    const ownerId = await ctx.db.insert('users', { clerkUserId: `user_${prefix}`, name: prefix })
+    for (let i = 0; i < count; i++) {
+      const toolId = await ctx.db.insert('tools', { ...tool, ownerId, name: `${prefix} ${i}` })
+      await ctx.db.insert('loans', {
+        toolId,
+        ownerId,
+        borrowerId: ownerId,
+        startDate: day(0),
+        endDate: day(3),
+        status: 'approved',
+      })
+    }
+  })
+}
+
 /** Alice lends her drill to Bob: request + approve. Returns the loan id. */
 async function lendDrill(
   { asAlice, asBob }: ReturnType<typeof setup>,
@@ -236,6 +254,24 @@ describe('tools.listPublic', () => {
     expect((await s.t.query(api.tools.listPublic, { limit: 2 })).map((x) => x.name)).toEqual([
       'Hedge trimmer',
       'Leaf rake',
+    ])
+  })
+
+  it('reads past any number of tools on loan to fill `limit`, so a short page means there are no more', async () => {
+    const { t, asAlice } = setup()
+    await asAlice.mutation(api.tools.create, drill)
+    await asAlice.mutation(api.tools.create, rake)
+    await insertToolsOnLoan(t, 40, drill, 'Lent drill')
+    expect((await t.query(api.tools.listPublic, { limit: 2 })).map((x) => x.name)).toEqual([
+      'Leaf rake',
+      'Cordless drill',
+    ])
+    expect((await t.query(api.tools.listPublic, { limit: 2, categories: ['power_tools', 'garden'] })).map((x) => x.name)).toEqual([
+      'Leaf rake',
+      'Cordless drill',
+    ])
+    expect((await t.query(api.tools.listPublic, { limit: 1, search: 'drill' })).map((x) => x.name)).toEqual([
+      'Cordless drill',
     ])
   })
 
@@ -457,6 +493,13 @@ describe('tools.suggestPublic', () => {
     await s.asAlice.mutation(api.tools.create, { ...drill, name: 'Hammer drill' })
     await lendDrill(s, drillId)
     expect((await s.t.query(api.tools.suggestPublic, { search: 'drill' })).map((x) => x.name)).toEqual(['Hammer drill'])
+  })
+
+  it('reads past any number of matches on loan to find available ones', async () => {
+    const { t, asAlice } = setup()
+    await asAlice.mutation(api.tools.create, drill)
+    await insertToolsOnLoan(t, 40, drill, 'Lent drill')
+    expect((await t.query(api.tools.suggestPublic, { search: 'drill' })).map((x) => x.name)).toEqual(['Cordless drill'])
   })
 
   it('suggests at most six, within the picked categories, and nothing for a blank search', async () => {
