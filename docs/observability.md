@@ -1,7 +1,8 @@
 ---
 topic: observability
-last_verified: 2026-06-15
+last_verified: 2026-12-08
 sources:
+  - app/privacy/page.tsx
   - sentry.client.config.ts
   - sentry.server.config.ts
   - sentry.edge.config.ts
@@ -51,6 +52,8 @@ NEXT_PUBLIC_SENTRY_DSN=https://<key>@o<org>.ingest.sentry.io/<project>
 ```
 
 **Production** — set `NEXT_PUBLIC_SENTRY_DSN` in your deployment platform's environment configuration.
+
+Production has no DSN today (checked 2026-12-08), so Sentry receives nothing. **Before you set one, add Sentry to the privacy policy's "Services we use" list** (`app/privacy/page.tsx`, section `service-providers`), with what it receives: error events and traces with stack traces and request and browser context. Then update `LEGAL.lastUpdated` in `lib/legal.ts`.
 
 ## next.config.ts — withSentryConfig
 

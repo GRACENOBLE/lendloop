@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 
 // A canvas, which jsdom can't draw; GlyphField has its own tests.
 vi.mock('@/components/common/GlyphField', () => ({
@@ -41,5 +41,12 @@ describe('AuthShell', () => {
     const logos = screen.getAllByRole('link', { name: /lendloop/i })
     expect(logos).toHaveLength(2)
     for (const logo of logos) expect(logo).toHaveAttribute('href', '/')
+  })
+
+  it('tells people, under the form, that continuing means agreeing to the terms and privacy policy', () => {
+    render(<AuthShell>form</AuthShell>)
+    const notice = screen.getByText(/by continuing, you agree to our/i)
+    expect(within(notice).getByRole('link', { name: 'Terms of use' })).toHaveAttribute('href', '/terms')
+    expect(within(notice).getByRole('link', { name: 'Privacy policy' })).toHaveAttribute('href', '/privacy')
   })
 })
