@@ -182,8 +182,10 @@ const sections: LegalSection[] = [
     title: 'Security',
     body: (
       <p>
-        LendLoop is served only over encrypted connections (HTTPS). Sign-in is handled by Clerk, and our database
-        only answers requests from signed-in members for the data they&apos;re allowed to see. No system is perfectly
+        LendLoop is served only over encrypted connections (HTTPS). Sign-in is handled by Clerk. Your account and
+        loan details are only shown to signed-in members who are allowed to see them; the name, category and photo of
+        available tools are public, and anyone can see them (see{' '}
+        <a href="#who-can-see-it">Who can see your information</a>). No system is perfectly
         secure, though: if we learn of a breach that affects you, we&apos;ll tell you and the Personal Data Protection
         Office as the law requires.
       </p>

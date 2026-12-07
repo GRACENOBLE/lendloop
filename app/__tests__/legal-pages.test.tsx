@@ -36,6 +36,14 @@ describe('Privacy policy content', () => {
     expect(screen.getAllByText(/Personal Data Protection Office/).length).toBeGreaterThan(0)
     expect(screen.getAllByText(/do not sell/i).length).toBeGreaterThan(0)
   })
+
+  it('keeps the security promise to private data, since available listings are public', () => {
+    render(<PrivacyPage />)
+    const security = screen.getByRole('region', { name: /Security/ })
+    expect(security).toHaveTextContent(/account and loan details/)
+    expect(security).toHaveTextContent(/available tools.*anyone can see/)
+    expect(security).not.toHaveTextContent(/only answers requests from signed-in members/)
+  })
 })
 
 describe('Terms of use content', () => {
