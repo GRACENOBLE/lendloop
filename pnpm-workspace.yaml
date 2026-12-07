@@ -14,7 +14,3 @@ overrides:
   # convex pins ws 8.21.0 exactly (GHSA-37g9-w4hg-h9qr, fixed in 8.23.0).
   # Drop this once convex depends on ws >= 8.23.0.
   "convex>ws": ^8.23.0
-  # @sentry/nextjs 10.x pulls glob 13 and minimatch 10, which have ReDoS
-  # advisories fixed in glob 14.0.6 / minimatch 11.0.8. Sentry 11 ships glob 14;
-  # drop this when upgrading @sentry/nextjs to 11.
-  "@sentry/bundler-plugins>glob": ^14.0.6

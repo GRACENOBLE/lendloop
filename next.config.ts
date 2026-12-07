@@ -1,5 +1,5 @@
 import type { NextConfig } from "next";
-import { withSentryConfig } from "@sentry/nextjs";
+import { withSentryConfig } from "@sentry/nextjs/config";
 
 const nextConfig: NextConfig = {
   images: {
@@ -13,16 +13,19 @@ const nextConfig: NextConfig = {
 };
 
 export default withSentryConfig(nextConfig, {
-  silent: true,
-  org: "",      // fill in your Sentry org slug
-  project: "",  // fill in your Sentry project slug
+  org: "asiimwe-noble",
+  project: "lendloop",
+  // Uploads source maps for readable production stack traces. Builds without the
+  // token (local, CI) skip the upload; never commit it.
+  authToken: process.env.SENTRY_AUTH_TOKEN,
+  // Print upload logs only in CI.
+  silent: !process.env.CI,
   widenClientFileUpload: true,
   sourcemaps: {
-    deleteSourcemapsAfterUpload: true,
+    // Uploaded maps are removed from the build output, so they are never served.
+    delete: true,
   },
-  webpack: {
-    treeshake: {
-      removeDebugLogging: true,
-    },
+  bundleSizeOptimizations: {
+    excludeDebugStatements: true,
   },
 });
