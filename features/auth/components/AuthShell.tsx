@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import type { ReactNode } from 'react'
 import GlyphField from '@/components/common/GlyphField'
 import { TOOL_CELL_REM, TOOL_GLYPHS } from '@/components/common/toolGlyphs'
@@ -35,6 +36,18 @@ export function AuthShell({ children }: { children: ReactNode }) {
         <div className="w-full max-w-sm">
           <Logo className="mb-10 lg:hidden" />
           {children}
+          {/* Signing up or in is agreeing to the terms, so say so where it happens. */}
+          <p className="mt-8 text-center text-xs text-pretty text-muted-foreground">
+            By continuing, you agree to our{' '}
+            <Link href="/terms" className="underline underline-offset-4 hover:text-foreground">
+              Terms of use
+            </Link>{' '}
+            and{' '}
+            <Link href="/privacy" className="underline underline-offset-4 hover:text-foreground">
+              Privacy policy
+            </Link>
+            .
+          </p>
         </div>
       </main>
     </div>
