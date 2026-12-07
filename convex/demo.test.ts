@@ -107,6 +107,13 @@ describe('demo.seed', () => {
     expect(await t.run((ctx) => ctx.db.get('tools', realToolId))).not.toBeNull()
   })
 
+  it('mixes categories at the top of the newest-first board, instead of one neighbour at a time', async () => {
+    const t = convexTest(schema, modules)
+    await t.mutation(internal.demo.seed, {})
+    const newest = (await t.query(api.tools.listPublic, {})).slice(0, 7)
+    expect(new Set(newest.map((tool) => tool.category)).size).toBe(7)
+  })
+
   it('makes the demo tools visible on the signed-out board', async () => {
     const t = convexTest(schema, modules)
     await t.mutation(internal.demo.seed, {})

@@ -2,7 +2,7 @@ import { v } from 'convex/values'
 import { internal } from './_generated/api'
 import type { Doc, Id } from './_generated/dataModel'
 import { internalAction, internalMutation, internalQuery, type QueryCtx } from './_generated/server'
-import { DEMO_TOOLS, DEMO_USERS } from './demoCatalog'
+import { DEMO_TOOLS, DEMO_USERS, type DemoTool } from './demoCatalog'
 import { downloadImage } from './lib/images'
 import { deleteListing } from './tools'
 
@@ -40,6 +40,24 @@ function toolsOf(ctx: QueryCtx, userId: Id<'users'>) {
 }
 
 /**
+ * The catalogue taking one tool from each category in turn, reversed: the board lists the newest
+ * first, so it opens with one of every category instead of one neighbour's tools in a row.
+ */
+function insertionOrder(): DemoTool[] {
+  const byCategory = new Map<string, DemoTool[]>()
+  for (const tool of DEMO_TOOLS) byCategory.set(tool.category, [...(byCategory.get(tool.category) ?? []), tool])
+  const queues = [...byCategory.values()]
+  const order: DemoTool[] = []
+  while (order.length < DEMO_TOOLS.length) {
+    for (const queue of queues) {
+      const next = queue.shift()
+      if (next) order.push(next)
+    }
+  }
+  return order.reverse()
+}
+
+/**
  * Adds the demo neighbours and the catalogue tools that are missing (matched by owner and name),
  * without photos. Idempotent: a second run adds nothing. A demo tool someone removed comes back.
  */
@@ -55,15 +73,14 @@ export const seed = internalMutation({
       addedUsers++
     }
 
+    const listed = new Map<string, Set<string>>()
+    for (const [key, user] of users) listed.set(key, new Set((await toolsOf(ctx, user._id)).map((tool) => tool.name)))
+
     let addedTools = 0
-    for (const demo of DEMO_USERS) {
-      const owner = users.get(demo.key)!
-      const listed = new Set((await toolsOf(ctx, owner._id)).map((tool) => tool.name))
-      for (const { owner: key, name, category, condition, description } of DEMO_TOOLS) {
-        if (key !== demo.key || listed.has(name)) continue
-        await ctx.db.insert('tools', { ownerId: owner._id, name, category, condition, description })
-        addedTools++
-      }
+    for (const { owner: key, name, category, condition, description } of insertionOrder()) {
+      if (listed.get(key)!.has(name)) continue
+      await ctx.db.insert('tools', { ownerId: users.get(key)!._id, name, category, condition, description })
+      addedTools++
     }
     return { users: addedUsers, tools: addedTools }
   },
