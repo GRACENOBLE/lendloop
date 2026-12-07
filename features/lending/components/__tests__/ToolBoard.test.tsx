@@ -29,6 +29,24 @@ describe('ToolBoard', () => {
     expect(screen.getByTestId('tool-grid-skeleton')).toBeInTheDocument()
   })
 
+  it('shows five rows (four columns without a layout to measure), then offers more', async () => {
+    const user = userEvent.setup()
+    const tools = Array.from({ length: 21 }, (_, i) => ({ ...drillSummary, _id: `tool_${i}`, name: `Tool ${i}` }))
+    mocks.query.mockReturnValue(tools)
+    render(<ToolBoard />, { wrapper: withNuqsTestingAdapter() })
+    expect(mocks.query).toHaveBeenLastCalledWith('tools:list', { limit: 21 })
+    expect(screen.getAllByRole('article')).toHaveLength(20)
+
+    await user.click(screen.getByRole('button', { name: 'Load more' }))
+    expect(mocks.query).toHaveBeenLastCalledWith('tools:list', { limit: 41 })
+  })
+
+  it('offers no more when every tool is shown', () => {
+    mocks.query.mockReturnValue([drillSummary, rakeSummary])
+    render(<ToolBoard />, { wrapper: withNuqsTestingAdapter() })
+    expect(screen.queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument()
+  })
+
   it("leaves the category off the cards, as on the home page", () => {
     mocks.query.mockReturnValue([drillSummary, rakeSummary])
     render(<ToolBoard />, { wrapper: withNuqsTestingAdapter() })
@@ -68,19 +86,19 @@ describe('ToolBoard', () => {
   it('reads several categories from the URL', () => {
     mocks.query.mockReturnValue([])
     render(<ToolBoard />, { wrapper: withNuqsTestingAdapter({ searchParams: '?category=garden,kitchen' }) })
-    expect(mocks.query).toHaveBeenLastCalledWith('tools:list', { categories: ['garden', 'kitchen'] })
+    expect(mocks.query).toHaveBeenLastCalledWith('tools:list', { categories: ['garden', 'kitchen'], limit: 21 })
   })
 
   it('ignores an unknown category in the URL', () => {
     mocks.query.mockReturnValue([])
     render(<ToolBoard />, { wrapper: withNuqsTestingAdapter({ searchParams: '?category=boats' }) })
-    expect(mocks.query).toHaveBeenLastCalledWith('tools:list', {})
+    expect(mocks.query).toHaveBeenLastCalledWith('tools:list', { limit: 21 })
   })
 
   it('searches with ?q= alongside the categories', () => {
     mocks.query.mockReturnValue([])
     render(<ToolBoard />, { wrapper: withNuqsTestingAdapter({ searchParams: '?category=garden&q=rake' }) })
-    expect(mocks.query).toHaveBeenLastCalledWith('tools:list', { categories: ['garden'], search: 'rake' })
+    expect(mocks.query).toHaveBeenLastCalledWith('tools:list', { categories: ['garden'], search: 'rake', limit: 21 })
   })
 
   it('says when the picked categories have no tools and can clear them', async () => {
@@ -105,7 +123,7 @@ describe('ToolBoard', () => {
 
     await user.click(screen.getByRole('button', { name: /clear search/i }))
     expect(onUrlUpdate).toHaveBeenLastCalledWith(expect.objectContaining({ queryString: '' }))
-    expect(mocks.query).toHaveBeenLastCalledWith('tools:list', {})
+    expect(mocks.query).toHaveBeenLastCalledWith('tools:list', { limit: 21 })
   })
 
   it('invites the first listing when the board is empty', () => {

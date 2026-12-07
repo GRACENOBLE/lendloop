@@ -6,9 +6,11 @@ import { useId, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { api } from '@/convex/_generated/api'
 import { useToolFilters } from '../hooks/useToolFilters'
+import { useToolPages } from '../hooks/useToolPages'
 import { CATEGORY_LABELS } from '../labels'
 import { CategoryNav } from './CategoryNav'
 import { EmptyState } from './EmptyState'
+import { LoadMoreButton } from './LoadMoreButton'
 import { BookmarkButton } from './BookmarkButton'
 import { ToolCard } from './ToolCard'
 import { ToolGrid, ToolGridSkeleton } from './ToolGrid'
@@ -20,13 +22,14 @@ interface PublicToolFeedProps {
 
 /**
  * Available tools for anyone, signed in or not: categories with counts beside a photo grid,
- * filtered by `?category=` and `?q=` in the URL. Shows no owner details; each card links to
- * the tool's page, which asks signed-out visitors to sign in first.
+ * filtered by `?category=` and `?q=` in the URL, five rows at a time with "Load more". Shows
+ * no owner details; each card links to the tool's page, which asks signed-out visitors to
+ * sign in first.
  */
 export function PublicToolFeed({ intro }: PublicToolFeedProps) {
   const headingId = useId()
   const { category, search, args, setCategory, setSearch } = useToolFilters()
-  const tools = useQuery(api.tools.listPublic, args)
+  const { measureGrid, tools, hasMore, loadingMore, loadMore } = useToolPages(api.tools.listPublic, args)
   const counts = useQuery(api.tools.publicCategoryCounts, {})
   const categoryLabel = category ? CATEGORY_LABELS[category] : null
 
@@ -37,7 +40,7 @@ export function PublicToolFeed({ intro }: PublicToolFeedProps) {
       </aside>
       <div className="min-w-0 space-y-6">
         {intro}
-        <section aria-labelledby={headingId} className="space-y-4">
+        <section ref={measureGrid} aria-labelledby={headingId} className="space-y-4">
           <div className="flex items-center justify-between gap-4">
             <h2 id={headingId} className="text-xl font-semibold tracking-tight">
               {search ? `Results for “${search}”` : (categoryLabel ?? 'Available now')}
@@ -69,15 +72,18 @@ export function PublicToolFeed({ intro }: PublicToolFeedProps) {
               />
             )
           ) : (
-            <ToolGrid dense>
-              {tools.map((tool) => (
-                <ToolCard
-                  key={tool._id}
-                  tool={tool}
-                  action={<BookmarkButton toolId={tool._id} toolName={tool.name} />}
-                />
-              ))}
-            </ToolGrid>
+            <>
+              <ToolGrid dense>
+                {tools.map((tool) => (
+                  <ToolCard
+                    key={tool._id}
+                    tool={tool}
+                    action={<BookmarkButton toolId={tool._id} toolName={tool.name} />}
+                  />
+                ))}
+              </ToolGrid>
+              {hasMore && <LoadMoreButton loading={loadingMore} onClick={loadMore} />}
+            </>
           )}
         </section>
       </div>

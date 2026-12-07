@@ -1,6 +1,6 @@
 ---
 topic: components
-last_verified: 2026-12-06
+last_verified: 2026-12-08
 sources:
   - components/ui/button.tsx
   - components/ui/select.tsx
@@ -39,6 +39,7 @@ sources:
   - features/lending/components/
   - features/admin/components/AdminLoans.tsx
   - features/lending/hooks/useSignedInQuery.ts
+  - features/lending/hooks/useToolPages.ts
   - features/lending/labels.ts
   - features/auth/components/
   - features/auth/forms.ts
@@ -134,6 +135,7 @@ features/lending/
   components/          — feature UI (named exports)
     PublicToolFeed.tsx   "use client"  public feed on `/`: CategoryNav with counts + photo grid
     ToolBoard.tsx        "use client"  board on /tools: the grid (search and filter are in the top bar)
+    LoadMoreButton.tsx                 centred outline "Load more" ("Loading…", disabled, while loading)
     HeaderToolSearch.tsx "use client"  top bar: ToolSearchCombobox + CategoryFilter; filters /tools or navigates there
     CategoryFilter.tsx   "use client"  filter button with a count badge; dropdown menu of category checkboxes
     ToolSearchCombobox.tsx "use client" top bar and home hero search (size lg): shadcn Combobox suggesting tools as
@@ -159,6 +161,7 @@ features/lending/
     __tests__/           component tests + fixtures.ts
   hooks/
     useSignedInQuery.ts  useQuery that waits for Convex auth to settle
+    useToolPages.ts      a tool list five grid rows at a time, with Load more (see lending.md)
     useToolFilters.ts    ?category= (any number, comma-separated) and ?q= via nuqs, plus query args
     useBookmarkAfterSignIn.ts   bookmarks the tool on ?bookmark=1 once signed in
   labels.ts            enum orders, display labels, category icons

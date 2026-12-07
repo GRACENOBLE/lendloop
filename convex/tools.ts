@@ -45,16 +45,15 @@ export interface CategoryCounts {
   byCategory: Record<ToolCategory, number>
 }
 
+// Without a `limit`, listPublic returns at most PUBLIC_LIMIT tools and list at most LIST_LIMIT.
 const PUBLIC_LIMIT = 60
 const LIST_LIMIT = 100
-// listPublic hides tools on loan, so it reads a wider (still bounded) window to fill a page.
-const PUBLIC_SCAN_LIMIT = 300
+// The most either list returns, however much is asked for.
+const MAX_LIMIT = 500
 // publicCategoryCounts counts within the newest COUNT_SCAN_LIMIT tools.
 const COUNT_SCAN_LIMIT = 500
 const SEARCH_MAX = 100
 const SUGGEST_LIMIT = 6
-// suggestPublic skips tools on loan, so it reads a few more matches to fill its six.
-const PUBLIC_SUGGEST_SCAN_LIMIT = 30
 
 const NAME_MAX = 80
 const DESCRIPTION_MAX = 280
@@ -66,48 +65,101 @@ interface ToolFilter {
 }
 
 const toolFilterArgs = { categories: v.optional(v.array(toolCategory)), search: v.optional(v.string()) }
+const toolListArgs = { ...toolFilterArgs, limit: v.optional(v.number()) }
 
-/** Tools in one category (or any, when undefined), reading at most `limit` documents. */
-function findInCategory(ctx: QueryCtx, category: ToolCategory | undefined, term: string, limit: number) {
+/** `limit` as a whole number of tools from 1 to MAX_LIMIT; `fallback` when missing or not a number. */
+function listLimit(limit: number | undefined, fallback: number) {
+  if (limit === undefined || Number.isNaN(limit)) return fallback
+  return Math.min(MAX_LIMIT, Math.max(1, Math.floor(limit)))
+}
+
+/** Tools in one category (or any, when undefined), read lazily as they are iterated. */
+function inCategory(ctx: QueryCtx, category: ToolCategory | undefined, term: string): AsyncIterable<Doc<'tools'>> {
   if (term) {
-    return ctx.db
-      .query('tools')
-      .withSearchIndex('search_name', (q) => {
-        const matching = q.search('name', term)
-        return category ? matching.eq('category', category) : matching
-      })
-      .take(limit)
+    return ctx.db.query('tools').withSearchIndex('search_name', (q) => {
+      const matching = q.search('name', term)
+      return category ? matching.eq('category', category) : matching
+    })
   }
   const q = category
     ? ctx.db.query('tools').withIndex('by_category', (q) => q.eq('category', category))
     : ctx.db.query('tools')
-  return q.order('desc').take(limit)
+  return q.order('desc')
+}
+
+/** Merges lists that are each newest first into one newest-first list. */
+async function* newestFirst(sources: AsyncIterable<Doc<'tools'>>[]): AsyncGenerator<Doc<'tools'>> {
+  const iterators = sources.map((source) => source[Symbol.asyncIterator]())
+  const heads = await Promise.all(iterators.map((iterator) => iterator.next()))
+  for (;;) {
+    let newest = -1
+    for (let i = 0; i < heads.length; i++) {
+      if (heads[i].done) continue
+      if (newest === -1 || heads[i].value._creationTime > heads[newest].value._creationTime) newest = i
+    }
+    if (newest === -1) return
+    yield heads[newest].value
+    heads[newest] = await iterators[newest].next()
+  }
+}
+
+/** Takes the next item from each list in turn, skipping lists that have run out. */
+async function* inTurn(sources: AsyncIterable<Doc<'tools'>>[]): AsyncGenerator<Doc<'tools'>> {
+  let live = sources.map((source) => source[Symbol.asyncIterator]())
+  while (live.length) {
+    const next: typeof live = []
+    for (const iterator of live) {
+      const head = await iterator.next()
+      if (head.done) continue
+      yield head.value
+      next.push(iterator)
+    }
+    live = next
+  }
 }
 
 /**
- * Tools matching the filter, at most `limit` of them. With a search term, best name
- * matches come first; without one (or with a blank one), newest first. Several categories
- * read through the index once each (there are only a handful) and merge: newest first,
- * or with a search, taking each category's next-best match in turn, since search scores
- * can't be compared across queries.
+ * Tools matching the filter, read lazily: only as many documents as the caller iterates.
+ * With a search term, best name matches come first; without one (or with a blank one),
+ * newest first. Several categories read through the index once each (there are only a
+ * handful) and merge: newest first, or with a search, taking each category's next-best
+ * match in turn, since search scores can't be compared across queries.
  */
-async function findTools(ctx: QueryCtx, { categories, search }: ToolFilter, limit: number) {
+function findTools(ctx: QueryCtx, { categories, search }: ToolFilter): AsyncIterable<Doc<'tools'>> {
   const term = search?.trim().slice(0, SEARCH_MAX) ?? ''
   const wanted = [...new Set(categories ?? [])]
-  if (wanted.length <= 1) return findInCategory(ctx, wanted[0], term, limit)
+  if (wanted.length <= 1) return inCategory(ctx, wanted[0], term)
+  const sources = wanted.map((category) => inCategory(ctx, category, term))
+  return term ? inTurn(sources) : newestFirst(sources)
+}
 
-  const perCategory = await Promise.all(wanted.map((category) => findInCategory(ctx, category, term, limit)))
-  if (!term) {
-    return perCategory
-      .flat()
-      .sort((a, b) => b._creationTime - a._creationTime)
-      .slice(0, limit)
+/**
+ * The first `count` tools from `tools` that pass `keep` (every one, without it). Stops
+ * reading as soon as it has them, so fewer than `count` means none are left.
+ */
+async function firstTools(
+  tools: AsyncIterable<Doc<'tools'>>,
+  count: number,
+  keep: (tool: Doc<'tools'>) => Promise<boolean> = async () => true,
+): Promise<Doc<'tools'>[]> {
+  const found: Doc<'tools'>[] = []
+  if (count <= 0) return found
+  for await (const tool of tools) {
+    if (!(await keep(tool))) continue
+    found.push(tool)
+    if (found.length >= count) break
   }
-  const merged: Doc<'tools'>[] = []
-  for (let rank = 0; merged.length < limit && perCategory.some((tools) => rank < tools.length); rank++) {
-    for (const tools of perCategory) if (rank < tools.length && merged.length < limit) merged.push(tools[rank])
-  }
-  return merged
+  return found
+}
+
+/** Whether a tool is free to borrow now: the public lists show only these. */
+async function isAvailable(ctx: QueryCtx, tool: Doc<'tools'>) {
+  return (await toolAvailability(ctx, tool._id)) === 'available'
+}
+
+/** What anyone may see about a tool. */
+async function publicTool(ctx: QueryCtx, tool: Doc<'tools'>): Promise<PublicTool> {
+  return { _id: tool._id, name: tool.name, category: tool.category, imageUrl: await toolImageUrl(ctx, tool) }
 }
 
 /** A tool as the signed-in views show it. Also used by `bookmarks.myBookmarks`. */
@@ -128,22 +180,19 @@ export async function summarize(
   }
 }
 
-/** Available tools for the signed-out landing page. No auth; never exposes owner details. */
+/**
+ * Available tools for the signed-out landing page, at most `limit` (default 60, up to 500).
+ * It reads past tools on loan until it has `limit` or runs out, so a shorter list means
+ * there are no more. No auth; never exposes owner details. The feed asks for one more than
+ * it shows, to know whether to offer "Load more".
+ */
 export const listPublic = query({
-  args: toolFilterArgs,
-  handler: async (ctx, filter): Promise<PublicTool[]> => {
-    const result: PublicTool[] = []
-    for (const tool of await findTools(ctx, filter, PUBLIC_SCAN_LIMIT)) {
-      if (result.length >= PUBLIC_LIMIT) break
-      if ((await toolAvailability(ctx, tool._id)) !== 'available') continue
-      result.push({
-        _id: tool._id,
-        name: tool.name,
-        category: tool.category,
-        imageUrl: await toolImageUrl(ctx, tool),
-      })
-    }
-    return result
+  args: toolListArgs,
+  handler: async (ctx, { limit, ...filter }): Promise<PublicTool[]> => {
+    const tools = await firstTools(findTools(ctx, filter), listLimit(limit, PUBLIC_LIMIT), (tool) =>
+      isAvailable(ctx, tool),
+    )
+    return Promise.all(tools.map((tool) => publicTool(ctx, tool)))
   },
 })
 
@@ -173,14 +222,18 @@ export const publicCategoryCounts = query({
   },
 })
 
-/** The board for signed-in neighbors: every tool, newest first, with availability. */
+/**
+ * The board for signed-in neighbors: every tool, newest first, with availability, at most
+ * `limit` (default 100, up to 500). The board asks for one more than it shows, to know
+ * whether to offer "Load more".
+ */
 export const list = query({
-  args: toolFilterArgs,
-  handler: async (ctx, filter): Promise<ToolSummary[]> => {
+  args: toolListArgs,
+  handler: async (ctx, { limit, ...filter }): Promise<ToolSummary[]> => {
     const identity = await ctx.auth.getUserIdentity()
     if (!identity) return []
     const me = await getCurrentUser(ctx)
-    const tools = await findTools(ctx, filter, LIST_LIMIT)
+    const tools = await firstTools(findTools(ctx, filter), listLimit(limit, LIST_LIMIT))
     return Promise.all(tools.map((tool) => summarize(ctx, tool, me?._id)))
   },
 })
@@ -196,15 +249,8 @@ export const suggest = query({
   handler: async (ctx, { search, categories }): Promise<PublicTool[]> => {
     const identity = await ctx.auth.getUserIdentity()
     if (!identity || !search.trim()) return []
-    const tools = await findTools(ctx, { search, categories }, SUGGEST_LIMIT)
-    return Promise.all(
-      tools.map(async (tool) => ({
-        _id: tool._id,
-        name: tool.name,
-        category: tool.category,
-        imageUrl: await toolImageUrl(ctx, tool),
-      })),
-    )
+    const tools = await firstTools(findTools(ctx, { search, categories }), SUGGEST_LIMIT)
+    return Promise.all(tools.map((tool) => publicTool(ctx, tool)))
   },
 })
 
@@ -217,13 +263,10 @@ export const suggestPublic = query({
   args: { search: v.string(), categories: v.optional(v.array(toolCategory)) },
   handler: async (ctx, { search, categories }): Promise<PublicTool[]> => {
     if (!search.trim()) return []
-    const result: PublicTool[] = []
-    for (const tool of await findTools(ctx, { search, categories }, PUBLIC_SUGGEST_SCAN_LIMIT)) {
-      if (result.length >= SUGGEST_LIMIT) break
-      if ((await toolAvailability(ctx, tool._id)) !== 'available') continue
-      result.push({ _id: tool._id, name: tool.name, category: tool.category, imageUrl: await toolImageUrl(ctx, tool) })
-    }
-    return result
+    const tools = await firstTools(findTools(ctx, { search, categories }), SUGGEST_LIMIT, (tool) =>
+      isAvailable(ctx, tool),
+    )
+    return Promise.all(tools.map((tool) => publicTool(ctx, tool)))
   },
 })
 

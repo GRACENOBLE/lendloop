@@ -1,6 +1,6 @@
 ---
 topic: url-state
-last_verified: 2026-12-06
+last_verified: 2026-12-08
 sources:
   - app/providers.tsx
   - features/lending/components/ToolBoard.tsx
@@ -69,8 +69,8 @@ It returns:
 
 ```tsx
 const { categories, args, toggleCategory } = useToolFilters()
-const tools = useSignedInQuery(api.tools.list, args)   // ToolBoard: { categories?: [...], search? }
-const tools = useQuery(api.tools.listPublic, args)     // PublicToolFeed
+useToolPages(api.tools.list, args, { skip: isLoading })   // ToolBoard: { categories?: [...], search? }
+useToolPages(api.tools.listPublic, args)                  // PublicToolFeed; useToolPages adds `limit`
 ```
 
 - `parseAsStringLiteral(CATEGORIES)` inside `parseAsArrayOf` narrows each value to `ToolCategory`, so the list can be passed straight to the Convex queries' `categories` arg. An old single-value link (`?category=garden`) reads as one category.

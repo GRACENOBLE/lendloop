@@ -53,6 +53,32 @@ function imageExists(t: ReturnType<typeof convexTest>, imageId: Id<'_storage'>) 
   return t.run(async (ctx) => (await ctx.db.system.get('_storage', imageId)) !== null)
 }
 
+/** Inserts `count` drills named Tool 0 … Tool <count - 1>, oldest first, owned by a stand-in user. */
+function insertTools(t: ReturnType<typeof convexTest>, count: number) {
+  return t.run(async (ctx) => {
+    const ownerId = await ctx.db.insert('users', { clerkUserId: 'user_x', name: 'X' })
+    for (let i = 0; i < count; i++) await ctx.db.insert('tools', { ...drill, ownerId, name: `Tool ${i}` })
+  })
+}
+
+/** Inserts `count` tools named `<prefix> 0` … oldest first, each out on an approved loan. */
+function insertToolsOnLoan(t: ReturnType<typeof convexTest>, count: number, tool: typeof drill | typeof rake, prefix: string) {
+  return t.run(async (ctx) => {
+    const ownerId = await ctx.db.insert('users', { clerkUserId: `user_${prefix}`, name: prefix })
+    for (let i = 0; i < count; i++) {
+      const toolId = await ctx.db.insert('tools', { ...tool, ownerId, name: `${prefix} ${i}` })
+      await ctx.db.insert('loans', {
+        toolId,
+        ownerId,
+        borrowerId: ownerId,
+        startDate: day(0),
+        endDate: day(3),
+        status: 'approved',
+      })
+    }
+  })
+}
+
 /** Alice lends her drill to Bob: request + approve. Returns the loan id. */
 async function lendDrill(
   { asAlice, asBob }: ReturnType<typeof setup>,
@@ -207,6 +233,57 @@ describe('tools.listPublic', () => {
     expect(tools[0].name).toBe('Tool 64')
   })
 
+  it('returns at most `limit` tools, newest first, for the "Load more" button', async () => {
+    const { t } = setup()
+    await insertTools(t, 10)
+    expect((await t.query(api.tools.listPublic, { limit: 3 })).map((x) => x.name)).toEqual([
+      'Tool 9',
+      'Tool 8',
+      'Tool 7',
+    ])
+    expect(await t.query(api.tools.listPublic, { limit: 25 })).toHaveLength(10)
+  })
+
+  it('fills `limit` past tools that are on loan', async () => {
+    const s = setup()
+    const drillId = await s.asAlice.mutation(api.tools.create, drill)
+    await s.asAlice.mutation(api.tools.create, rake)
+    await s.asAlice.mutation(api.tools.create, { ...rake, name: 'Hedge trimmer' })
+    await lendDrill(s, drillId)
+    // Newest first: Hedge trimmer, Leaf rake, then the drill, which is on loan.
+    expect((await s.t.query(api.tools.listPublic, { limit: 2 })).map((x) => x.name)).toEqual([
+      'Hedge trimmer',
+      'Leaf rake',
+    ])
+  })
+
+  it('reads past any number of tools on loan to fill `limit`, so a short page means there are no more', async () => {
+    const { t, asAlice } = setup()
+    await asAlice.mutation(api.tools.create, drill)
+    await asAlice.mutation(api.tools.create, rake)
+    await insertToolsOnLoan(t, 40, drill, 'Lent drill')
+    expect((await t.query(api.tools.listPublic, { limit: 2 })).map((x) => x.name)).toEqual([
+      'Leaf rake',
+      'Cordless drill',
+    ])
+    expect((await t.query(api.tools.listPublic, { limit: 2, categories: ['power_tools', 'garden'] })).map((x) => x.name)).toEqual([
+      'Leaf rake',
+      'Cordless drill',
+    ])
+    expect((await t.query(api.tools.listPublic, { limit: 1, search: 'drill' })).map((x) => x.name)).toEqual([
+      'Cordless drill',
+    ])
+  })
+
+  it('keeps `limit` between 1 and 500, in whole tools', async () => {
+    const { t } = setup()
+    await insertTools(t, 501)
+    expect(await t.query(api.tools.listPublic, { limit: 0 })).toHaveLength(1)
+    expect(await t.query(api.tools.listPublic, { limit: 2.7 })).toHaveLength(2)
+    expect(await t.query(api.tools.listPublic, { limit: Number.NaN })).toHaveLength(60)
+    expect(await t.query(api.tools.listPublic, { limit: 1000 })).toHaveLength(500)
+  })
+
   it('searches tool names', async () => {
     const { t, asAlice } = setup()
     await asAlice.mutation(api.tools.create, drill)
@@ -334,6 +411,15 @@ describe('tools.list', () => {
     expect(found.map((x) => x.name)).toEqual(['Leaf rake', 'Cordless drill'])
   })
 
+  it('returns at most `limit` tools, newest first, or 100 without one', async () => {
+    const { t, asAlice } = setup()
+    await insertTools(t, 105)
+    expect((await asAlice.query(api.tools.list, { limit: 2 })).map((x) => x.name)).toEqual(['Tool 104', 'Tool 103'])
+    expect(await asAlice.query(api.tools.list, {})).toHaveLength(100)
+    expect(await asAlice.query(api.tools.list, { limit: 0 })).toHaveLength(1)
+    expect(await asAlice.query(api.tools.list, { limit: 1000 })).toHaveLength(105)
+  })
+
   it('searches tool names, on loan or not', async () => {
     const s = setup()
     const drillId = await s.asAlice.mutation(api.tools.create, drill)
@@ -407,6 +493,13 @@ describe('tools.suggestPublic', () => {
     await s.asAlice.mutation(api.tools.create, { ...drill, name: 'Hammer drill' })
     await lendDrill(s, drillId)
     expect((await s.t.query(api.tools.suggestPublic, { search: 'drill' })).map((x) => x.name)).toEqual(['Hammer drill'])
+  })
+
+  it('reads past any number of matches on loan to find available ones', async () => {
+    const { t, asAlice } = setup()
+    await asAlice.mutation(api.tools.create, drill)
+    await insertToolsOnLoan(t, 40, drill, 'Lent drill')
+    expect((await t.query(api.tools.suggestPublic, { search: 'drill' })).map((x) => x.name)).toEqual(['Cordless drill'])
   })
 
   it('suggests at most six, within the picked categories, and nothing for a blank search', async () => {

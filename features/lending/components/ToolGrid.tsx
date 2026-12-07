@@ -14,11 +14,13 @@ interface ToolGridProps {
  * signed-in grids follows the screen instead: from a 1720px-wide window (a 1920px monitor;
  * not a 1600px-wide laptop, whose grid with the sidebar folded is wider than a monitor's
  * with it open, so the grid's width can't tell them apart), and only once four fit.
+ * `data-tool-grid` lets `useToolPages` count the columns, to load whole rows.
  */
 export function ToolGrid({ children, dense = false }: ToolGridProps) {
   return (
     <div className="@container">
       <div
+        data-tool-grid
         className={cn(
           'grid',
           dense

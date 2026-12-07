@@ -57,7 +57,7 @@ describe('PublicToolFeed', () => {
   it('reads every available tool by default, under "Available now"', () => {
     serve([])
     setup()
-    expect(lastListArgs()).toEqual({})
+    expect(lastListArgs()).toEqual({ limit: 21 })
     expect(screen.getByRole('heading', { level: 2, name: 'Available now' })).toBeInTheDocument()
     expect(screen.getByText('Intro links')).toBeInTheDocument()
   })
@@ -79,6 +79,22 @@ describe('PublicToolFeed', () => {
     const rakeCard = rakeLink.closest('article')!
     expect(rakeCard.querySelector('img')).not.toBeInTheDocument()
     expect(within(rakeCard).getByTestId('tool-image-placeholder')).toBeInTheDocument()
+  })
+
+  it('shows five rows (four columns without a layout to measure), then offers more', async () => {
+    const user = userEvent.setup()
+    serve(Array.from({ length: 21 }, (_, i) => ({ ...drill, _id: `tool_${i}` as PublicTool['_id'], name: `Tool ${i}` })))
+    setup()
+    expect(screen.getAllByRole('article')).toHaveLength(20)
+
+    await user.click(screen.getByRole('button', { name: 'Load more' }))
+    expect(lastListArgs()).toEqual({ limit: 41 })
+  })
+
+  it('offers no more when every tool is shown', () => {
+    serve([drill, rake])
+    setup()
+    expect(screen.queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument()
   })
 
   it('puts a bookmark button on every card', () => {
@@ -116,12 +132,12 @@ describe('PublicToolFeed', () => {
     const { onUrlUpdate } = setup()
 
     await user.click(screen.getByRole('button', { name: /^garden/i }))
-    expect(lastListArgs()).toEqual({ categories: ['garden'] })
+    expect(lastListArgs()).toEqual({ categories: ['garden'], limit: 21 })
     expect(onUrlUpdate).toHaveBeenLastCalledWith(expect.objectContaining({ queryString: '?category=garden' }))
     expect(screen.getByRole('heading', { level: 2, name: 'Garden' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /^all tools/i }))
-    expect(lastListArgs()).toEqual({})
+    expect(lastListArgs()).toEqual({ limit: 21 })
   })
 
   it('says when a category has no tools', () => {
@@ -134,11 +150,11 @@ describe('PublicToolFeed', () => {
     const user = userEvent.setup()
     serve([drill])
     const { onUrlUpdate } = setup('?q=drill&category=power_tools')
-    expect(lastListArgs()).toEqual({ categories: ['power_tools'], search: 'drill' })
+    expect(lastListArgs()).toEqual({ categories: ['power_tools'], search: 'drill', limit: 21 })
     expect(screen.getByRole('heading', { level: 2, name: 'Results for “drill”' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /clear search/i }))
-    expect(lastListArgs()).toEqual({ categories: ['power_tools'] })
+    expect(lastListArgs()).toEqual({ categories: ['power_tools'], limit: 21 })
     expect(onUrlUpdate).toHaveBeenLastCalledWith(expect.objectContaining({ queryString: '?category=power_tools' }))
   })
 

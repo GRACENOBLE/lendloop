@@ -57,6 +57,8 @@ sources:
   - features/lending/bookmarks.ts
   - features/lending/automation.ts
   - features/lending/hooks/useSignedInQuery.ts
+  - features/lending/hooks/useToolPages.ts
+  - features/lending/components/LoadMoreButton.tsx
   - features/lending/hooks/useToolFilters.ts
   - features/lending/hooks/useBookmarkAfterSignIn.ts
   - features/lending/components/
@@ -155,11 +157,11 @@ Who may do what is decided on the server only. The UI reads `canEdit` / `canRemo
 
 | Query | Auth | Returns |
 |---|---|---|
-| `tools.listPublic({ categories?, search? })` | none | `PublicTool[]`: `_id`, `name`, `category`, `imageUrl` only. Available tools only; scans at most 300 tools, returns at most 60 |
+| `tools.listPublic({ categories?, search?, limit? })` | none | `PublicTool[]`: `_id`, `name`, `category`, `imageUrl` only. Available tools only; returns at most `limit` (default 60), reading past tools on loan until it has that many or runs out, so a shorter list means there are no more |
 | `tools.publicCategoryCounts` | none | `CategoryCounts`: `{ total, byCategory }`, available tools per category (every category present, `0` when empty), counted within the newest 500 tools. Counts only |
-| `tools.list({ categories?, search? })` | signed in; `[]` when signed out | `ToolSummary[]`: adds `condition`, `description`, `availability`, `isMine`. All tools, at most 100 |
+| `tools.list({ categories?, search?, limit? })` | signed in; `[]` when signed out | `ToolSummary[]`: adds `condition`, `description`, `availability`, `isMine`. All tools, at most `limit` (default 100) |
 | `tools.suggest({ search, categories? })` | signed in; `[]` when signed out or the search is blank | `PublicTool[]`: the best 6 name matches, on loan or not, for the top bar's typeahead. The search index matches the last word as a prefix, so "cordless dri" finds "Cordless drill" |
-| `tools.suggestPublic({ search, categories? })` | none; `[]` for a blank search | `PublicTool[]`: the best 6 name matches among available tools (on loan ones skipped, like `listPublic`; it reads up to 30 matches to fill six), for the home page's typeahead |
+| `tools.suggestPublic({ search, categories? })` | none; `[]` for a blank search | `PublicTool[]`: the best 6 name matches among available tools (on loan ones skipped, like `listPublic`, reading on until it has six or the matches run out), for the home page's typeahead |
 | `tools.get({ toolId })` | signed in; `null` when signed out or missing | `ToolDetail`: adds `ownerName`, `ownerTrusted`, `myPendingRequest`, `canEdit` (`canEditTool`: owner) and `canRemove` (`canRemoveTool`: owner or admin). Both flags are `false` for a caller with no `users` row |
 | `tools.myListings` | signed in; `[]` otherwise | `MyListing[]`: the caller's tools plus `pendingRequestCount` |
 | `loans.myRequests` | signed in; `[]` otherwise | `MyRequest[]`: caller's requests as borrower, newest first, with tool name/category/photo, `ownerName`, `ownerTrusted` and `lastAutomation` |
@@ -168,7 +170,7 @@ Who may do what is decided on the server only. The UI reads `canEdit` / `canRemo
 | `bookmarks.myBookmarks` | signed in; `[]` otherwise | `ToolSummary[]`: the caller's bookmarked tools, most recently bookmarked first; deleted tools skipped |
 | `admin.allLoans({ paginationOpts })` | admin (`requireAdmin`); throws `unauthorized` / `forbidden` otherwise | `PaginationResult<AdminLoan>`: every loan and request, newest first, with `toolName` (`null` once the tool is removed), `ownerName`, `ownerTrusted`, `borrowerName` |
 
-Both lists order newest first. With a non-blank `search` (trimmed, cut to 100 characters) they read the `search_name` full-text index instead, best name matches first; a blank search is ignored. `categories` keeps tools in any of the listed categories; missing or empty means all, and repeats are ignored. One category reads `by_category` (or filters the search index). Several read once per category, at most a handful, and merge: newest first, or with a search, each category's next-best match in turn, since search scores can't be compared across queries.
+Both lists order newest first, and take whole numbers for `limit`, from 1 to 500 (`MAX_LIMIT`): a smaller or larger one is raised or cut to fit, a fraction rounded down, and `NaN` counts as none. They are not cursor-paginated: "Load more" (see [`useToolPages`](#usetoolpages-featureslendinghooksusetoolpagests)) asks again with a larger `limit`, so a category merge or a search works as for the first page, and nothing new is missed or shown twice when tools are added between clicks. With a non-blank `search` (trimmed, cut to 100 characters) they read the `search_name` full-text index instead, best name matches first; a blank search is ignored. `categories` keeps tools in any of the listed categories; missing or empty means all, and repeats are ignored. One category reads `by_category` (or filters the search index). Several read once per category, at most a handful, and merge: newest first, or with a search, each category's next-best match in turn, since search scores can't be compared across queries. Every list reads lazily (`findTools` is an async iterable; `firstTools` stops once it has enough), so the public lists skip any number of tools on loan without a fixed scan window.
 
 `listPublic` never returns owner details (no `ownerId`, no owner name), nor condition or description. Public queries can be called directly by any client with the deployment URL, so the return shape is the privacy boundary, not the UI. Who lends what is visible only to signed-in users.
 
@@ -198,6 +200,7 @@ The interfaces (`PublicTool`, `CategoryCounts`, `ToolSummary`, `ToolDetail`, `My
 - `CategoryFilter` (`features/lending/components/CategoryFilter.tsx`) is a filter-icon button (`FilterHorizontalIcon`) that opens a `DropdownMenu` of `DropdownMenuCheckboxItem`s, one per category with its icon. Ticking calls `onToggle` and keeps the menu open (`onSelect` prevents the default close), and "Clear filters" is disabled when nothing is picked. A badge on the button counts the picks (`data-testid="filter-count"`, hidden from screen readers); the button's label says it instead ("Filter by category, 2 selected"). The board (`/tools`) has no visible title or description; its `h1` ("Tools") is `sr-only`.
 - Layout of `/`: a muted search panel, rounded and inset 0.5rem from the page's sides and top (`hero.tsx`: tagline, `ToolSearchCombobox` with `size="lg"`: the dashboard's search as a big white box with a Search button, inset 6px all round (`has-[>button]:mr-0` cancels shadcn's pull-out margin), placeholder "What do you need to borrow?"; signed out, it suggests available tools, each opening its page, which sends the visitor to `/login?redirect_url=/tools/<id>` first (proxy.ts), and Search, Enter or the last row filter the feed with `?q=` (no `onSearch`: it writes the URL itself); over a changing pattern of blaze orange tool icons with a patch that follows the mouse (`GlyphField` with `tools`)), then `PublicToolFeed`: `CategoryNav` with available counts in a left sidebar from `lg` (a scrolling chip row below that), and beside it `QuickLinks` (a How it works button that opens the `HowItWorks` dialog, then links to Lend a tool, My requests and Saved items), a heading ("Available now", the category name, or "Results for “…”" with a "Clear search" button) and a two-column-on-phones photo grid (`ToolGrid dense`). The header is a panel 0.5rem from the top, rounded like the tool cards (`rounded-xl`) and as wide as the page's content: see-through over the hero at the top of the page, filled `bg-muted` once the page scrolls, so it floats over the feed (`HeaderBar`, `lib/useScrolled.ts`). In its middle, once the hero's search has scrolled up behind it, the same search appears, white on the muted header (`HeaderSearch`, from `md` up; both show the same `?q=`). It (`NavAuth`) has "Sign in" and a black "Lend a tool" button to `/listings/new` when signed out, and a "Go to the board" button to `/tools` and the avatar menu when signed in.
 - The signed-in pages (`/tools`, `/listings`, `/listings/new`, `/listings/[toolId]/edit`, `/requests`, `/incoming`, `/bookmarks`, `/admin/loans`) show no visible title or description: each starts with an `sr-only` `<h1>` for screen readers, then its content. Listing a tool is the top bar's "List a tool" button, from every page. The pages that can show an `EmptyState` (`/tools`, `/listings`, `/listings/[toolId]/edit`, `/requests`, `/incoming`, `/bookmarks`, `/admin/loans`) pass `fill` to `PageContainer`, which makes the page a flex column as tall as the space under the top bar (`flex flex-1 flex-col`). `EmptyState` is `flex-1` with its contents centered (`justify-center`), so its dashed box fills the rest of the page. With `fill` the bottom padding is `pb-4`, the same as the sides (`px-4`), so the box sits evenly; without it, it is `pb-8 sm:pb-10`. In a normal block, like the home page feed, `flex-1` has no effect and the box keeps its own height. The request pages (`/requests`, `/incoming`, `/admin/loans`) use `max-w-none` like the grid pages, so the empty state spans the card; `RequestList` and its skeleton cap themselves at `max-w-4xl`, centered.
+- `PublicToolFeed` and `ToolBoard` show five rows of the grid at first, and a centred "Load more" (`LoadMoreButton`, outline; "Loading…" and disabled while more load) under it while more tools match; each click adds five rows. See [`useToolPages`](#usetoolpages-featureslendinghooksusetoolpagests).
 - `ToolBoard` on `/tools` is the grid alone: no category list and no search box. It reads the `?category=` and `?q=` the top bar writes. Its empty states name the picked categories ("No garden or kitchen tools yet.", via `Intl.ListFormat` disjunction), with "Clear filters" or "Clear search".
 - Category and search: `useToolFilters` (`features/lending/hooks/`) keeps both in the URL: `?category=`, comma-separated, any number (nuqs `parseAsArrayOf(parseAsStringLiteral(CATEGORIES))`; unknown values are dropped), and `?q=` (trimmed; blank removes it). It returns `args` for `tools.listPublic` / `tools.list`. `ToolSearchCombobox` (the top bar's and the home hero's) only writes `?q=` on submit, not per keystroke; the combobox's suggestions don't touch the URL. Used by `PublicToolFeed` (one category at a time, via `category`/`setCategory`), `ToolBoard`, `ToolSearchCombobox` and `HeaderToolSearch` (any number, via `categories`/`toggleCategory`/`clearCategories`). See [url-state.md](url-state.md).
 - `ToolGrid` sets its columns with container queries (`@container`, `@lg:` / `@2xl:` / `@4xl:` / `@5xl:`), so it fits beside the dashboard sidebar and the home page's category list alike: up to four by the grid's width; `dense` (the home feed) stops there. The signed-in grids take a fifth column by the screen's width instead: `min-[1720px]:@4xl:grid-cols-5`, so a ~1600px-wide laptop shows four and a 1920px or wider monitor five. The grid's own width can't separate them: a laptop with the sidebar folded has a wider grid (≈82rem) than a 1920px monitor with it open (≈79rem, beside the 14rem sidebar). The signed-in grid pages (`/tools`, `/listings`, `/bookmarks`) use `PageContainer className="max-w-none"`, so the grid fills the card's width but for its padding. `PageContainer` pads its sides like the top bar (`px-4`), so content lines up with the toggle and search, with only a small top gap (`pt-2`) under the bar.
@@ -281,7 +284,28 @@ Roles are set from the CLI only (`admin:setRole`); see [convex.md](convex.md#boo
 const tools = useSignedInQuery(api.tools.list, { categories: ['garden'] })
 ```
 
-`useQuery` that passes `'skip'` while `useConvexAuth().isLoading`, so it returns `undefined` (loading) until Convex auth has settled. Convex renders children before Clerk's token reaches it; a plain `useQuery` on `tools.list` / `tools.get` would first run signed out and flash an empty list or "Tool not found". Used by `ToolBoard`, `ToolDetailView`, `EditListing`, `MyListings`, `MyRequests`, `IncomingRequests`, `MyBookmarks`, and `AdminLoans` (for `users.me`). `PublicToolFeed` uses plain `useQuery` because `listPublic` answers the same either way.
+`useQuery` that passes `'skip'` while `useConvexAuth().isLoading`, so it returns `undefined` (loading) until Convex auth has settled. Convex renders children before Clerk's token reaches it; a plain `useQuery` on `tools.list` / `tools.get` would first run signed out and flash an empty list or "Tool not found". Used by `ToolDetailView`, `EditListing`, `MyListings`, `MyRequests`, `IncomingRequests`, `MyBookmarks`, and `AdminLoans` (for `users.me`). `ToolBoard` does the same through `useToolPages`' `skip` (below). `PublicToolFeed` doesn't wait, because `listPublic` answers the same either way.
+
+## `useToolPages` (`features/lending/hooks/useToolPages.ts`)
+
+```tsx
+const { isLoading } = useConvexAuth()
+const { measureGrid, tools, hasMore, loadingMore, loadMore } = useToolPages(api.tools.list, args, { skip: isLoading })
+return (
+  <div ref={measureGrid}>
+    {tools === undefined ? <ToolGridSkeleton /> : <ToolGrid>…</ToolGrid>}
+    {hasMore && <LoadMoreButton loading={loadingMore} onClick={loadMore} />}
+  </div>
+)
+```
+
+Shows a tool list (`tools.listPublic` or `tools.list`) `PAGE_ROWS` (5) rows at a time:
+
+- **Rows, not a count.** `measureGrid` is a ref callback for an element that stays mounted around the grid and its skeleton. The hook counts the columns of the `[data-tool-grid]` inside it (`ToolGrid` sets that attribute) from its computed `grid-template-columns`, and again whenever it resizes (`ResizeObserver`). `limit` is rows × columns, so the last row is full: 20 tools in the home feed's four columns, 10 in two on a phone. Until it has measured, the query is skipped. Where there's no layout (`none`, as in jsdom) it assumes 4 columns, and while the grid isn't showing (an empty state) it keeps the last count.
+- **One extra.** It asks for `limit + 1` and shows `limit`. `hasMore` is whether the extra one came back.
+- **No flash.** `loadMore` adds five rows. Until the larger page arrives, the last page shown stays subscribed and on screen (`loadingMore` is true), then it's let go. A resize that changes the column count works the same way. The hook keeps only which limit loaded, never a copy of the tools, so what's shown is always live.
+- **Filters start again.** A change of `args` (the `?category=` / `?q=` filters) starts again from five rows and shows the skeleton, not the old filter's tools. Coming back to filters expanded earlier starts from five rows too.
+- **Limits.** The queries cap `limit` at 500. Past that, the button goes away even if more tools exist.
 
 ## Photos
 
@@ -391,7 +415,7 @@ Demo neighbours can't sign in and have no email. A real neighbour's request for 
 
 117 photos from Wikimedia Commons (960px thumbnails, or 500px for files narrower than that: Wikimedia answers `429` to Convex for original files), each CC0 or public domain. They need no credit on the site; `source` in `DEMO_TOOLS` links each file's Commons page. They were picked by hand to show the tool itself, without patent drawings, posters or people front and centre.
 
-The signed-in board (`tools.list`) shows the newest 100 tools (`LIST_LIMIT`). With the full catalogue, the oldest demo tools appear only when filtered by category or found through search.
+Both lists open with five rows of the newest tools; "Load more" reaches the rest of the catalogue.
 
 ## Tests
 
@@ -399,7 +423,7 @@ The signed-in board (`tools.list`) shows the newest 100 tools (`LIST_LIMIT`). Wi
 - `convex/automation.test.ts` — loan events scheduled by `loans.*` and `tools.remove`, delivery and retries, `recordActivity`, `overdueLoans`, `lastAutomation` on both lists; `convex/http.test.ts` — the `/automation/*` routes
 - `convex/seedImages.test.ts` — every seeded tool has exactly one `SEED_IMAGES` entry
 - `convex/demo.test.ts` — `demo:seed`, `seedPhotos` (with `fetch` stubbed), `setToolImage`, `unseed`; `convex/demoCatalog.test.ts` — the catalogue's invariants; `convex/lib/images.test.ts` — `downloadImage`
-- `features/lending/*.test.ts` — utilities (incl. `automation.test.ts`); `features/lending/hooks/useSignedInQuery.test.ts`
+- `features/lending/*.test.ts` — utilities (incl. `automation.test.ts`); `features/lending/hooks/useSignedInQuery.test.ts`; `features/lending/hooks/useToolPages.test.tsx` (measured and fallback columns, `hasMore`, "Load more" keeping the earlier page until the next arrives, filters starting again, resizing)
 - `features/lending/components/__tests__/` — component tests with `convex/react` mocked; shared data in `fixtures.ts` (`lastAutomation: null` by default; includes `EditListing`, `RemoveListingButton`, `Badges`, `ToolDetailView`, `MyRequests`, `IncomingRequests`, `AutomationNote`)
 - `features/admin/components/__tests__/AdminLoans.test.tsx` — mocks `usePaginatedQuery` and asserts `'skip'` for non-admins
 - `app/(dashboard)/__tests__/tool-error.test.tsx`, `app/(dashboard)/__tests__/edit-listing-error.test.tsx` — the tool and edit page error boundaries
