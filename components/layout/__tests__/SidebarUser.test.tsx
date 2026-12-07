@@ -14,11 +14,13 @@ const clerk = vi.hoisted(() => ({
   signOut: vi.fn(),
   openUserProfile: vi.fn(),
 }))
+const posthog = vi.hoisted(() => ({ reset: vi.fn() }))
 
 vi.mock('@clerk/nextjs', () => ({
   useUser: () => ({ isLoaded: true, isSignedIn: clerk.user !== null, user: clerk.user }),
   useClerk: () => ({ signOut: clerk.signOut, openUserProfile: clerk.openUserProfile }),
 }))
+vi.mock('posthog-js', () => ({ default: { reset: posthog.reset } }))
 
 import { SidebarUser, initialsOf } from '../SidebarUser'
 
@@ -30,6 +32,7 @@ beforeEach(() => {
   }
   clerk.signOut.mockReset()
   clerk.openUserProfile.mockReset()
+  posthog.reset.mockReset()
   vi.stubGlobal('matchMedia', (query: string) => ({
     matches: false,
     media: query,
@@ -103,6 +106,7 @@ describe('SidebarUser', () => {
     renderUser()
     await userEvent.click(trigger())
     await userEvent.click(screen.getByRole('menuitem', { name: /sign out/i }))
+    expect(posthog.reset).toHaveBeenCalledOnce()
     expect(clerk.signOut).toHaveBeenCalledWith({ redirectUrl: '/' })
   })
 })

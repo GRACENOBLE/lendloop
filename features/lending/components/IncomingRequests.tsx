@@ -3,6 +3,7 @@
 import { useMutation } from 'convex/react'
 import { InboxIcon } from '@hugeicons/core-free-icons'
 import Link from 'next/link'
+import posthog from 'posthog-js'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -46,10 +47,11 @@ function IncomingRequestRow({ request }: { request: IncomingRequest }) {
   const markReturned = useMutation(api.loans.markReturned)
   const [isBusy, setIsBusy] = useState(false)
 
-  async function run(action: typeof approve) {
+  async function run(action: typeof approve, status: 'approved' | 'declined' | 'returned') {
     setIsBusy(true)
     try {
       await action({ loanId: request._id })
+      posthog.capture('loan_request_updated', { status })
     } catch (err) {
       toast.error(errorMessage(err))
     } finally {
@@ -74,16 +76,16 @@ function IncomingRequestRow({ request }: { request: IncomingRequest }) {
         <LoanStatusBadge status={request.status} />
         {request.status === 'pending' && (
           <>
-            <Button size="sm" variant="outline" disabled={isBusy} onClick={() => run(decline)}>
+            <Button size="sm" variant="outline" disabled={isBusy} onClick={() => run(decline, 'declined')}>
               Decline
             </Button>
-            <Button size="sm" disabled={isBusy} onClick={() => run(approve)}>
+            <Button size="sm" disabled={isBusy} onClick={() => run(approve, 'approved')}>
               Approve
             </Button>
           </>
         )}
         {request.status === 'approved' && (
-          <Button size="sm" variant="outline" disabled={isBusy} onClick={() => run(markReturned)}>
+          <Button size="sm" variant="outline" disabled={isBusy} onClick={() => run(markReturned, 'returned')}>
             Mark returned
           </Button>
         )}

@@ -2,6 +2,7 @@
 
 import { Logout03Icon, UserCircleIcon } from '@hugeicons/core-free-icons'
 import { useClerk, useUser } from '@clerk/nextjs'
+import posthog from 'posthog-js'
 import { Icon } from '@/components/common/Icon'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import {
@@ -39,6 +40,11 @@ export function SidebarUser() {
   const email = user.primaryEmailAddress?.emailAddress ?? null
   const name = user.fullName?.trim() || email || 'Account'
 
+  function handleSignOut() {
+    posthog.reset()
+    void signOut({ redirectUrl: '/' })
+  }
+
   return (
     <SidebarMenu>
       <SidebarMenuItem>
@@ -62,7 +68,7 @@ export function SidebarUser() {
               <Icon icon={UserCircleIcon} />
               Manage account
             </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => signOut({ redirectUrl: '/' })}>
+            <DropdownMenuItem onSelect={handleSignOut}>
               <Icon icon={Logout03Icon} />
               Sign out
             </DropdownMenuItem>

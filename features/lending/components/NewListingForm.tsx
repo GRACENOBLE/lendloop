@@ -2,6 +2,7 @@
 
 import { useMutation } from 'convex/react'
 import { useRouter } from 'next/navigation'
+import posthog from 'posthog-js'
 import { toast } from 'sonner'
 import { api } from '@/convex/_generated/api'
 import { errorMessage } from '../errors'
@@ -15,6 +16,11 @@ export function NewListingForm() {
   async function save(values: ListingValues, photo: PhotoChange) {
     try {
       await create({ ...values, ...(photo ? { imageId: photo } : {}) })
+      posthog.capture('listing_created', {
+        category: values.category,
+        condition: values.condition,
+        has_photo: photo !== undefined,
+      })
       toast.success(`${values.name} is on the board.`)
       router.push('/listings')
     } catch (err) {
