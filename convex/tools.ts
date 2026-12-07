@@ -331,6 +331,36 @@ async function releaseImage(ctx: MutationCtx, imageId: Id<'_storage'>) {
   if (await ctx.db.system.get('_storage', imageId)) await ctx.storage.delete(imageId)
 }
 
+/**
+ * Deletes a listing with what hangs off it: its bookmarks and photo go, and its pending
+ * requests are declined (each borrower is told, through n8n). Approved, returned and declined
+ * loans stay as history. No permission checks: `remove` and `demo.unseed` decide who may.
+ */
+export async function deleteListing(ctx: MutationCtx, tool: Doc<'tools'>): Promise<void> {
+  const bookmarks = await ctx.db
+    .query('bookmarks')
+    .withIndex('by_tool', (q) => q.eq('toolId', tool._id))
+    .collect()
+  await Promise.all(bookmarks.map((bookmark) => ctx.db.delete('bookmarks', bookmark._id)))
+
+  const pending = await ctx.db
+    .query('loans')
+    .withIndex('by_tool_and_status', (q) => q.eq('toolId', tool._id).eq('status', 'pending'))
+    .collect()
+  const decidedAt = Date.now()
+  await Promise.all(
+    pending.map(async (loan) => {
+      await ctx.db.patch('loans', loan._id, { status: 'declined', decidedAt })
+      // The event carries the tool's name, so it is safe to delete the tool below.
+      await scheduleLoanEvent(ctx, loan, 'declined', tool.name)
+    }),
+  )
+
+  // Delete the tool first so releaseImage only finds other listings' references.
+  await ctx.db.delete('tools', tool._id)
+  if (tool.imageId) await releaseImage(ctx, tool.imageId)
+}
+
 /** The caller's `users` row, created on first use; throws `unauthorized` when signed out. */
 async function caller(ctx: MutationCtx): Promise<Doc<'users'>> {
   await upsertCurrentUser(ctx)
@@ -415,28 +445,7 @@ export const remove = mutation({
       fail('conflict', 'this tool is on loan; mark it returned first')
     }
 
-    const bookmarks = await ctx.db
-      .query('bookmarks')
-      .withIndex('by_tool', (q) => q.eq('toolId', toolId))
-      .collect()
-    await Promise.all(bookmarks.map((bookmark) => ctx.db.delete('bookmarks', bookmark._id)))
-
-    const pending = await ctx.db
-      .query('loans')
-      .withIndex('by_tool_and_status', (q) => q.eq('toolId', toolId).eq('status', 'pending'))
-      .collect()
-    const decidedAt = Date.now()
-    await Promise.all(
-      pending.map(async (loan) => {
-        await ctx.db.patch('loans', loan._id, { status: 'declined', decidedAt })
-        // The event carries the tool's name, so it is safe to delete the tool below.
-        await scheduleLoanEvent(ctx, loan, 'declined', tool.name)
-      }),
-    )
-
-    // Delete the tool first so releaseImage only finds other listings' references.
-    await ctx.db.delete('tools', toolId)
-    if (tool.imageId) await releaseImage(ctx, tool.imageId)
+    await deleteListing(ctx, tool)
     return null
   },
 })

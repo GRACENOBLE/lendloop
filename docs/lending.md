@@ -1,6 +1,6 @@
 ---
 topic: lending
-last_verified: 2026-12-06
+last_verified: 2026-12-08
 sources:
   - convex/schema.ts
   - convex/lib/lending.ts
@@ -16,6 +16,9 @@ sources:
   - convex/crons.ts
   - convex/seed.ts
   - convex/seedImages.ts
+  - convex/demo.ts
+  - convex/demoCatalog.ts
+  - convex/lib/images.ts
   - proxy.ts
   - app/page.tsx
   - app/(auth)/login/page.tsx
@@ -142,7 +145,7 @@ Remove (`tools.remove({ toolId })`):
 
 - The owner or any admin (`canRemoveTool`); anyone else gets `forbidden`.
 - The owner can't remove a tool while it is on loan (`conflict`, `this tool is on loan; mark it returned first`). An admin can.
-- Side effects: the tool's bookmarks are deleted (`by_tool`), its pending requests are declined (`decidedAt` set, and a `declined` loan event naming the tool is scheduled for each, so n8n emails each borrower), and its photo is deleted from storage after the tool, unless another listing still uses it (`releaseImage`). Approved, returned and declined loans stay as history; `myRequests` and `incoming` skip them, and `admin.allLoans` shows them with `toolName: null`.
+- Side effects (`deleteListing` in `convex/tools.ts`, shared with `demo:unseed`): the tool's bookmarks are deleted (`by_tool`), its pending requests are declined (`decidedAt` set, and a `declined` loan event naming the tool is scheduled for each, so n8n emails each borrower), and its photo is deleted from storage after the tool, unless another listing still uses it (`releaseImage`). Approved, returned and declined loans stay as history; `myRequests` and `incoming` skip them, and `admin.allLoans` shows them with `toolName: null`.
 
 Who may do what is decided on the server only. The UI reads `canEdit` / `canRemove` from `tools.get` and never checks roles (see [convex.md](convex.md#roles-and-permissions)).
 
@@ -365,11 +368,37 @@ CC BY and CC BY-SA require crediting the author and the license. Keep this table
 | Hedge trimmer | KVDP | Public domain | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Hedge_trimmers.JPG) |
 | Stand mixer | Your Best Digs | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:White_KitchenAid_mixer_(KSM150PSWH).jpg) |
 
+## Demo catalogue (production too)
+
+`convex/demo.ts` fills an empty board with demo neighbours and their tools. Unlike the dev seed, it is meant for production as well. All three functions are internal, so clients can't call them:
+
+```bash
+npx convex run --prod demo:seed          # 12 demo neighbours, 117 tools (no photos)
+npx convex run --prod demo:seedPhotos    # their photos; re-run until remaining is 0
+npx convex run --prod demo:unseed        # removes all of it again
+```
+
+Leave out `--prod` to run against your dev deployment.
+
+- **Data** (`convex/demoCatalog.ts`): `DEMO_USERS` (Clerk ids `demo_<key>`, no email, no role) and `DEMO_TOOLS`, each with an owner key, name, category, condition, description and `image` (`url`, `source`, `license`). `convex/demoCatalog.test.ts` checks: at least 100 tools; unique names and photos; every category and condition used; every owner exists and lists something; names and descriptions fit the listing limits (80 / 280 characters); photos are CC0 or public domain.
+- **`demo:seed`** (`internalMutation`): inserts missing demo neighbours (looked up by `by_clerk_user_id`), then each catalogue tool its owner doesn't already list by that name (`by_owner`). Tools are inserted taking each category in turn (`insertionOrder`), so the newest-first board opens with one of every category. Returns `{ users, tools }` added; a second run returns `{ users: 0, tools: 0 }`. A demo tool someone removed comes back on the next run. Real neighbours' tools are never touched, even with the same name. No loans are created.
+- **`demo:seedPhotos({ limit? })`** (`internalAction`): `demo:toolsNeedingPhotos` (`internalQuery`) lists demo tools with no `imageId` and their catalogue photo. Each photo is downloaded sequentially with `downloadImage` (`convex/lib/images.ts`, `User-Agent: LendLoopSeed/1.0 (demo catalogue)`), stored, and attached through `demo:setToolImage` (`internalMutation`). `setToolImage` attaches the photo only to a demo neighbour's tool that still has none; otherwise it deletes the file and returns `false`. Returns `{ attached, skipped, failed, remaining }`. Failures (logged with `console.warn`) don't stop the run; re-run until `remaining` is 0. `limit` caps the downloads per run if Wikimedia rate-limits (`HTTP 429`).
+- **`demo:unseed`** (`internalMutation`): for every demo neighbour, removes each of their tools with `deleteListing` (as `tools.remove` does: bookmarks and photo deleted, pending requests declined and the borrowers emailed through n8n), then deletes the neighbour. Returns `{ users, tools }` removed.
+
+Demo neighbours can't sign in and have no email. A real neighbour's request for a demo tool stays pending until `demo:unseed` declines it. n8n records the owner's `request_notification` as `failed` ("recipient has no email address"), so the borrower's request shows the red "Couldn't notify the owner" note ([automation.md](automation.md)).
+
+### Demo photos
+
+117 photos from Wikimedia Commons (960px thumbnails, or 500px for files narrower than that: Wikimedia answers `429` to Convex for original files), each CC0 or public domain. They need no credit on the site; `source` in `DEMO_TOOLS` links each file's Commons page. They were picked by hand to show the tool itself, without patent drawings, posters or people front and centre.
+
+The signed-in board (`tools.list`) shows the newest 100 tools (`LIST_LIMIT`). With the full catalogue, the oldest demo tools appear only when filtered by category or found through search.
+
 ## Tests
 
 - `convex/tools.test.ts`, `convex/loans.test.ts`, `convex/seed.test.ts` — `convex-test` (`seed.test.ts` stubs `fetch` with `vi.stubGlobal` for `seedPhotos`)
 - `convex/automation.test.ts` — loan events scheduled by `loans.*` and `tools.remove`, delivery and retries, `recordActivity`, `overdueLoans`, `lastAutomation` on both lists; `convex/http.test.ts` — the `/automation/*` routes
 - `convex/seedImages.test.ts` — every seeded tool has exactly one `SEED_IMAGES` entry
+- `convex/demo.test.ts` — `demo:seed`, `seedPhotos` (with `fetch` stubbed), `setToolImage`, `unseed`; `convex/demoCatalog.test.ts` — the catalogue's invariants; `convex/lib/images.test.ts` — `downloadImage`
 - `features/lending/*.test.ts` — utilities (incl. `automation.test.ts`); `features/lending/hooks/useSignedInQuery.test.ts`
 - `features/lending/components/__tests__/` — component tests with `convex/react` mocked; shared data in `fixtures.ts` (`lastAutomation: null` by default; includes `EditListing`, `RemoveListingButton`, `Badges`, `ToolDetailView`, `MyRequests`, `IncomingRequests`, `AutomationNote`)
 - `features/admin/components/__tests__/AdminLoans.test.tsx` — mocks `usePaginatedQuery` and asserts `'skip'` for non-admins

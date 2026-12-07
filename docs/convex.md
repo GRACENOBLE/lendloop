@@ -1,6 +1,6 @@
 ---
 topic: convex
-last_verified: 2026-12-06
+last_verified: 2026-12-08
 sources:
   - convex/schema.ts
   - convex/auth.config.ts
@@ -21,6 +21,9 @@ sources:
   - convex/admin.ts
   - convex/seed.ts
   - convex/seedImages.ts
+  - convex/demo.ts
+  - convex/demoCatalog.ts
+  - convex/lib/images.ts
   - convex/test.setup.ts
   - convex/admin.test.ts
   - convex/files.test.ts
@@ -157,6 +160,9 @@ Change the schema by editing `schema.ts`. `convex dev` applies it on push and re
 | `seed` | `toolsNeedingPhotos` | internal query | not callable from clients |
 | `seed` | `setToolImage({ toolId, storageId })` | internal mutation | not callable from clients |
 | `seed` | `seedPhotos` | internal action | not callable from clients |
+| `demo` | `seed`, `setToolImage({ toolId, storageId })`, `unseed` | internal mutation | not callable from clients |
+| `demo` | `toolsNeedingPhotos` | internal query | not callable from clients |
+| `demo` | `seedPhotos({ limit? })` | internal action | not callable from clients |
 
 See [storage.md](storage.md) and [fcm.md](fcm.md) for the upload and push-token flows, and [lending.md](lending.md) for tools and loans.
 
@@ -197,7 +203,7 @@ The lending UI shows `data.message` through `errorMessage` in `features/lending/
 
 ## Database call style
 
-`convex/tools.ts`, `convex/loans.ts`, `convex/admin.ts`, `convex/automation.ts`, `convex/seed.ts`, `convex/lib/lending.ts`, `convex/lib/automation.ts` and their tests pass the table name to by-id calls:
+`convex/tools.ts`, `convex/loans.ts`, `convex/admin.ts`, `convex/automation.ts`, `convex/seed.ts`, `convex/demo.ts`, `convex/lib/lending.ts`, `convex/lib/automation.ts` and their tests pass the table name to by-id calls:
 
 ```ts
 const tool = await ctx.db.get('tools', toolId)
@@ -228,6 +234,8 @@ npx convex run seed:seedPhotos   # photos for the seeded tools
 `seedPhotos` is the action pattern for third-party calls: the `fetch` happens in an `internalAction`, reads go through `ctx.runQuery(internal.seed.toolsNeedingPhotos)`, and writes go through `ctx.runMutation(internal.seed.setToolImage)`, since queries and mutations can't call `fetch`. Downloads send a `User-Agent` (Wikimedia refuses requests without one) and must return an `image/*` content type. One failed tool doesn't stop the rest; a stored file that isn't attached is deleted. Re-running fetches only tools that still have no photo.
 
 Both are dev only: never run them against production. Details in [lending.md](lending.md#seeding-dev-only).
+
+`convex/demo.ts` is the demo catalogue: 12 demo neighbours (`demo_*` Clerk ids) and 117 tools with CC0 or public-domain photos (`convex/demoCatalog.ts`). It is for production too: `npx convex run --prod demo:seed`, then `demo:seedPhotos` until `remaining` is 0. `demo:unseed` removes it all. Its photos are fetched the same way as `seedPhotos`, with the shared `downloadImage` (`convex/lib/images.ts`). `demo:unseed` deletes each tool with `deleteListing` (exported from `convex/tools.ts`, the body of `tools.remove` after its permission checks). Details in [lending.md](lending.md#demo-catalogue-production-too).
 
 ## Scheduled jobs (`convex/crons.ts`)
 

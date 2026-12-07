@@ -2,6 +2,7 @@ import { v, type Infer } from 'convex/values'
 import { internal } from './_generated/api'
 import type { Doc, Id } from './_generated/dataModel'
 import { internalAction, internalMutation, internalQuery, type QueryCtx } from './_generated/server'
+import { downloadImage } from './lib/images'
 import type { toolCategory, toolCondition } from './schema'
 import { SEED_IMAGES } from './seedImages'
 
@@ -237,14 +238,6 @@ export const setToolImage = internalMutation({
   },
 })
 
-async function downloadImage(url: string): Promise<Blob> {
-  const res = await fetch(url, { headers: { 'User-Agent': SEED_PHOTO_USER_AGENT } })
-  if (!res.ok) throw new Error(`HTTP ${res.status}`)
-  const contentType = res.headers.get('content-type') ?? ''
-  if (!contentType.startsWith('image/')) throw new Error(`not an image (${contentType || 'no content-type'})`)
-  return res.blob()
-}
-
 /**
  * Downloads a photo from Wikimedia Commons (SEED_IMAGES) into Convex storage for each seeded tool
  * without one. Dev only; run after `seed:seed` with `npx convex run seed:seedPhotos`.
@@ -261,7 +254,7 @@ export const seedPhotos = internalAction({
       if (!image) continue // toolsNeedingPhotos only returns tools with an image
       let storageId: Id<'_storage'> | undefined
       try {
-        storageId = await ctx.storage.store(await downloadImage(image.url))
+        storageId = await ctx.storage.store(await downloadImage(image.url, SEED_PHOTO_USER_AGENT))
         const attached = await ctx.runMutation(internal.seed.setToolImage, { toolId, storageId })
         if (attached) result.attached++
         else result.skipped++
