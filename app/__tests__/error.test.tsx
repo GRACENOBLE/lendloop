@@ -11,9 +11,19 @@ vi.mock('@/components/common/ReloadButton', () => ({
   ),
 }))
 
+const captureException = vi.hoisted(() => vi.fn())
+vi.mock('@sentry/nextjs', () => ({ captureException }))
+
 import ErrorPage from '../error'
+import GlobalError from '../global-error'
 
 describe('ErrorPage', () => {
+  it('reports the error to Sentry', () => {
+    const error = new Error('Boom')
+    render(<ErrorPage error={error} reset={vi.fn()} />)
+    expect(captureException).toHaveBeenCalledWith(error)
+  })
+
   it('renders a friendly error heading', () => {
     const error = new Error('Something went wrong')
     const reset = vi.fn()
@@ -50,5 +60,14 @@ describe('ErrorPage', () => {
     const reset = vi.fn()
     render(<ErrorPage error={error} reset={reset} />)
     expect(screen.queryByTestId('error-digest')).not.toBeInTheDocument()
+  })
+})
+
+describe('GlobalError', () => {
+  it('reports the error to Sentry', () => {
+    const error = new Error('Root layout failed')
+    // GlobalError renders its own <html>; render it into the document directly.
+    render(<GlobalError error={error} reset={vi.fn()} />, { container: document })
+    expect(captureException).toHaveBeenCalledWith(error)
   })
 })
