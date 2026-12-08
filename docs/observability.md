@@ -113,7 +113,7 @@ To check end to end, run `pnpm dev` with the DSN set, make a page throw, and loo
 `instrumentation-client.ts` calls `posthog.init` when `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN` is set (in development it logs an error when it isn't). Options:
 - `api_host: NEXT_PUBLIC_POSTHOG_HOST`, `defaults: "2026-08-30"`, which turns on page views, page leaves and autocapture of clicks.
 - `capture_exceptions: false`: errors are Sentry's job.
-- `loaded` registers `$geoip_disable: true` on every event, so PostHog adds no location from the IP address. The privacy policy says LendLoop doesn't collect your location.
+- `before_send` adds `$geoip_disable: true` to every event as it is sent, so PostHog adds no location from the IP address. The privacy policy says LendLoop doesn't collect your location. Don't move it to `register()`: `posthog.reset()` (sign-out, account switch) clears registered properties.
 
 `IdentifyPostHogUser` in `lib/convex/ConvexClientProvider.tsx` calls `posthog.identify(clerkUserId, { email, name })` once per signed-in account, and `posthog.reset()` first when the account changes without a sign-out. `SidebarUser`'s Sign out calls `posthog.reset()` before Clerk's `signOut`.
 

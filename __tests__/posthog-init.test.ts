@@ -34,10 +34,14 @@ describe("PostHog in instrumentation-client", () => {
   it("tells PostHog not to look up a location from the IP address, on every event", async () => {
     vi.stubEnv("NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN", "phc_test");
     await import("../instrumentation-client");
-    const { loaded } = posthog.init.mock.calls[0][1] as { loaded: (instance: unknown) => void };
-    const register = vi.fn();
-    loaded({ register });
-    expect(register).toHaveBeenCalledWith({ $geoip_disable: true });
+    const { before_send } = posthog.init.mock.calls[0][1] as {
+      before_send: (event: { event: string; properties: Record<string, unknown> }) => unknown;
+    };
+    // before_send runs on each event as it is sent, so posthog.reset() (sign-out, account switch) can't clear it.
+    expect(before_send({ event: "$pageview", properties: { $current_url: "/tools" } })).toEqual({
+      event: "$pageview",
+      properties: { $current_url: "/tools", $geoip_disable: true },
+    });
   });
 
   it("stays off without a token", async () => {
