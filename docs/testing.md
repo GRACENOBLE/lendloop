@@ -59,7 +59,7 @@ pnpm test:e2e      # playwright test — E2E tests in e2e/
 ## Directory structure
 
 ```
-__tests__/                         # root-level page tests (page.test.tsx, button.test.tsx, sentry.test.ts)
+__tests__/                         # root-level page tests (page.test.tsx, button.test.tsx, sentry.test.ts, posthog-init.test.ts)
 __mocks__/next/                    # image.tsx, link.tsx — aliased in vitest.config.ts
 app/(dashboard)/__tests__/         # tests for a route group's pieces
 app/(auth)/__tests__/              # the async auth pages and layout (auth-pages.test.tsx)

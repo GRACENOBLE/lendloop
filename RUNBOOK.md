@@ -65,6 +65,8 @@ There is no separate staging environment: PR previews are where changes are trie
 | `NEXT_PUBLIC_FIREBASE_VAPID_KEY` | No | Web push. Omit to disable. |
 | `NEXT_PUBLIC_SENTRY_DSN` | No | Error tracking: the DSN of the `lendloop` Sentry project. Omit to disable. |
 | `SENTRY_AUTH_TOKEN` | No | Uploads source maps at build time, for readable stack traces. Production only; a secret. |
+| `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN` | No | PostHog product analytics and server logs: the project's public token (`phc_…`). Omit to disable. |
+| `NEXT_PUBLIC_POSTHOG_HOST` | With the token | PostHog ingestion host, e.g. `https://us.i.posthog.com` |
 
 `NEXT_PUBLIC_CONVEX_URL` is **not** set in Vercel: `convex deploy --cmd` provides it to the build.
 
@@ -146,6 +148,7 @@ An unknown `clerkUserId` throws `not_found`, usually because the person hasn't s
 ### Observability
 - [ ] `NEXT_PUBLIC_SENTRY_DSN` and `SENTRY_AUTH_TOKEN` are set in Vercel (Production), so errors are reported from day one with readable stack traces
 - [ ] You can see function logs: Convex dashboard → Logs, or `npx convex logs`
+- [ ] If PostHog is wanted in production: `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN` and `NEXT_PUBLIC_POSTHOG_HOST` are set in Vercel (Production), and the PostHog project's session replay and surveys are off unless the privacy policy covers them
 
 ---
 
@@ -271,6 +274,7 @@ Or revert the commit on `main` and run `pnpm deploy:prod`, which redeploys both 
 - **Function health and usage:** Convex dashboard → Health / Usage
 - **Web errors:** Sentry, project `lendloop` in the `asiimwe-noble` org, via `NEXT_PUBLIC_SENTRY_DSN` (see [docs/observability.md](docs/observability.md))
 - **Web runtime logs:** Vercel → Logs
+- **Product analytics and tRPC request logs:** PostHog (see [docs/observability.md](docs/observability.md#posthog))
 - **Automation (n8n):** error-workflow alert emails, n8n → Executions, `failed` lines on the request lists; see [Seeing automation failures](#seeing-automation-failures)
 
 ---
@@ -288,6 +292,10 @@ npx convex import --prod --replace-all backup.zip                   # restore, r
 ```
 
 Data can also be browsed and edited in the dashboard's **Data** tab. Edit production data there only in an emergency, and record what changed.
+
+### Deleting an account
+
+There is no self-serve deletion: requests come to the contact address in `lib/legal.ts`. The privacy policy promises that the account goes with its listings, saved tools and PostHog usage data. Besides removing the Clerk user and their data in Convex, delete their PostHog person: PostHog → People → find them by email → delete the person and their events. Sentry has nothing to delete: it receives no name, email or IP address.
 
 ---
 
