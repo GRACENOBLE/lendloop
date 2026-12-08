@@ -43,8 +43,15 @@ export async function requireAdmin(ctx: QueryCtx | MutationCtx): Promise<Doc<'us
   return user
 }
 
+/** Stored as the name when the token has neither a name nor an email claim. */
+const PLACEHOLDER_NAME = 'User'
+
 /**
  * Creates or refreshes the caller's `users` row from their token claims and returns its id.
+ * A passed `name` (from `updateMe`) is always written. Otherwise the token's name is stored
+ * on insert, and later replaces the stored name only while that is a fallback (the
+ * placeholder or the email address), so a token that lacked the name claim heals on the
+ * next sign-in without overwriting a name the user chose.
  * Never writes `role` or `trustedLender`, so a sign-in can't grant or clear them.
  */
 export async function upsertCurrentUser(ctx: MutationCtx, name?: string) {
@@ -54,13 +61,17 @@ export async function upsertCurrentUser(ctx: MutationCtx, name?: string) {
     email: identity.email,
     photoUrl: identity.pictureUrl,
   }
+  // Clerk sends an empty full_name for an account with no first or last name.
+  const tokenName = identity.name?.trim() || undefined
   const existing = await getCurrentUser(ctx)
   if (existing) {
-    await ctx.db.patch(existing._id, { ...fields, ...(name !== undefined ? { name } : {}) })
+    const isFallback = existing.name === PLACEHOLDER_NAME || existing.name === existing.email
+    const newName = name ?? (isFallback ? tokenName : undefined)
+    await ctx.db.patch(existing._id, { ...fields, ...(newName !== undefined ? { name: newName } : {}) })
     return existing._id
   }
   return ctx.db.insert('users', {
     ...fields,
-    name: name ?? identity.name ?? identity.email ?? 'User',
+    name: name ?? tokenName ?? identity.email ?? PLACEHOLDER_NAME,
   })
 }

@@ -95,6 +95,57 @@ describe('users', () => {
     expect((await asAlice.query(api.users.me, {}))?.displayName).toBe('Alice B')
   })
 
+  describe('a name stored from a token without one', () => {
+    // A token with no name or email claim, as when Clerk's session token lacks them.
+    const bare = { subject: alice.subject, issuer: alice.issuer }
+
+    it('stores the placeholder, then takes the real name and email once the token has them', async () => {
+      const t = convexTest(schema, modules)
+      await t.withIdentity(bare).mutation(api.users.store, {})
+      expect((await t.withIdentity(bare).query(api.users.me, {}))?.displayName).toBe('User')
+
+      await t.withIdentity(alice).mutation(api.users.store, {})
+      expect(await t.withIdentity(alice).query(api.users.me, {})).toMatchObject({
+        displayName: 'Alice',
+        email: 'alice@example.com',
+      })
+    })
+
+    it('replaces a name that was only the email address', async () => {
+      const t = convexTest(schema, modules)
+      const emailOnly = { ...bare, email: alice.email }
+      await t.withIdentity(emailOnly).mutation(api.users.store, {})
+      expect((await t.withIdentity(emailOnly).query(api.users.me, {}))?.displayName).toBe('alice@example.com')
+
+      await t.withIdentity(alice).mutation(api.users.store, {})
+      expect((await t.withIdentity(alice).query(api.users.me, {}))?.displayName).toBe('Alice')
+    })
+
+    it('keeps the placeholder while the token still has no name', async () => {
+      const t = convexTest(schema, modules)
+      await t.withIdentity(bare).mutation(api.users.store, {})
+      await t.withIdentity(bare).mutation(api.users.store, {})
+      expect((await t.withIdentity(bare).query(api.users.me, {}))?.displayName).toBe('User')
+    })
+
+    it('ignores a blank name claim, as Clerk sends for an account with no first or last name', async () => {
+      const t = convexTest(schema, modules)
+      const blankName = { ...alice, name: '  ' }
+      await t.withIdentity(blankName).mutation(api.users.store, {})
+      expect((await t.withIdentity(blankName).query(api.users.me, {}))?.displayName).toBe('alice@example.com')
+      await t.withIdentity(blankName).mutation(api.users.store, {})
+      expect((await t.withIdentity(blankName).query(api.users.me, {}))?.displayName).toBe('alice@example.com')
+    })
+
+    it('never replaces a name the user chose', async () => {
+      const t = convexTest(schema, modules)
+      await t.withIdentity(bare).mutation(api.users.store, {})
+      await t.withIdentity(bare).mutation(api.users.updateMe, { name: 'Ally' })
+      await t.withIdentity(alice).mutation(api.users.store, {})
+      expect((await t.withIdentity(alice).query(api.users.me, {}))?.displayName).toBe('Ally')
+    })
+  })
+
   it('updateMe rejects a blank name', async () => {
     const t = convexTest(schema, modules)
     await expect(t.withIdentity(alice).mutation(api.users.updateMe, { name: '   ' })).rejects.toThrow(
