@@ -31,6 +31,15 @@ describe("PostHog in instrumentation-client", () => {
     expect(posthog.init.mock.calls[0][1]).toMatchObject({ capture_exceptions: false });
   });
 
+  it("tells PostHog not to look up a location from the IP address, on every event", async () => {
+    vi.stubEnv("NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN", "phc_test");
+    await import("../instrumentation-client");
+    const { loaded } = posthog.init.mock.calls[0][1] as { loaded: (instance: unknown) => void };
+    const register = vi.fn();
+    loaded({ register });
+    expect(register).toHaveBeenCalledWith({ $geoip_disable: true });
+  });
+
   it("stays off without a token", async () => {
     vi.stubEnv("NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN", "");
     vi.spyOn(console, "error").mockImplementation(() => {});

@@ -13,6 +13,8 @@ if (token) {
     defaults: "2026-08-30",
     // Errors go to Sentry; PostHog is for product analytics only.
     capture_exceptions: false,
+    // No location from the IP address: the privacy policy says we don't collect it.
+    loaded: (instance) => instance.register({ $geoip_disable: true }),
     debug: process.env.NODE_ENV === "development",
   });
 } else if (process.env.NODE_ENV === "development") {
