@@ -1,0 +1,105 @@
+# LendLoop on your machine: the web app, a self-hosted Convex backend, n8n and a mail catcher.
+# Only Clerk (sign-in) stays a hosted service. First run: `pnpm bootstrap:docker`, which
+# starts this stack, pushes the Convex functions, wires n8n to Convex and seeds sample data.
+# README → "Run it locally with Docker".
+#
+# Every port binds to 127.0.0.1: nothing here is reachable from your network.
+# Images are pinned by digest; Renovate proposes updates.
+
+name: lendloop
+
+services:
+  # Convex, self-hosted: the database, functions, file storage and HTTP actions.
+  convex:
+    image: ghcr.io/convex/convex-backend:latest@sha256:2b4141b902e6557e4f238f0dd40d2cd5ab77f5094995d4d0339570a186549bf4
+    stop_grace_period: 10s
+    stop_signal: SIGINT
+    ports:
+      - "127.0.0.1:3210:3210" # client API: the browser and the Convex CLI
+      - "127.0.0.1:3211:3211" # HTTP actions: the /automation/* routes n8n calls
+    environment:
+      CONVEX_CLOUD_ORIGIN: http://127.0.0.1:3210
+      CONVEX_SITE_ORIGIN: http://127.0.0.1:3211
+      DISABLE_BEACON: "true" # no usage beacon to Convex
+    volumes:
+      - convex-data:/convex/data
+    healthcheck:
+      test: curl -f http://localhost:3210/version
+      interval: 5s
+      start_period: 10s
+
+  # Convex's dashboard, to browse tables and logs. Log in with the admin key from
+  # `docker compose exec convex ./generate_admin_key.sh`.
+  convex-dashboard:
+    image: ghcr.io/convex/convex-dashboard:latest@sha256:50be3198ade5c010e4981e3c247645a79d01cfc8b2b386a312ce692b389f80af
+    stop_grace_period: 10s
+    stop_signal: SIGINT
+    ports:
+      - "127.0.0.1:6791:6791"
+    environment:
+      NEXT_PUBLIC_DEPLOYMENT_URL: http://127.0.0.1:3210
+    depends_on:
+      convex:
+        condition: service_healthy
+
+  # n8n, the same version as production. Uses SQLite in its volume (production uses Postgres).
+  # Convex reaches it at http://n8n:5678 and it reaches Convex at http://convex:3211.
+  n8n:
+    image: n8nio/n8n:3.4.4@sha256:239af82b5092901ccf086942e1312a535faf6e329053ba653dad310eba119d19
+    ports:
+      - "127.0.0.1:5678:5678"
+    environment:
+      GENERIC_TIMEZONE: UTC
+      TZ: UTC
+      N8N_DIAGNOSTICS_ENABLED: "false" # no telemetry to n8n
+      N8N_VERSION_NOTIFICATIONS_ENABLED: "false"
+      N8N_PERSONALIZATION_ENABLED: "false"
+    volumes:
+      - n8n-data:/home/node/.n8n
+    healthcheck:
+      test: wget -qO- http://localhost:5678/healthz/readiness || exit 1
+      interval: 5s
+      start_period: 20s
+
+  # Catches every email n8n sends: nothing leaves your machine. Inbox: http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
+    ports:
+      - "127.0.0.1:8025:8025" # inbox UI; SMTP (1025) stays on the compose network
+
+  # The Next.js app in dev mode, with the repo mounted, so edits reload as usual.
+  # Gets only .env.docker (Clerk keys and the Convex URL), never the admin key or n8n secrets:
+  # docker/secrets/ (the Convex admin key) is hidden behind an empty tmpfs.
+  web:
+    build:
+      context: .
+      dockerfile: docker/web.Dockerfile
+    command: sh -c "pnpm install --frozen-lockfile --ignore-scripts && pnpm dev --hostname 0.0.0.0"
+    ports:
+      - "127.0.0.1:3000:3000"
+    env_file: .env.docker
+    environment:
+      # No telemetry from the Clerk SDK (it collects some from development instances).
+      CLERK_TELEMETRY_DISABLED: "1"
+      NEXT_PUBLIC_CLERK_TELEMETRY_DISABLED: "1"
+      # The mounted repo includes your .env.local, which Next.js also loads. Empty values here
+      # win over it, so local Docker traffic never reaches Sentry or PostHog.
+      NEXT_PUBLIC_SENTRY_DSN: ""
+      SENTRY_AUTH_TOKEN: ""
+      NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN: ""
+    volumes:
+      - .:/app
+      # The container's own dependencies and build cache, kept apart from the host's.
+      - web-node-modules:/app/node_modules
+      - web-next:/app/.next
+    tmpfs:
+      - /app/docker/secrets
+    depends_on:
+      convex:
+        condition: service_healthy
+
+volumes:
+  convex-data:
+  n8n-data:
+  web-node-modules:
+  web-next:

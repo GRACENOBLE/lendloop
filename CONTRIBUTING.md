@@ -56,7 +56,7 @@ Feature suggestions are welcome. Open an issue with:
    git checkout -b fix/my-bug
    ```
 
-2. **Set up** the development environment following the [README](README.md#getting-started).
+2. **Set up** the development environment following the [README](README.md#run-it-locally).
 
 3. **Make your changes.** Keep them focused — one logical change per PR.
 
@@ -90,7 +90,9 @@ You also need access to the Clerk application. A Convex account is optional: `CO
 
 ### First-time setup
 
-Run the setup script once after cloning. It checks Node, installs dependencies and copies `.env.example` to `.env.local`:
+To run the whole stack in Docker instead (self-hosted Convex, n8n with the email workflows, a mail catcher and the web app), run `pnpm bootstrap:docker` and skip the rest of this section and [Starting the app](#starting-the-app): the stack already serves the app on port 3000, so `pnpm dev:all` would clash with it. See the README's [Run it locally](README.md#run-it-locally) for the Docker commands.
+
+Otherwise, run the setup script once after cloning. It checks Node, installs dependencies and copies `.env.example` to `.env.local`:
 
 ```bash
 pnpm bootstrap

@@ -19,7 +19,7 @@ pnpm test:watch     # watch mode during TDD
 pnpm lint && pnpm build
 npx convex env set <NAME> <value>   # Convex deployment env vars (e.g. CLERK_JWT_ISSUER_DOMAIN)
 ```
-`pnpm dev:all` starts Convex and Next.js together; `pnpm bootstrap` does first-run setup; `pnpm deploy:prod` advances `production` (see RUNBOOK.md). There is no Makefile: pnpm scripts are the only command surface.
+`pnpm dev:all` starts Convex and Next.js together; `pnpm bootstrap` does first-run setup (`pnpm bootstrap:docker` runs the whole stack in Docker: self-hosted Convex, n8n, Mailpit, web); `pnpm deploy:prod` advances `production` (see RUNBOOK.md). There is no Makefile: pnpm scripts are the only command surface.
 
 ## Feature development workflow — always follow this
 1. **Check docs first** — delegate to the `docs` agent: find the relevant topic docs in `docs/` and verify they match the code

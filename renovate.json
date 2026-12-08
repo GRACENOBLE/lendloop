@@ -13,6 +13,17 @@
     {
       "matchManagers": ["npm"],
       "groupName": "Web npm dependencies"
+    },
+    {
+      "description": "Local Docker stack (docker-compose.yml, docker/): reviewed together, never automerged",
+      "matchManagers": ["docker-compose", "dockerfile"],
+      "groupName": "Local Docker stack",
+      "automerge": false
+    },
+    {
+      "description": "n8n is upgraded by hand, in step with production on Railway (RUNBOOK.md → Upgrading)",
+      "matchPackageNames": ["n8nio/n8n"],
+      "enabled": false
     }
   ],
   "ignorePaths": [
