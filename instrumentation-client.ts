@@ -11,7 +11,8 @@ if (token) {
   posthog.init(token, {
     api_host: process.env.NEXT_PUBLIC_POSTHOG_HOST,
     defaults: "2026-08-30",
-    capture_exceptions: true,
+    // Errors go to Sentry; PostHog is for product analytics only.
+    capture_exceptions: false,
     debug: process.env.NODE_ENV === "development",
   });
 } else if (process.env.NODE_ENV === "development") {
