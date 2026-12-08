@@ -1,6 +1,6 @@
 ---
 topic: auth
-last_verified: 2026-12-06
+last_verified: 2026-12-08
 sources:
   - proxy.ts
   - app/layout.tsx
@@ -60,7 +60,18 @@ CLERK_SECRET_KEY=sk_test_...
 
 Pull them with `pnpm dlx clerk@latest env pull` once the project is linked to its Clerk application (`pnpm dlx clerk@latest link`), or copy them from the Clerk Dashboard. Never import `CLERK_SECRET_KEY` into client code.
 
-For Convex, activate the **Convex integration** in the Clerk Dashboard (or create a JWT template named `convex`) and set the Frontend API URL on each Convex deployment:
+For Convex, activate the **Convex integration** in the Clerk Dashboard on each instance. `ConvexProviderWithClerk` then sends Clerk's session token (its `aud` is `convex`); only without the integration does it ask for a JWT template named `convex`. Either way, add the claims Convex reads the user from in **Configure → Sessions → Customize session token** (or the template's claims). The default session token has no name or email, so `users.store` would save every member as "User" with no email and loan emails would fail with "recipient has no email address":
+
+```json
+{
+  "aud": "convex",
+  "name": "{{user.full_name}}",
+  "email": "{{user.primary_email_address}}",
+  "picture": "{{user.image_url}}"
+}
+```
+
+A member stored before the claims were added gets their name on the next sign-in (see `upsertCurrentUser` in [convex.md](convex.md)). Then set the Frontend API URL on each Convex deployment:
 
 ```bash
 npx convex env set CLERK_JWT_ISSUER_DOMAIN https://<your-app>.clerk.accounts.dev
