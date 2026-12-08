@@ -90,7 +90,9 @@ You also need access to the Clerk application. A Convex account is optional: `CO
 
 ### First-time setup
 
-Run the setup script once after cloning. It checks Node, installs dependencies and copies `.env.example` to `.env.local`:
+To run the whole stack in Docker instead (self-hosted Convex, n8n with the email workflows, a mail catcher and the web app), run `pnpm bootstrap:docker` and skip the rest of this section; see the README's [Run it locally](README.md#run-it-locally).
+
+Otherwise, run the setup script once after cloning. It checks Node, installs dependencies and copies `.env.example` to `.env.local`:
 
 ```bash
 pnpm bootstrap

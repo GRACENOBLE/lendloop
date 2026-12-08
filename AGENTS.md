@@ -37,6 +37,7 @@ pnpm dev                            # separate terminal → http://localhost:300
 
 ```bash
 pnpm bootstrap    # first-run setup: checks Node, installs dependencies, creates .env.local
+pnpm bootstrap:docker  # or: the whole stack in Docker (self-hosted Convex, n8n, Mailpit, web); see README
 pnpm install      # install dependencies
 pnpm dev          # dev server → http://localhost:3000
 pnpm dev:convex   # Convex dev deployment (run alongside pnpm dev)
