@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toolId } from './fixtures'
 
@@ -33,6 +33,9 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push }) }))
 vi.mock('sonner', () => ({ toast: mocks.toast }))
 
 import { TooltipProvider } from '@/components/ui/tooltip'
+const posthog = vi.hoisted(() => ({ capture: vi.fn() }))
+vi.mock('posthog-js', () => ({ default: posthog }))
+
 import { BookmarkButton } from '../BookmarkButton'
 
 const drillId = toolId(1)
@@ -67,6 +70,7 @@ describe('BookmarkButton', () => {
     await userEvent.click(button())
     expect(mocks.add).toHaveBeenCalledWith({ toolId: drillId })
     expect(mocks.remove).not.toHaveBeenCalled()
+    await waitFor(() => expect(posthog.capture).toHaveBeenCalledWith('bookmark_toggled', { saved: true }))
   })
 
   it('is pressed for a bookmarked tool, and removes the bookmark', async () => {
@@ -76,6 +80,7 @@ describe('BookmarkButton', () => {
     await userEvent.click(button())
     expect(mocks.remove).toHaveBeenCalledWith({ toolId: drillId })
     expect(mocks.add).not.toHaveBeenCalled()
+    await waitFor(() => expect(posthog.capture).toHaveBeenCalledWith('bookmark_toggled', { saved: false }))
   })
 
   it('says so when saving fails', async () => {
@@ -83,6 +88,7 @@ describe('BookmarkButton', () => {
     renderButton()
     await userEvent.click(button())
     expect(mocks.toast.error).toHaveBeenCalled()
+    expect(posthog.capture).not.toHaveBeenCalled()
   })
 
   it('sends signed-out visitors to sign in, coming back to bookmark the tool on its page', async () => {

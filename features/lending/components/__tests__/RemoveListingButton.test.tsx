@@ -21,6 +21,9 @@ vi.mock('convex/react', async () => {
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push }) }))
 vi.mock('sonner', () => ({ toast: mocks.toast }))
 
+const posthog = vi.hoisted(() => ({ capture: vi.fn() }))
+vi.mock('posthog-js', () => ({ default: posthog }))
+
 import { RemoveListingButton } from '../RemoveListingButton'
 
 const mine = { ...drillDetail, isMine: true, canEdit: true, canRemove: true }
@@ -67,6 +70,7 @@ describe('RemoveListingButton', () => {
     expect(mocks.remove).toHaveBeenCalledWith({ toolId: mine._id })
     await waitFor(() => expect(mocks.toast.success).toHaveBeenCalledWith('Cordless drill was deleted.'))
     expect(mocks.push).toHaveBeenCalledWith('/listings')
+    expect(posthog.capture).toHaveBeenCalledWith('listing_removed', { actor_role: 'owner' })
   })
 
   it("words it as an admin removal on someone else's tool and goes back to the board", async () => {
@@ -82,6 +86,7 @@ describe('RemoveListingButton', () => {
     expect(mocks.remove).toHaveBeenCalledWith({ toolId: asAdmin._id })
     await waitFor(() => expect(mocks.toast.success).toHaveBeenCalledWith('Cordless drill was removed.'))
     expect(mocks.push).toHaveBeenCalledWith('/tools')
+    expect(posthog.capture).toHaveBeenCalledWith('listing_removed', { actor_role: 'admin' })
   })
 
   it('disables the confirm button while it works', async () => {
@@ -109,6 +114,7 @@ describe('RemoveListingButton', () => {
     await waitFor(() =>
       expect(mocks.toast.error).toHaveBeenCalledWith('This tool is on loan; mark it returned first'),
     )
+    expect(posthog.capture).not.toHaveBeenCalled()
     expect(mocks.toast.success).not.toHaveBeenCalled()
     expect(mocks.push).not.toHaveBeenCalled()
   })

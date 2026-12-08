@@ -24,6 +24,9 @@ vi.mock('convex/react', async () => {
 })
 vi.mock('sonner', () => ({ toast: mocks.toast }))
 
+const posthog = vi.hoisted(() => ({ capture: vi.fn() }))
+vi.mock('posthog-js', () => ({ default: posthog }))
+
 import { IncomingRequests } from '../IncomingRequests'
 
 const pending = incoming('pending', 1)
@@ -119,6 +122,19 @@ describe('IncomingRequests', () => {
     await user.click(screen.getByRole('button', { name: /approve/i }))
     await waitFor(() => expect(mocks.toast.error).toHaveBeenCalledWith('This tool is already on loan'))
     expect(screen.getByRole('button', { name: /approve/i })).toBeEnabled()
+    expect(posthog.capture).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['Approve', 'approved', pending],
+    ['Decline', 'declined', pending],
+    ['Mark returned', 'returned', approved],
+  ] as const)('records %s in analytics once it succeeds', async (action, status, request) => {
+    const user = userEvent.setup()
+    mocks.query.mockReturnValue([request])
+    render(<IncomingRequests />)
+    await user.click(screen.getByRole('button', { name: action }))
+    await waitFor(() => expect(posthog.capture).toHaveBeenCalledWith('loan_request_updated', { status }))
   })
 
   it('shows the latest automation activity from the owner\'s point of view', () => {

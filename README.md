@@ -25,7 +25,7 @@ A Next.js 16 web app with a [Convex](https://convex.dev) backend, written in Typ
 | Push notifications | Firebase Cloud Messaging; tokens stored in Convex |
 | Automation | n8n, self-hosted on Railway: loan emails and overdue reminders over signed HTTP ([`docs/automation.md`](docs/automation.md)) |
 | Testing | Vitest + Testing Library, `convex-test`, Playwright |
-| Observability | Sentry |
+| Observability | Sentry (errors), PostHog (product analytics and server logs) |
 | Tooling | pnpm, ESLint, Renovate, GitHub Actions |
 
 Why Convex: see [ADR 0009](docs/adr/0009-convex-backend.md). Why Clerk: see [ADR 0011](docs/adr/0011-clerk-auth.md).
@@ -121,6 +121,8 @@ lendloop/
 | `NEXT_PUBLIC_FIREBASE_VAPID_KEY` | No | Web push. Omit to disable push notifications. |
 | `NEXT_PUBLIC_SENTRY_DSN` | No | Omit to disable error tracking |
 | `SENTRY_AUTH_TOKEN` | No | Build-time source-map upload to Sentry. Production builds only; never commit it. |
+| `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN` | No | PostHog product analytics. Omit to disable. |
+| `NEXT_PUBLIC_POSTHOG_HOST` | With the token | PostHog ingestion host, e.g. `https://us.i.posthog.com` |
 
 Convex functions read their own environment variables, set with `npx convex env set`:
 

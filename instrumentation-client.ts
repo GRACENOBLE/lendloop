@@ -11,7 +11,13 @@ if (token) {
   posthog.init(token, {
     api_host: process.env.NEXT_PUBLIC_POSTHOG_HOST,
     defaults: "2026-08-30",
-    capture_exceptions: true,
+    // Errors go to Sentry; PostHog is for product analytics only.
+    capture_exceptions: false,
+    // No location from the IP address: the privacy policy says we don't collect it.
+    // before_send runs on every event as it is sent, so posthog.reset() can't clear this
+    // the way it clears properties set with register().
+    before_send: (event) =>
+      ({ ...event, properties: { ...event.properties, $geoip_disable: true } }),
     debug: process.env.NODE_ENV === "development",
   });
 } else if (process.env.NODE_ENV === "development") {

@@ -29,7 +29,7 @@ describe.each([
 describe('Privacy policy content', () => {
   it("names the services that handle data, and the rights and regulator under Uganda's law", () => {
     render(<PrivacyPage />)
-    for (const provider of ['Clerk', 'Convex', 'Vercel', 'Cloudflare', 'n8n', 'Google', 'Sentry']) {
+    for (const provider of ['Clerk', 'Convex', 'Vercel', 'Cloudflare', 'n8n', 'Google', 'Sentry', 'PostHog']) {
       expect(screen.getAllByText(new RegExp(provider)).length).toBeGreaterThan(0)
     }
     expect(screen.getAllByText(/Data Protection and Privacy Act, 2019/).length).toBeGreaterThan(0)

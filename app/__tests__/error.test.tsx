@@ -13,6 +13,8 @@ vi.mock('@/components/common/ReloadButton', () => ({
 
 const captureException = vi.hoisted(() => vi.fn())
 vi.mock('@sentry/nextjs', () => ({ captureException }))
+const posthogCaptureException = vi.hoisted(() => vi.fn())
+vi.mock('posthog-js', () => ({ default: { captureException: posthogCaptureException } }))
 
 import ErrorPage from '../error'
 import GlobalError from '../global-error'
@@ -69,5 +71,10 @@ describe('GlobalError', () => {
     // GlobalError renders its own <html>; render it into the document directly.
     render(<GlobalError error={error} reset={vi.fn()} />, { container: document })
     expect(captureException).toHaveBeenCalledWith(error)
+  })
+
+  it('reports to Sentry only, not PostHog as well', () => {
+    render(<GlobalError error={new Error('Root layout failed')} reset={vi.fn()} />, { container: document })
+    expect(posthogCaptureException).not.toHaveBeenCalled()
   })
 })
