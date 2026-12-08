@@ -166,11 +166,10 @@ async function setUpDocker() {
 
   step('Starting the web app (the first start installs dependencies in the container)')
   compose(['up', '--detach', '--build', 'web'])
-  if (await waitForWeb('http://localhost:3000', 15 * 60_000)) {
-    console.log('✓ http://localhost:3000 is up')
-  } else {
-    console.warn('! The web app is still starting. Follow it with: docker compose logs -f web')
-  }
+  const web = await waitForWeb('http://localhost:3000', 15 * 60_000)
+  if (web === 'exited') fail('The web container stopped. See why with: docker compose logs web')
+  if (web === 'timeout') fail('The web app did not answer within 15 minutes. See why with: docker compose logs -f web')
+  console.log('✓ http://localhost:3000 is up')
 
   console.log(`
 LendLoop is running:
@@ -269,19 +268,22 @@ function convex(args, { input } = {}) {
   })
 }
 
+/** 'up' once the app answers, 'exited' if its container stops first, 'timeout' otherwise. */
 async function waitForWeb(url, timeoutMs) {
   const deadline = Date.now() + timeoutMs
   while (Date.now() < deadline) {
     try {
       const res = await fetch(url, { signal: AbortSignal.timeout(10_000) })
-      if (res.status < 500) return true
+      if (res.status < 500) return 'up'
     } catch {
       // not listening yet
     }
+    const running = compose(['ps', '--services', '--status', 'running'], { capture: true }).split(/\r?\n/)
+    if (!running.includes('web')) return 'exited'
     process.stdout.write('.')
     await new Promise((resolve) => setTimeout(resolve, 10_000))
   }
-  return false
+  return 'timeout'
 }
 
 function readText(file) {

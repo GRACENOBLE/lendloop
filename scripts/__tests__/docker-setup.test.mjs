@@ -42,6 +42,10 @@ describe('env files', () => {
     expect(upsertEnv(text, { A: 'new', C: '3' })).toBe('# Clerk\nA=new\n\n# other\nB=keep\nC=3\n')
   })
 
+  it('updates every assignment of a repeated key, since Compose and Next.js read the last one', () => {
+    expect(upsertEnv('A=old\nB=1\nA=older\n', { A: 'new' })).toBe('A=new\nB=1\nA=new\n')
+  })
+
   it('formats values with a trailing newline', () => {
     expect(formatEnv({ A: '1', B: 'x y' })).toBe('A=1\nB=x y\n')
   })

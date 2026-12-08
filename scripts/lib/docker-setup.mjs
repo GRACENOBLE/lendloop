@@ -35,20 +35,23 @@ export function parseEnv(text) {
   return env
 }
 
-/** Sets `updates` in a .env file's text: in place where the key exists, appended otherwise. */
+/**
+ * Sets `updates` in a .env file's text: every assignment of an existing key is rewritten
+ * (Compose and Next.js both use the last one), and missing keys are appended.
+ */
 export function upsertEnv(text, updates) {
-  const pending = new Map(Object.entries(updates))
+  const values = new Map(Object.entries(updates))
+  const missing = new Set(values.keys())
   const lines = text.split('\n').map((line) => {
     const key = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=/.exec(line)?.[1]
-    if (key === undefined || !pending.has(key)) return line
-    const value = pending.get(key)
-    pending.delete(key)
-    return `${key}=${value}`
+    if (key === undefined || !values.has(key)) return line
+    missing.delete(key)
+    return `${key}=${values.get(key)}`
   })
   let out = lines.join('\n')
-  if (pending.size === 0) return out
+  if (missing.size === 0) return out
   if (out !== '' && !out.endsWith('\n')) out += '\n'
-  return out + formatEnv(Object.fromEntries(pending))
+  return out + formatEnv(Object.fromEntries([...missing].map((key) => [key, values.get(key)])))
 }
 
 /** KEY=value lines, newline-terminated. */
