@@ -7,6 +7,11 @@ on:
       - "**.md"
       - "docs/**"
 
+# Least privilege: CI only reads the repository. Without this, the job gets the
+# repository's default token permissions, which can include write access.
+permissions:
+  contents: read
+
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
   # Inlined at build time; the client only needs a well-formed URL in CI.
@@ -23,9 +28,9 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      # Installs the pnpm version pinned in package.json's packageManager, so CI applies
+      # the same supply-chain policy (minimumReleaseAge, build allowlist) as local installs.
       - uses: pnpm/action-setup@v4
-        with:
-          version: 10
 
       - name: Set up Node
         uses: actions/setup-node@v4
