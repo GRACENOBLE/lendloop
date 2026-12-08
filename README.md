@@ -120,6 +120,7 @@ lendloop/
 | `NEXT_PUBLIC_FIREBASE_*` | No | Firebase web app config, for push notifications only |
 | `NEXT_PUBLIC_FIREBASE_VAPID_KEY` | No | Web push. Omit to disable push notifications. |
 | `NEXT_PUBLIC_SENTRY_DSN` | No | Omit to disable error tracking |
+| `SENTRY_AUTH_TOKEN` | No | Build-time source-map upload to Sentry. Production builds only; never commit it. |
 
 Convex functions read their own environment variables, set with `npx convex env set`:
 

@@ -4,6 +4,7 @@ import { SquareLock02Icon } from '@hugeicons/core-free-icons'
 import { useMutation } from 'convex/react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import posthog from 'posthog-js'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { api } from '@/convex/_generated/api'
@@ -50,6 +51,11 @@ function EditListingForm({ tool }: { tool: ToolDetail }) {
     try {
       // imageId left out keeps the photo; null removes it; an id replaces it.
       await update({ toolId: tool._id, ...values, ...(photo !== undefined ? { imageId: photo } : {}) })
+      posthog.capture('listing_updated', {
+        category: values.category,
+        condition: values.condition,
+        photo_change: photo === undefined ? 'unchanged' : photo === null ? 'removed' : 'replaced',
+      })
       toast.success(`Saved your changes to ${values.name}.`)
       router.push(toolPage)
     } catch (err) {

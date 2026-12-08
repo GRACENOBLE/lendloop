@@ -1,5 +1,7 @@
 "use client"
 
+import * as Sentry from "@sentry/nextjs"
+import { useEffect } from "react"
 import { ReloadButton } from "@/components/common/ReloadButton"
 
 interface ErrorPageProps {
@@ -9,6 +11,10 @@ interface ErrorPageProps {
 }
 
 export default function ErrorPage({ error }: ErrorPageProps) {
+  useEffect(() => {
+    Sentry.captureException(error)
+  }, [error])
+
   return (
     <div className="min-h-screen flex flex-col items-center justify-center gap-6 px-4 text-center">
       <div className="space-y-2">

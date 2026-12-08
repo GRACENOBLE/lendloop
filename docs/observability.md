@@ -2,83 +2,95 @@
 topic: observability
 last_verified: 2026-12-08
 sources:
-  - app/privacy/page.tsx
-  - sentry.client.config.ts
+  - instrumentation.ts
+  - instrumentation-client.ts
   - sentry.server.config.ts
   - sentry.edge.config.ts
+  - lib/sentry.ts
+  - app/error.tsx
+  - app/global-error.tsx
+  - app/privacy/page.tsx
   - next.config.ts
   - .env.example
 ---
 
 # Observability
 
+Web errors go to Sentry: project **`lendloop`** in the **`asiimwe-noble`** organization (`https://asiimwe-noble.sentry.io/issues/?project=lendloop`). Convex functions are not instrumented; their errors are in the Convex dashboard → Logs (see [RUNBOOK.md](../RUNBOOK.md#monitoring)).
+
 ## Sentry SDK
 
 | Package | Version |
 |---|---|
-| `@sentry/nextjs` | 10.57.0 |
+| `@sentry/nextjs` | 11.23.0 |
 
-## Runtime config files
+Only **error monitoring** is on. Tracing, logs and Session Replay are off: no `tracesSampleRate`, no `replayIntegration`, no `enableLogs`. Turning one on means adding its option in `lib/sentry.ts` (or the integration in `instrumentation-client.ts`) and widening the privacy policy entry (below).
 
-Three files initialize Sentry, each targeting a different Next.js runtime. All three call `Sentry.init` with identical options:
+## Where Sentry starts
 
-```ts
-Sentry.init({
-  dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
-  tracesSampleRate: 1.0,
-  debug: false,
-});
-```
-
-| File | Runtime |
-|---|---|
-| `sentry.client.config.ts` | Browser (client components, client-side navigation) |
-| `sentry.server.config.ts` | Node.js (Server Components, Route Handlers, Server Actions) |
-| `sentry.edge.config.ts` | Edge runtime (Middleware, Edge Route Handlers) |
-
-Next.js picks up each file automatically based on the execution context — no manual imports are needed.
-
-## Environment variable
-
-| Variable | Required | Default |
+| File | Runtime | Loaded by |
 |---|---|---|
-| `NEXT_PUBLIC_SENTRY_DSN` | No | `undefined` (Sentry disabled) |
+| `instrumentation-client.ts` | Browser | Next.js, before the app becomes interactive |
+| `sentry.server.config.ts` | Node.js (Server Components, Route Handlers, Server Actions) | `register()` in `instrumentation.ts` when `NEXT_RUNTIME === "nodejs"` |
+| `sentry.edge.config.ts` | Edge (`proxy.ts`, edge routes) | `register()` in `instrumentation.ts` when `NEXT_RUNTIME === "edge"` |
 
-The `NEXT_PUBLIC_` prefix makes the value available in the browser bundle. When the variable is absent or empty, `Sentry.init` is a no-op.
+All three call `Sentry.init(sentryOptions())`. `sentryOptions()` in `lib/sentry.ts` is the one place the options live.
 
-**Local development** — copy `.env.example` to `.env.local` and fill in your DSN:
-```dotenv
-NEXT_PUBLIC_SENTRY_DSN=https://<key>@o<org>.ingest.sentry.io/<project>
-```
+Errors reach Sentry from:
+- **Server:** `instrumentation.ts` exports `onRequestError = Sentry.captureRequestError`, so Next.js reports errors thrown in Server Components, Route Handlers, Server Actions and the proxy.
+- **Browser:** the SDK's global handlers catch uncaught errors and unhandled rejections.
+- **Error boundaries:** `app/error.tsx` and `app/global-error.tsx` call `Sentry.captureException(error)` in a `useEffect`, since an error a boundary catches is not uncaught.
 
-**Production** — set `NEXT_PUBLIC_SENTRY_DSN` in your deployment platform's environment configuration.
+## What Sentry receives
 
-Production has no DSN today (checked 2026-12-08), so Sentry receives nothing. **Before you set one, add Sentry to the privacy policy's "Services we use" list** (`app/privacy/page.tsx`, section `service-providers`), with what it receives: error events and traces with stack traces and request and browser context. Then update `LEGAL.lastUpdated` in `lib/legal.ts`.
+From SDK v11, an unset `dataCollection` sends user details, cookies, request and response bodies and database query data. `lib/sentry.ts` sets the v10 baseline explicitly instead:
+
+| Category | Setting |
+|---|---|
+| `userInfo` (user id, email, IP address) | off |
+| `cookies` | off |
+| `httpHeaders`, `urlQueryParams` | sent, minus names that carry an IP or user (`forwarded`, `-ip`, `remote-`, `via`, `-user`) |
+| `httpBodies` | none |
+| `genAI`, `databaseQueryData`, `graphQL` | off |
+
+The SDK also replaces values whose key looks secret (`auth`, `token`, `password`, …) with `[Filtered]`.
+
+The privacy policy (`app/privacy/page.tsx`, section `service-providers`) lists Sentry and what it receives: what failed, the page or request, browser and device type; not name, email or IP address. **Change both together:** widening `dataCollection` or turning on tracing, logs or replay needs the policy entry updated, and `LEGAL.lastUpdated` in `lib/legal.ts`.
+
+## Environment variables
+
+| Variable | Where | Purpose |
+|---|---|---|
+| `NEXT_PUBLIC_SENTRY_DSN` | `.env.local`; Vercel | Where errors are sent. Unset → `dsn` is undefined and Sentry sends nothing. Public by design (it is inlined in the browser bundle). |
+| `SENTRY_AUTH_TOKEN` | Vercel (Production) only | Build-time source-map upload. Secret: never commit it. |
+
+Read the DSN with the Sentry CLI: `sentry dsn list asiimwe-noble/lendloop`.
 
 ## next.config.ts — withSentryConfig
 
-`next.config.ts` wraps the Next.js config with `withSentryConfig`:
-
 ```ts
+import { withSentryConfig } from "@sentry/nextjs/config";
+
 export default withSentryConfig(nextConfig, {
-  silent: true,
-  org: "",      // fill in your Sentry org slug
-  project: "",  // fill in your Sentry project slug
+  org: "asiimwe-noble",
+  project: "lendloop",
+  authToken: process.env.SENTRY_AUTH_TOKEN,
+  silent: !process.env.CI,
   widenClientFileUpload: true,
-  sourcemaps: {
-    deleteSourcemapsAfterUpload: true,
-  },
-  webpack: {
-    treeshake: {
-      removeDebugLogging: true,
-    },
-  },
+  sourcemaps: { delete: true },
+  bundleSizeOptimizations: { excludeDebugStatements: true },
 });
 ```
 
-Option notes:
-- `silent: true` — suppresses Sentry CLI output during builds.
-- `org` and `project` — must be set to non-empty strings to enable source map uploads to Sentry. Left as `""` in the committed file; fill these in for production builds.
-- `widenClientFileUpload: true` — uploads source maps from a broader set of client bundle chunks.
-- `sourcemaps.deleteSourcemapsAfterUpload: true` — removes source map files from the build output after uploading, so they are not served publicly.
-- `webpack.treeshake.removeDebugLogging: true` — strips Sentry debug log calls from the production bundle.
+- In v11, `withSentryConfig` is imported from `@sentry/nextjs/config`, not the package root.
+- `authToken` — with `SENTRY_AUTH_TOKEN` set, the build uploads source maps so production stack traces show the original source. Without it (local builds, CI) the build skips the upload.
+- `silent: !process.env.CI` — upload logs print only in CI.
+- `widenClientFileUpload` — uploads maps for more of the client chunks, for more readable frames.
+- `sourcemaps.delete` — removes client source maps from the build output after upload, so they are never served.
+- `bundleSizeOptimizations.excludeDebugStatements` — strips the SDK's debug logging from the bundle.
+
+## Testing
+
+`__tests__/sentry.test.ts` mocks `@sentry/nextjs` and checks that each runtime file calls `init` with the shared options, that `register()` loads the config for its runtime only, that `onRequestError` is `captureRequestError`, and that `sentryOptions()` keeps personal data off. `app/__tests__/error.test.tsx` checks both error boundaries report to Sentry.
+
+To check end to end, run `pnpm dev` with the DSN set, make a page throw, and look for the issue: `sentry issue list asiimwe-noble/lendloop --period 1h`.

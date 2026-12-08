@@ -3,6 +3,7 @@
 import { useMutation } from 'convex/react'
 import { useId, useState, type FormEvent } from 'react'
 import type { DateRange } from 'react-day-picker'
+import posthog from 'posthog-js'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Calendar } from '@/components/ui/calendar'
@@ -61,6 +62,7 @@ export function BorrowForm({ toolId, onLoan }: BorrowFormProps) {
     setIsSubmitting(true)
     try {
       await request({ toolId, startDate, endDate })
+      posthog.capture('loan_requested', { loan_days: days, requested_while_on_loan: onLoan })
       toast.success('Request sent. The owner will approve or decline it.')
     } catch (err) {
       toast.error(errorMessage(err, "Couldn't send your request. Please try again."))

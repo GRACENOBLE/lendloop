@@ -4,6 +4,7 @@ import { Bookmark01Icon } from '@hugeicons/core-free-icons'
 import { useConvexAuth, useMutation, useQuery } from 'convex/react'
 import type { OptimisticLocalStore } from 'convex/browser'
 import { useRouter } from 'next/navigation'
+import posthog from 'posthog-js'
 import { toast } from 'sonner'
 import { Icon } from '@/components/common/Icon'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -52,6 +53,7 @@ export function BookmarkButton({ toolId, toolName, className }: BookmarkButtonPr
     }
     try {
       await (bookmarked ? remove : add)({ toolId })
+      posthog.capture('bookmark_toggled', { saved: !bookmarked })
     } catch {
       toast.error(bookmarked ? "Couldn't remove it from your saved items. Try again." : "Couldn't save it. Try again.")
     }

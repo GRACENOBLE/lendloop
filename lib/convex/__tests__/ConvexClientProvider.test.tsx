@@ -6,11 +6,16 @@ const mocks = vi.hoisted(() => {
   return {
     useConvexAuth: vi.fn(),
     storeUser: vi.fn(),
+    identify: vi.fn(),
+    reset: vi.fn(),
     providerProps: null as null | Record<string, unknown>,
   }
 })
 
-vi.mock('@clerk/nextjs', () => ({ useAuth: () => ({}) }))
+vi.mock('@clerk/nextjs', () => ({
+  useAuth: () => ({}),
+  useUser: () => ({ isLoaded: true, isSignedIn: false, user: null }),
+}))
 vi.mock('convex/react', () => ({
   ConvexReactClient: class {},
   useConvexAuth: mocks.useConvexAuth,
@@ -22,6 +27,7 @@ vi.mock('convex/react-clerk', () => ({
     return children
   },
 }))
+vi.mock('posthog-js', () => ({ default: { identify: mocks.identify, reset: mocks.reset } }))
 
 import { useAuth } from '@clerk/nextjs'
 import { ConvexClientProvider, StoreUserOnSignIn } from '../ConvexClientProvider'

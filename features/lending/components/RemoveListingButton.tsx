@@ -3,6 +3,7 @@
 import { Delete02Icon } from '@hugeicons/core-free-icons'
 import { useMutation } from 'convex/react'
 import { useRouter } from 'next/navigation'
+import posthog from 'posthog-js'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { Icon } from '@/components/common/Icon'
@@ -61,6 +62,7 @@ export function RemoveListingButton({
     onRemoveStart?.()
     try {
       await remove({ toolId: tool._id })
+      posthog.capture('listing_removed', { actor_role: asOwner ? 'owner' : 'admin' })
       toast.success(`${tool.name} was ${asOwner ? 'deleted' : 'removed'}.`)
       setOpen(false)
       router.push(asOwner ? '/listings' : '/tools')

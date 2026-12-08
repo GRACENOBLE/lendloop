@@ -3,6 +3,7 @@
 import { Search01Icon } from '@hugeicons/core-free-icons'
 import { useConvexAuth, useQuery } from 'convex/react'
 import { useRouter } from 'next/navigation'
+import posthog from 'posthog-js'
 import { useRef, useState } from 'react'
 import { Icon } from '@/components/common/Icon'
 import { Button } from '@/components/ui/button'
@@ -88,7 +89,15 @@ export function ToolSearchCombobox({
   const tools = term ? (results ?? kept.tools) : []
 
   const searchBoard = () => {
+    const submittedQuery = value.trim()
     setOpen(false)
+    // A blank submit still runs: it clears the search, or opens the whole board from another page.
+    if (submittedQuery) {
+      posthog.capture('tool_search_submitted', {
+        query_length: submittedQuery.length,
+        category_filter_count: categories.length,
+      })
+    }
     runSearch(value)
   }
 
@@ -116,6 +125,10 @@ export function ToolSearchCombobox({
           setValue(search)
           router.push(`/tools/${picked.tool._id}`)
         } else {
+          posthog.capture('tool_search_submitted', {
+            query_length: picked.query.length,
+            category_filter_count: categories.length,
+          })
           runSearch(picked.query)
         }
       }}
