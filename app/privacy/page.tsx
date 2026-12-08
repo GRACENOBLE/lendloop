@@ -55,6 +55,12 @@ const sections: LegalSection[] = [
             browser and time. We also count visits with Cloudflare Web Analytics, which doesn&apos;t use cookies or track
             you across other sites.
           </li>
+          <li>
+            <strong>How you use LendLoop:</strong> with PostHog, the pages you visit, what you click, and actions such
+            as listing a tool, saving one or requesting a loan, with your browser and device type. Once you sign in,
+            this is linked to your account and your name and email address. PostHog keeps a cookie to recognise your
+            browser between visits. We don&apos;t use it to track you across other sites.
+          </li>
         </ul>
         <p>We don&apos;t collect payment details, your location, or your contacts.</p>
       </>
@@ -73,7 +79,10 @@ const sections: LegalSection[] = [
             declined, when a loan is marked returned, and a reminder when something you borrowed is overdue.
           </li>
           <li>To keep LendLoop safe: preventing abuse, removing listings that break our terms, and fixing problems.</li>
-          <li>To understand, in aggregate, how LendLoop is used, so we can improve it.</li>
+          <li>
+            To understand how LendLoop is used and where it gets in the way, so we can improve it. For this we can see
+            what a signed-in member did in LendLoop, not only totals.
+          </li>
         </ul>
         <p>
           We use your data because you asked us to provide the service (your account and loans), because we have a
@@ -135,6 +144,9 @@ const sections: LegalSection[] = [
             <strong>Google:</strong> Sign in with Google, if you choose it.
           </li>
           <li>
+            <strong>PostHog:</strong> how LendLoop is used: the pages visited and actions taken, linked to your account.
+          </li>
+          <li>
             <strong>Sentry:</strong> error reports when something breaks: what failed, the page or request it
             happened on, and your browser and device type. Not your name, email address or IP address.
           </li>
@@ -152,9 +164,9 @@ const sections: LegalSection[] = [
     body: (
       <p>
         We keep your data while your account is open. If you ask us to delete your account, we delete it with your
-        listings and saved tools, and remove your details from loans, unless we must keep a record to resolve a
-        dispute or comply with the law. Copies in our providers&apos; backups and logs expire on their own schedules,
-        usually within weeks.
+        listings, saved tools and the usage data PostHog holds about you, and remove your details from loans, unless
+        we must keep a record to resolve a dispute or comply with the law. Copies in our providers&apos; backups and
+        logs expire on their own schedules, usually within weeks.
       </p>
     ),
   },
