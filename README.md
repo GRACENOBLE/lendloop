@@ -70,7 +70,7 @@ flowchart LR
 
 - **Reading and writing data.** The browser holds a Clerk session. `ConvexProviderWithClerk` passes Clerk's token to Convex, which verifies it against `CLERK_JWT_ISSUER_DOMAIN` with audience `convex` ([`convex/auth.config.ts`](convex/auth.config.ts)). Pages read with reactive `useQuery` and write with `useMutation`, and every Convex function decides for itself what the caller may do. The Next.js server never queries Convex. A small tRPC layer ([`server/`](server/)) exists for server-only work.
 - **Loan emails (an outbox).** A loan mutation (request, approve, decline, mark returned) builds the email's data and schedules `automation.deliverLoanEvent` *in the same transaction*. If the mutation fails, nothing is sent. The action POSTs the event to n8n, signed with HMAC-SHA256. It retries 5 times over about 42 minutes, then records a failed notification that both people see in the app. n8n answers `202`, drops duplicate events, emails the recipient, and writes the result back to Convex.
-- **Overdue reminders.** Every day at 09:00 UTC, n8n fetches overdue loans from a signed Convex HTTP route, emails each borrower, and writes back each result. Write-backs are idempotent, keyed by loan and day, so re-running is safe.
+- **Overdue reminders.** Every day at 09:00 UTC, n8n fetches overdue loans from a signed Convex HTTP route, emails each borrower, and writes back each result. Write-backs are idempotent, keyed by loan and day, and a re-run skips loans already reminded that day. Delivery is at least once: if an email goes out but its write-back fails, a re-run can send it again.
 - **Photos.** The browser uploads straight to Convex storage with a one-time upload URL. A cron job deletes uploads no listing uses after 24 hours.
 - **Failures.** Failed emails show in the request lists ("Couldn't notify the owner …"). A failed n8n execution emails an alert, and Sentry receives app errors.
 
@@ -99,7 +99,7 @@ The script asks for your Clerk development keys, unless `.env.docker` or `.env.l
 
 1. Installs dependencies on your machine, which the Convex CLI needs.
 2. Starts [`docker-compose.yml`](docker-compose.yml): self-hosted Convex and its dashboard, n8n and Mailpit.
-3. Writes `.env.docker` (the web container's settings) and `.env.docker.admin` (a Convex admin key for the CLI). Both are gitignored and readable only by you.
+3. Writes `.env.docker` (the web container's settings) and `docker/secrets/convex-admin.env` (a Convex admin key for the CLI). Both are gitignored and readable only by your user.
 4. Sets the Convex environment variables, deploys the functions, and adds sample data: three neighbors, twelve tools with photos, and two loans.
 5. Generates the two HMAC secrets, sets them in Convex, imports them as n8n credentials with an SMTP credential for Mailpit, imports the three workflows with local URLs filled in, and publishes them.
 6. Starts the web app and waits for it.
@@ -111,7 +111,7 @@ The first run takes a few minutes, mostly installing dependencies inside the web
 | http://localhost:3000 | LendLoop |
 | http://localhost:8025 | Mailpit: every email n8n sends lands here; nothing leaves your machine |
 | http://localhost:5678 | n8n: create the owner account on your first visit, then watch Executions |
-| http://localhost:6791 | Convex dashboard: data, functions, logs. Log in with `CONVEX_SELF_HOSTED_ADMIN_KEY` from `.env.docker.admin` |
+| http://localhost:6791 | Convex dashboard: data, functions, logs. Log in with `CONVEX_SELF_HOSTED_ADMIN_KEY` from `docker/secrets/convex-admin.env` |
 
 **Try the email flow.** Sign up twice with different email addresses, for example in a private window. List a tool from one account and request it from the other. The owner's email appears in Mailpit within seconds. The request card then shows "Owner notified …", and approving or returning the loan emails the borrower.
 
@@ -124,9 +124,9 @@ docker compose logs -f web              # or convex, n8n, mailpit
 docker compose down --volumes           # delete everything, data included; then bootstrap again
 
 # The Convex CLI against the local backend: always pass the admin env file
-pnpm exec convex deploy --env-file .env.docker.admin --codegen disable --typecheck disable --yes   # after changing convex/
-pnpm exec convex run admin:setRole '{"clerkUserId":"user_…","role":"admin"}' --env-file .env.docker.admin
-pnpm exec convex logs --env-file .env.docker.admin
+pnpm exec convex deploy --env-file docker/secrets/convex-admin.env --codegen disable --typecheck disable --yes   # after changing convex/
+pnpm exec convex run admin:setRole '{"clerkUserId":"user_…","role":"admin"}' --env-file docker/secrets/convex-admin.env
+pnpm exec convex logs --env-file docker/secrets/convex-admin.env
 ```
 
 Changes under `app/`, `components/`, `features/` and `lib/` reload in the browser as usual. Changes to `convex/` need the `deploy` command above. Don't use `convex dev` against this stack: it rewrites `.env.local` to point at the local backend, which breaks option B's setup.
@@ -178,7 +178,7 @@ In the [Clerk dashboard](https://dashboard.clerk.com), on your **development** i
 
 ```bash
 npx convex run admin:setRole '{"clerkUserId":"user_…","role":"admin"}'      # option B
-# option A: add --env-file .env.docker.admin (see above)
+# option A: add --env-file docker/secrets/convex-admin.env (see above)
 ```
 
 Roles live in Convex, not in Clerk, and only the CLI or dashboard can set them ([ADR 0013](docs/adr/0013-roles-in-convex.md)).
@@ -208,9 +208,9 @@ Never commit a real value. `.gitignore` excludes every `.env*` file except `.env
 | File | Holds | Read by |
 |---|---|---|
 | `.env.docker` | `NEXT_PUBLIC_CONVEX_URL`, the Clerk keys | The `web` container only |
-| `.env.docker.admin` | `CONVEX_SELF_HOSTED_URL`, `CONVEX_SELF_HOSTED_ADMIN_KEY` | The Convex CLI on your machine (`--env-file`) |
+| `docker/secrets/convex-admin.env` | `CONVEX_SELF_HOSTED_URL`, `CONVEX_SELF_HOSTED_ADMIN_KEY` | The Convex CLI on your machine (`--env-file`) |
 
-The web container never sees the admin key or the n8n secrets.
+The web container never sees the admin key or the n8n secrets: `docker/secrets/` appears empty inside it. It does mount the whole repo, so it can read your `.env.local`, which Next.js loads as well. The compose file blanks the Sentry and PostHog variables, so local Docker traffic never reaches those services whatever `.env.local` holds.
 
 ### Convex deployment (`npx convex env set`, per deployment)
 
@@ -305,8 +305,8 @@ Other deliberate omissions:
 - **Nothing listens beyond your machine.** Every port binds to `127.0.0.1`.
 - **No email leaves your machine.** Mailpit catches all mail.
 - **Telemetry is off.** That covers n8n diagnostics, the Convex usage beacon, Next.js telemetry and the Clerk SDK's.
-- **Images are pinned** by version and digest.
-- **The web container gets only what the browser needs:** the Clerk keys and the Convex URL. It never sees the admin key or the n8n secrets.
+- **Images are pinned** by version and digest, including the web image's Node base.
+- **The web container gets only what the browser needs:** the Clerk keys and the Convex URL. The admin key's folder is masked inside it, and Sentry and PostHog are blanked even if `.env.local` sets them.
 
 ### Retention and deletion
 
