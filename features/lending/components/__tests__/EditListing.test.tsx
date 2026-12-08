@@ -51,6 +51,9 @@ function useFakeUpload(): UploadState {
 }
 vi.mock('@/lib/useUpload', () => ({ useUpload: () => useFakeUpload() }))
 
+const posthog = vi.hoisted(() => ({ capture: vi.fn() }))
+vi.mock('posthog-js', () => ({ default: posthog }))
+
 import { EditListing } from '../EditListing'
 
 beforeAll(() => {
@@ -146,6 +149,11 @@ describe('EditListing', () => {
     expect(mocks.update.mock.calls[0][0]).not.toHaveProperty('imageId')
     expect(mocks.toast.success).toHaveBeenCalled()
     expect(mocks.push).toHaveBeenCalledWith(toolPage)
+    expect(posthog.capture).toHaveBeenCalledWith('listing_updated', {
+      category: 'power_tools',
+      condition: 'good',
+      photo_change: 'unchanged',
+    })
   })
 
   it('sends imageId: null when the photo is removed', async () => {
@@ -157,6 +165,9 @@ describe('EditListing', () => {
 
     await user.click(save())
     await waitFor(() => expect(mocks.update).toHaveBeenCalledWith(expect.objectContaining({ imageId: null })))
+    await waitFor(() =>
+      expect(posthog.capture).toHaveBeenCalledWith('listing_updated', expect.objectContaining({ photo_change: 'removed' })),
+    )
   })
 
   it('uploads a replacement and sends its storage id', async () => {
@@ -172,6 +183,9 @@ describe('EditListing', () => {
 
     await user.click(save())
     await waitFor(() => expect(mocks.update).toHaveBeenCalledWith(expect.objectContaining({ imageId: 'kg2new' })))
+    await waitFor(() =>
+      expect(posthog.capture).toHaveBeenCalledWith('listing_updated', expect.objectContaining({ photo_change: 'replaced' })),
+    )
   })
 
   it('keeps the current photo when a replacement fails to upload', async () => {
@@ -216,5 +230,6 @@ describe('EditListing', () => {
     await user.click(save())
     await waitFor(() => expect(mocks.toast.error).toHaveBeenCalledWith('Only the owner can edit this listing'))
     expect(mocks.push).not.toHaveBeenCalled()
+    expect(posthog.capture).not.toHaveBeenCalled()
   })
 })

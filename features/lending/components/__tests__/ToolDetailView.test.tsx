@@ -36,6 +36,9 @@ vi.mock('../BookmarkButton', () => ({
   BookmarkButton: ({ toolName }: { toolName: string }) => <button type="button">Save {toolName}</button>,
 }))
 
+const posthog = vi.hoisted(() => ({ capture: vi.fn() }))
+vi.mock('posthog-js', () => ({ default: posthog }))
+
 import { ToolDetailView } from '../ToolDetailView'
 
 const today = todayIso()
@@ -333,6 +336,19 @@ describe('borrow form', () => {
     expect(mocks.request).toHaveBeenCalledWith({ toolId: drillDetail._id, startDate: start, endDate: end })
     await waitFor(() => expect(mocks.toast.success).toHaveBeenCalled())
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(posthog.capture).toHaveBeenCalledWith('loan_requested', { loan_days: 5, requested_while_on_loan: false })
+  })
+
+  it('records a request for a tool on loan as such in analytics', async () => {
+    const user = userEvent.setup()
+    mocks.query.mockReturnValue({ ...drillDetail, availability: 'on_loan' })
+    mocks.request.mockResolvedValue(loanId(9))
+    renderView()
+    await pickDay(user, addDays(today, 1))
+    await send(user)
+    await waitFor(() =>
+      expect(posthog.capture).toHaveBeenCalledWith('loan_requested', { loan_days: 1, requested_while_on_loan: true }),
+    )
   })
 
   it('takes a single picked day as a one-day loan', async () => {
@@ -405,6 +421,7 @@ describe('borrow form', () => {
       expect(mocks.toast.error).toHaveBeenCalledWith('You already have a pending request for this tool'),
     )
     expect(mocks.toast.success).not.toHaveBeenCalled()
+    expect(posthog.capture).not.toHaveBeenCalled()
   })
 
   it("has a bookmark button for someone else's tool", () => {

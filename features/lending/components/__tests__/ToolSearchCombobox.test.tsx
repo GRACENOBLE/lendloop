@@ -21,12 +21,16 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push }) }))
 // Suggest on every keystroke in tests; the debounce has its own tests.
 vi.mock('@/lib/useDebouncedValue', () => ({ useDebouncedValue: <T,>(value: T) => value }))
 
+const posthog = vi.hoisted(() => ({ capture: vi.fn() }))
+vi.mock('posthog-js', () => ({ default: posthog }))
+
 import { ToolSearchCombobox } from '../ToolSearchCombobox'
 
 beforeEach(() => {
   mocks.auth = { isLoading: false, isAuthenticated: true }
   mocks.query.mockReset()
   mocks.push.mockReset()
+  posthog.capture.mockReset()
   mocks.query.mockImplementation((_name: string, args: unknown) => (args === 'skip' ? undefined : [drill, rake]))
 })
 
@@ -124,6 +128,7 @@ describe('ToolSearchCombobox', () => {
     await user.type(box, 'dr')
     await user.click(screen.getByRole('option', { name: /search for/i }))
     expect(onSearch).toHaveBeenCalledWith('dr')
+    expect(posthog.capture).toHaveBeenCalledWith('tool_search_submitted', { query_length: 2, category_filter_count: 0 })
     expect(mocks.push).not.toHaveBeenCalled()
   })
 
@@ -131,6 +136,7 @@ describe('ToolSearchCombobox', () => {
     const { user, box, onSearch } = setup()
     await user.type(box, 'tile saw{Enter}')
     expect(onSearch).toHaveBeenCalledWith('tile saw')
+    expect(posthog.capture).toHaveBeenCalledWith('tool_search_submitted', { query_length: 8, category_filter_count: 0 })
     expect(mocks.push).not.toHaveBeenCalled()
   })
 
@@ -139,6 +145,13 @@ describe('ToolSearchCombobox', () => {
     await user.click(box)
     await user.keyboard('{Enter}')
     expect(onSearch).toHaveBeenCalledWith('')
+    expect(posthog.capture).not.toHaveBeenCalled()
+  })
+
+  it('records a search with its length and the number of categories picked, not the words', async () => {
+    const { user, box } = setup('?category=garden')
+    await user.type(box, '  rake {Enter}')
+    expect(posthog.capture).toHaveBeenCalledWith('tool_search_submitted', { query_length: 4, category_filter_count: 1 })
   })
 })
 

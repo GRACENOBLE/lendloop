@@ -46,6 +46,9 @@ function useFakeUpload(): UploadState {
 }
 vi.mock('@/lib/useUpload', () => ({ useUpload: () => useFakeUpload() }))
 
+const posthog = vi.hoisted(() => ({ capture: vi.fn() }))
+vi.mock('posthog-js', () => ({ default: posthog }))
+
 import { NewListingForm } from '../NewListingForm'
 
 beforeAll(() => {
@@ -121,6 +124,11 @@ describe('NewListingForm', () => {
     )
     expect(mocks.toast.success).toHaveBeenCalled()
     expect(mocks.push).toHaveBeenCalledWith('/listings')
+    expect(posthog.capture).toHaveBeenCalledWith('listing_created', {
+      category: 'garden',
+      condition: 'like_new',
+      has_photo: false,
+    })
   })
 
   it('uploads a photo, previews it and sends its storage id', async () => {
@@ -140,6 +148,9 @@ describe('NewListingForm', () => {
     await waitFor(() =>
       expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ imageId: 'kg2photo' })),
     )
+    await waitFor(() =>
+      expect(posthog.capture).toHaveBeenCalledWith('listing_created', expect.objectContaining({ has_photo: true })),
+    )
   })
 
   it('drops the photo when it is removed', async () => {
@@ -154,6 +165,9 @@ describe('NewListingForm', () => {
     await user.click(screen.getByRole('button', { name: /list tool/i }))
     await waitFor(() => expect(mocks.create).toHaveBeenCalled())
     expect(mocks.create.mock.calls[0][0]).not.toHaveProperty('imageId')
+    await waitFor(() =>
+      expect(posthog.capture).toHaveBeenCalledWith('listing_created', expect.objectContaining({ has_photo: false })),
+    )
   })
 
   it('rejects files that are not images', () => {
@@ -190,6 +204,7 @@ describe('NewListingForm', () => {
     await fillRequired(user)
     await user.click(screen.getByRole('button', { name: /list tool/i }))
     await waitFor(() => expect(mocks.toast.error).toHaveBeenCalledWith('Image not found'))
+    expect(posthog.capture).not.toHaveBeenCalled()
     expect(mocks.push).not.toHaveBeenCalled()
   })
 })
