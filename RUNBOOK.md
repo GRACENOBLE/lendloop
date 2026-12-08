@@ -86,7 +86,16 @@ Set `CLERK_JWT_ISSUER_DOMAIN` on every deployment, including each preview deploy
 ### 1. Set up Clerk production
 
 1. [Clerk Dashboard](https://dashboard.clerk.com) → the LendLoop application → create its **production instance** and add your domain. Add the DNS records Clerk lists and wait for them to verify.
-2. **Configure → Integrations → Convex**: activate it for the production instance (or create a JWT template named `convex`).
+2. **Configure → Integrations → Convex**: activate it for the production instance. Then **Configure → Sessions → Customize session token** → Claims: keep the managed `aud` claim and add the name, email and photo. Clerk's default session token has none of them, and without them every member is stored as "User" with no email, so no loan email can be sent. Check with **Preview user** before saving.
+
+   ```json
+   {
+     "aud": "convex",
+     "name": "{{user.full_name}}",
+     "email": "{{user.primary_email_address}}",
+     "picture": "{{user.image_url}}"
+   }
+   ```
 3. Copy the production **Frontend API URL** (for `CLERK_JWT_ISSUER_DOMAIN`) and the `pk_live_…` / `sk_live_…` keys. To print them from the CLI: `pnpm dlx clerk@latest env pull --instance prod --print`; never write production keys to `.env.local`.
 4. Enable only the sign-in methods you use. Social providers need your own OAuth credentials in production.
 

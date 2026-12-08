@@ -64,7 +64,7 @@ The three `N8N_*` values and where each is mirrored in n8n: [automation.md](auto
 
 ## Auth
 
-Users sign in with Clerk (see [auth.md](auth.md)). `convex/auth.config.ts` trusts tokens issued by the Clerk Frontend API in `CLERK_JWT_ISSUER_DOMAIN` with audience `convex`, so Convex verifies Clerk tokens itself. In the Clerk Dashboard, activate the Convex integration (or create a JWT template named `convex`). Until `CLERK_JWT_ISSUER_DOMAIN` is set on a deployment, pushing to it fails.
+Users sign in with Clerk (see [auth.md](auth.md)). `convex/auth.config.ts` trusts tokens issued by the Clerk Frontend API in `CLERK_JWT_ISSUER_DOMAIN` with audience `convex`, so Convex verifies Clerk tokens itself. In the Clerk Dashboard, activate the Convex integration and add the `name`, `email` and `picture` claims to the session token (see [auth.md](auth.md#setup)). Until `CLERK_JWT_ISSUER_DOMAIN` is set on a deployment, pushing to it fails.
 
 On the client, `ConvexClientProvider` (`lib/convex/ConvexClientProvider.tsx`, mounted in `app/providers.tsx`):
 - wraps the app in `ConvexProviderWithClerk` with Clerk's `useAuth`, which hands Convex a fresh Clerk token whenever it asks;
@@ -79,7 +79,7 @@ In functions, use the helpers in `convex/lib/auth.ts`:
 | `requireCurrentUser(ctx)` | The caller's `users` row; throws `unauthorized` when signed out or not stored yet |
 | `requireAdmin(ctx)` | The caller's `users` row if `role` is `admin`; throws `unauthorized` (as above) or `forbidden` |
 | `isAdmin(user)` | Pure: `true` only when `user?.role === 'admin'`; `false` for `null` or no role |
-| `upsertCurrentUser(ctx, name?)` | Create or refresh the caller's row from token claims (`clerkUserId`, `email`, `photoUrl`, and `name` on insert or when passed); returns its id. Never writes `role` or `trustedLender` |
+| `upsertCurrentUser(ctx, name?)` | Create or refresh the caller's row from token claims (`clerkUserId`, `email`, `photoUrl`); returns its id. `name` is written when passed (`updateMe`); otherwise the token's name is stored on insert, falling back to the email and then `"User"`, and later replaces a stored fallback (`"User"` or the email), never a name the member chose. Never writes `role` or `trustedLender` |
 
 The Clerk user id (`user_…`) is `identity.subject`.
 
