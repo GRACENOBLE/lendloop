@@ -14,6 +14,7 @@
     "test:ui": "vitest --ui",
     "test:e2e": "playwright test",
     "bootstrap": "node scripts/bootstrap.mjs",
+    "bootstrap:docker": "node scripts/bootstrap.mjs --docker",
     "deploy:prod": "node scripts/deploy-prod.mjs"
   },
   "dependencies": {
