@@ -7,9 +7,9 @@
 //                          Safe to re-run: it redeploys the functions and rotates the n8n secrets.
 import { execFileSync, execSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { chmodSync, copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline/promises'
 import { fileURLToPath } from 'node:url'
 import {
@@ -38,7 +38,9 @@ const LOCAL_N8N_CONFIG = {
   alertEmail: 'alerts@localhost',
 }
 const WEB_ENV_FILE = '.env.docker' // the web container's env: Clerk keys and the Convex URL
-const ADMIN_ENV_FILE = '.env.docker.admin' // the Convex CLI's: the self-hosted admin key
+// The Convex CLI's: the self-hosted admin key. docker/secrets/ is gitignored, and the web
+// container sees it as an empty directory (a tmpfs over it in docker-compose.yml).
+const ADMIN_ENV_FILE = 'docker/secrets/convex-admin.env'
 /** Host ports each compose service binds (all on 127.0.0.1). */
 const SERVICE_PORTS = { convex: [3210, 3211], 'convex-dashboard': [6791], n8n: [5678], mailpit: [8025], web: [3000] }
 
@@ -119,7 +121,7 @@ async function setUpDocker() {
   if (!adminKey) fail('could not read an admin key from the Convex container')
   writeSecretFile(
     ADMIN_ENV_FILE,
-    '# Convex CLI access to the local backend: `pnpm exec convex <command> --env-file .env.docker.admin`.\n' +
+    `# Convex CLI access to the local backend: pnpm exec convex <command> --env-file ${ADMIN_ENV_FILE}\n` +
       '# Full admin rights over local data. Never commit it.\n' +
       formatEnv({ CONVEX_SELF_HOSTED_URL: CONVEX_URL, CONVEX_SELF_HOSTED_ADMIN_KEY: adminKey }),
   )
@@ -147,7 +149,7 @@ async function setUpDocker() {
   try {
     convex(['run', 'seed:seedPhotos'])
   } catch {
-    console.warn('! Photo download failed (it needs the internet). Re-run: pnpm exec convex run seed:seedPhotos --env-file .env.docker.admin')
+    console.warn(`! Photo download failed (it needs the internet). Re-run: pnpm exec convex run seed:seedPhotos --env-file ${ADMIN_ENV_FILE}`)
   }
 
   step('Wiring n8n to Convex')
@@ -290,6 +292,7 @@ function readText(file) {
 /** Writes a gitignored file holding secrets, readable only by you where the OS supports it. */
 function writeSecretFile(file, text) {
   const path = join(root, file)
+  mkdirSync(dirname(path), { recursive: true })
   writeFileSync(path, text, { mode: 0o600 })
   chmodSync(path, 0o600)
 }

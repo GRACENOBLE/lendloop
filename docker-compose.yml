@@ -68,7 +68,8 @@ services:
       - "127.0.0.1:8025:8025" # inbox UI; SMTP (1025) stays on the compose network
 
   # The Next.js app in dev mode, with the repo mounted, so edits reload as usual.
-  # Gets only .env.docker (Clerk keys and the Convex URL), never the admin key or n8n secrets.
+  # Gets only .env.docker (Clerk keys and the Convex URL), never the admin key or n8n secrets:
+  # docker/secrets/ (the Convex admin key) is hidden behind an empty tmpfs.
   web:
     build:
       context: .
@@ -81,11 +82,18 @@ services:
       # No telemetry from the Clerk SDK (it collects some from development instances).
       CLERK_TELEMETRY_DISABLED: "1"
       NEXT_PUBLIC_CLERK_TELEMETRY_DISABLED: "1"
+      # The mounted repo includes your .env.local, which Next.js also loads. Empty values here
+      # win over it, so local Docker traffic never reaches Sentry or PostHog.
+      NEXT_PUBLIC_SENTRY_DSN: ""
+      SENTRY_AUTH_TOKEN: ""
+      NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN: ""
     volumes:
       - .:/app
       # The container's own dependencies and build cache, kept apart from the host's.
       - web-node-modules:/app/node_modules
       - web-next:/app/.next
+    tmpfs:
+      - /app/docker/secrets
     depends_on:
       convex:
         condition: service_healthy
